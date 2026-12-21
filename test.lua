@@ -1,0 +1,1620 @@
+local P={}
+local noop=function() end
+local widget={}
+widget.__index=function(t,k) return widget[k] or noop end
+function CreateFrame(_,name) return setmetatable({name=name or "",scripts={}},widget) end
+function widget:CreateTexture()
+    local t=CreateFrame()
+    if self.template=="SecureHandlerClickTemplate" then
+        self.textures=rawget(self,"textures") or {}
+        table.insert(self.textures,t)
+    end
+    return t
+end
+widget.CreateFontString=widget.CreateTexture
+function widget:SetScript(k,v) self.scripts[k]=v; if k=="OnEvent" and not _G.event then _G.event=function(...) v(self,...) end end end
+local buttons={}
+function widget:SetText(t) self.text=t; buttons[t]=self end
+function widget:GetText() return self.text end
+function widget:Show() self.visible=true end
+function widget:Hide() self.visible=false end
+function widget:IsShown() return self.visible==true end
+function widget:SetPoint(_,x,y) self.x=x; self.y=y end
+function widget:SetSize(w,h) self.width=w; self.height=h end
+function widget:SetFont(path,size) self.font=size; self.fontPath=path end
+function widget:SetTexCoord(l,r,t,b) self.uv={l,r,t,b} end
+function widget:SetHeight(h) self.h=h end
+UIParent=CreateFrame()
+Minimap=CreateFrame()
+GameTooltip=CreateFrame()
+function Minimap:GetFrameLevel() return 2 end
+function Minimap:GetWidth() return 160 end
+Minimap.GetHeight=Minimap.GetWidth
+function Minimap:GetCenter() return 100,100 end
+function Minimap:GetEffectiveScale() return 1 end
+function GetCursorPosition() return 100,180 end
+UISpecialFrames={}
+SlashCmdList={}
+C_Timer={NewTicker=noop,After=function(_,fn) fn() end}
+local now=1700000000
+time=function(d) return d and os.time(d) or now end
+date=os.date
+local function const(v) return function() return v end end
+UnitName=const("Player")
+UnitGUID=const("ID")
+GetRealmName=const("Realm")
+UnitLevel=const(60)
+UnitFactionGroup=const("Alliance")
+GetNumGroupMembers=const(0)
+GetRealZoneText=const("Zone")
+C_Map={GetBestMapForUnit=const(123)}
+C_AreaPoiInfo={GetAreaPOIForMap=const({5}),GetAreaPOIInfo=const({name="Farm",atlasName="test-horde"})}
+GetNumBattlefieldScores=const(1)
+local bg=false
+GetInstanceInfo=function() return "Warsong Gulch",bg and "pvp" or "none",nil,nil,nil,nil,nil,489 end
+local points=15
+C_CurrencyInfo={GetCurrencyInfo=function(id) return {quantity=id==1792 and points or 1} end}
+local secret={}
+issecretvalue=function(x) return x==secret end
+local row={guid="ID",faction=1,honorGained=secret,damageDone=secret,name="Player"}
+C_PvP={GetScoreInfoByPlayerGuid=const(row),GetScoreInfo=function(i) if i==1 then return row end end}
+C_Item={}
+for _,file in ipairs({"Engine","Roles","Rewards","Widgets","Objectives","Analytics","Display"}) do assert(loadfile("ForeverPvP/"..file..".lua"))("ForeverPvP",P) end
+-- Check the actual text rectangles emitted by each page and HUD state.
+-- The mock cannot measure the glyph widths of fonts in the game client.
+do
+    local finish=P.UI.finish
+    function P.UI:finish()
+        finish(self)
+        local f=self.frame
+        local pool=self.pools.text or {}
+        for i=1,pool.used or 0 do
+            local t=pool[i]
+            assert(t.width>0 and t.height>=t.font, "Invalid label size: "..t.text)
+            if type(f.width)=="number" then
+                -- HUD height is assigned after the canvas finishes.
+                assert(t.x>=0 and t.x+t.width<=f.width and t.y<=0 and
+                    (f==P.hud or -t.y+t.height<=f.height), "Label outside panel: "..t.text)
+            end
+            for j=1,i-1 do
+                local u=pool[j]
+                if t.text~="" and u.text~="" and t.x<u.x+u.width and u.x<t.x+t.width
+                    and t.y>u.y-u.height and u.y>t.y-t.height then
+                    error(f.name.." overlapping labels: "..t.text.." / "..u.text)
+                end
+            end
+        end
+    end
+end
+UnitNameUnmodified=const("Player Example")
+event("PLAYER_LOGIN")
+assert(P.d.displayName=="Player Example" and P.key=="Player-Realm")
+local cmd=SlashCmdList.FOREVERPVPCONTROL
+local b=P.minimap
+b.scripts.OnClick(b,"LeftButton")
+assert(P.window:IsShown())
+b.scripts.OnClick(b,"LeftButton")
+assert(not P.window:IsShown())
+b.scripts.OnClick(b,"RightButton")
+assert(P.window:IsShown() and P.window.title.text:find("Settings"))
+cmd("")
+b.scripts.OnDragStart(b)
+b.scripts.OnUpdate()
+b.scripts.OnDragStop(b)
+assert(math.abs(P.cfg.minimapAngle-math.pi/2)<0.001 and not b.scripts.OnUpdate)
+P.cfg.bgView=3
+local height=P.hud.h
+for _,c in ipairs({"test ab","test av","test di","test wsg","live","gear 500 Boots","task Weekly","settings",""}) do cmd(c) end
+assert(#P.d.matches==0 and #P.d.goals==1)
+bg=true
+event("PLAYER_ENTERING_WORLD")
+assert(P.d.live.markers[1].state=="Horde" and P.d.live.alliance==1)
+assert(P.view==2 and P.d.live.damageDone==nil)
+now=now+120
+points=34
+event("CURRENCY_DISPLAY_UPDATE")
+event("CHAT_MSG_BG_SYSTEM_ALLIANCE","Flag returned")
+row.honorGained=19
+event("PVP_MATCH_COMPLETE",1,120)
+event("PVP_MATCH_COMPLETE",1,120)
+P.tick()
+local m=P.d.matches[1]
+assert(m.result=="Win" and m.honorGained==19 and m.net==19 and #m.rows==1 and #m.events==1 and #P.d.matches==1)
+assert(P.d.ledger==nil and P.earned==19)
+bg=false; P.tick()
+now=now+50; bg=true; P.tick()
+-- Both scoreboard APIs still return 19 from the previous match.
+assert(P.matchHonor(P.d.live)==0 and P.earned==19)
+row.honorGained=0
+event("UPDATE_BATTLEFIELD_SCORE")
+assert(P.d.live.honorGained==0)
+row.honorGained=19
+bg=false; P.tick()
+assert(P.d.matches[2].result=="Partial")
+cmd("export")
+assert(P.copy.edit.text:find("Warsong Gulch"))
+assert(not P.nav[6] and P.nav[11])
+for idx,title in ipairs({"Overview","Maps","History","Scoreboard","Players","Field log","Ranks","Gear","Season","Settings"}) do
+    local nav=P.nav[idx>=6 and idx+1 or idx]
+    nav.scripts.OnClick(nav,"LeftButton")
+    assert(P.window.title.text==title)
+end
+-- A dropdown opens without cycling, survives periodic refreshes, and
+-- selects any period directly on every filtered page.
+do
+    local function click(button) button.scripts.OnClick(button,"LeftButton") end
+    local f=P.window
+    for i,page in ipairs({1,2,3,5,7}) do
+        click(P.nav[page])
+        click(f.periodButton)
+        local menu=f.periodMenu
+        assert(menu:IsShown() and menu.ui.pools.hits.used==5)
+        P.refresh()
+        assert(menu:IsShown())
+        local selected=({4,1,3,2,5,5})[i]
+        click(menu.ui.pools.hits[selected])
+        assert(not menu:IsShown())
+        local expected=({"Session","Today","7 days","30 days","All time"})[selected]
+        local found=false
+        for _,l in ipairs(f.ui.pools.text) do
+            if l.visible and l.x==789 and l.text==expected then found=true end
+        end
+        assert(found)
+    end
+    click(f.periodButton); click(f.periodButton)
+    assert(not f.periodMenu:IsShown())
+    click(f.periodButton)
+    f.periodMenu.scripts.OnEvent(f.periodMenu)
+    assert(not f.periodMenu:IsShown())
+    click(f.periodButton); click(P.nav[4])
+    assert(not f.periodMenu:IsShown())
+end
+-- Selecting saved profiles must never redirect live match collection.
+do
+    local f,live=P.window,P.d
+    local function click(button) button.scripts.OnClick(button,"LeftButton") end
+    local other={team=0,displayName="Other Character",race="Orc",sex=2,honor=7654,matches={},log={}}
+    P.db.characters.Other=other
+    P.db.characters["Old-"]={matches={},log={}}
+    click(P.nav[1]); click(f.characterButton)
+    local menu=f.characterMenu
+    local hits=menu.ui.pools.hits
+    assert(hits.used==3 and hits[1].tip:find("Alliance") and hits[2].tip:find("Horde") and hits[3].tip:find("Unknown faction"))
+    click(hits[2])
+    assert(P.d==live and not menu:IsShown() and buttons["7,654"].visible)
+    for _,i in ipairs({2,3,4,5,7,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
+    click(f.characterButton); click(hits[3]); assert(buttons.Old.visible)
+    click(f.characterButton); click(hits[1]); assert(P.d==live and buttons[live.displayName].text==live.displayName and not menu:IsShown())
+    P.db.characters.Other=nil; P.db.characters["Old-"]=nil
+end
+-- A lifetime total includes logged matches. It must not be added to them.
+do
+    local scans=0
+    local names={"Warsong Gulch battles","Warsong Gulch victories","Alterac Valley battles","Alterac Valley victories",
+        "Arathi Basin battles","Arathi Basin victories","Darkspear Islands battles","Darkspear Island victories","Battlegrounds played","Battlegrounds won"}
+    GetStatisticsCategoryList=function() scans=scans+1; return {22} end
+    GetCategoryNumAchievements=function(cat) assert(cat==22); return #names end
+    GetAchievementInfo=function(cat,i) return 100+i,names[i] end
+    GetStatistic=function(id) return ({"1,200","600","246","139","184","111","42","22","1,672","872"})[id-100] end
+    C_Reputation={GetFactionDataByID=function(id)
+        if id==890 then return {name="Silverwing Sentinels",reaction=6,currentReactionThreshold=9000,nextReactionThreshold=21000,currentStanding=12000} end
+    end}
+    local function onCard(value)
+        for _,l in ipairs(P.window.ui.pools.text) do if l.visible and l.text==value then return true end end
+    end
+    local bag={[20560]=13,[20559]=8,[20558]=0,[274895]=20}
+    C_Item.GetItemCount=function(id,bank,charges,reagent,account)
+        assert(bank==false and charges==false and reagent==false and account==false)
+        return bag[id]
+    end
+    for page=1,2 do
+        P.nav[page].scripts.OnClick(P.nav[page],"LeftButton")
+        if page==1 then
+            assert(onCard("1,672") and onCard("Lifetime win rate"))
+            assert(onCard("13 marks") and onCard("8 marks") and onCard("0 marks") and onCard("20 marks"))
+            bag[20560]=12
+            P.refresh()
+            assert(onCard("12 marks"))
+        end
+        assert(onCard("1,200") and onCard("600") and onCard("50%"))
+        assert(onCard("3,000 / 12,000") and onCard("Rank points/h") and onCard("Win rate"))
+        assert(onCard("22") and onCard("52%") and onCard("Silverwing Sentinels") and onCard("Standing 6") and onCard("25.0%"))
+        local rows=0
+        for _,hit in ipairs(P.window.ui.pools.hits) do
+            if hit.visible and hit.width==760 and hit.height==84 then
+                assert(hit.y==-(271+92*rows) and not hit.tip:lower():find("logged"))
+                rows=rows+1
+            end
+        end
+        assert(rows==4)
+    end
+    do
+        local f=P.window
+        local function press(text)
+            for _,b in ipairs(f.ui.pools.hits) do
+                if b.visible and b.tip==text then b.action(); return end
+            end
+            for _,l in ipairs(f.ui.pools.text) do
+                if l.visible and l.text==text then
+                    for _,b in ipairs(f.ui.pools.hits) do
+                        if b.visible and b.x==l.x and b.y==l.y and b.action then b.action(); return end
+                    end
+                end
+            end
+            error("Missing gear control "..text)
+        end
+        local original=P.d.team
+        P.d.classToken="WARRIOR"
+        local function banner(name)
+            for _,b in ipairs(f.ui.pools.hits) do
+                if b.visible and b.width==760 and b.height==84 and b.tip:find(name,1,true)==1 then
+                    b.action()
+                    return
+                end
+            end
+            error("Missing banner "..name)
+        end
+        local function rank(n)
+            for _,b in ipairs(f.ui.pools.hits) do
+                if b.visible and type(b.tip)=="string" and b.tip:find("Rank "..n.." • ",1,true)==1 then b.action(); return end
+            end
+            error("Missing rank "..n)
+        end
+        local function nav(n) P.nav[n].action() end
+        for side=0,1 do
+            P.d.team=side
+            for page=1,2 do
+                nav(page)
+                for _,map in ipairs({"Warsong Gulch","Arathi Basin","Alterac Valley","Darkspear Islands"}) do
+                    banner(map)
+                    assert(onCard("Statistics") and onCard(map) and onCard("Personal bests"))
+                    press("Match history")
+                    press("Rewards")
+                    for _,name in ipairs({"Friendly","Honored","Revered","Exalted","Honor gear"}) do
+                        press(name)
+                        assert(not onCard("No items match these filters."))
+                        if onCard("Next") then press("Next"); press("Previous") end
+                    end
+                    if map=="Alterac Valley" then press("Quests"); assert(onCard("Quest reward")) end
+                    press(page==1 and "Back to Overview" or "Back to Maps")
+                end
+            end
+            nav(8)
+            local rail=f.sourceRail
+            assert(rail:IsShown() and rail.x==184 and rail.y==-56 and rail.height-rail.y==642)
+            press("Collapse PvP ranks")
+            press("Expand PvP ranks")
+            for n=1,14 do
+                rank(n)
+                assert(not onCard("No items match these filters."))
+                if n==1 then assert(onCard(side==1 and "Item #272694" or "Item #272449")) end
+                if n==2 then assert(onCard("5,250")) end
+                if n==3 then assert(onCard("4,500") and onCard("10")) end
+                if n==8 then assert(onCard("5,700") and onCard("7,500") and onCard("Seal   1,200 honor")) end
+                if n==13 then assert(onCard("11,650") and onCard("12,000")) end
+                if n==14 then
+                    assert(onCard("22,500") and onCard("20"))
+                    press("Next"); press("Previous")
+                end
+            end
+            for i,name in ipairs({"All classes","Warrior","Hunter","Mage","Rogue","Priest","Druid","Warlock","Paladin","Shaman"}) do
+                f.classButton.action()
+                assert(f.classMenu:IsShown() and f.classMenu.ui.pools.hits.used==10)
+                P.refresh()
+                f.classMenu.ui.pools.hits[i].action()
+                assert(not f.classMenu:IsShown() and onCard(name))
+                for _,n in ipairs({8,9,10,12,13}) do
+                    rank(n)
+                    assert(onCard(name) and not onCard("No items match these filters.") and P.d.classToken=="WARRIOR" and P.d.team==side)
+                end
+                if i==1 then assert(onCard("Next")); press("Next") end
+            end
+            f.classButton.action()
+            nav(9)
+            assert(not f.classMenu:IsShown() and onCard("Warrior") and onCard("My plan"))
+            press("Expand PvP ranks")
+            rank(8)
+            press("Expand Battlegrounds")
+            press("Warsong Gulch")
+            press("Friendly")
+            press("Save to My plan")
+            local saved=P.d.favorites[1]
+            press("My plan")
+            assert(onCard("Remove from My plan") and onCard("View battleground"))
+            press("View battleground")
+            press("Rewards")
+            press("Back to My plan")
+            press("Remove from My plan")
+            assert(#P.d.favorites==0)
+            press("Browse gear")
+            local function search(q)
+                f.search:SetText(q)
+                f.search.scripts.OnTextChanged(f.search,true)
+            end
+            local oldInfo,oldSlot=C_Item.GetItemInfo,C_Item.GetItemInfoInstant
+            C_Item.GetItemInfo=function(id) if id==saved then return "Sentinel Cap","item:"..id,3 end end
+            C_Item.GetItemInfoInstant=function(id) if id==saved then return id,nil,nil,"INVTYPE_HEAD" end end
+            f.classButton.action()
+            f.classMenu.ui.pools.hits[6].action()
+            local holy,shadow=side==1 and 273421 or 273434,side==1 and 272818 or 272575
+            search(tostring(holy))
+            assert(onCard("Item #"..holy))
+            f.specButton.action()
+            f.specMenu.ui.pools.hits[3].action()
+            assert(onCard("Shadow") and not onCard("Item #"..holy))
+            search(tostring(shadow))
+            assert(onCard("Item #"..shadow))
+            f.classButton.action()
+            f.classMenu.ui.pools.hits[7].action()
+            C_Item.GetItemInfoInstant=function(id) return id,nil,nil,"INVTYPE_CHEST",nil,4,4 end
+            search(tostring(saved))
+            assert(not onCard("Sentinel Cap"))
+            press("Show all items")
+            assert(onCard("Sentinel Cap"))
+            press("Show all items")
+            assert(not onCard("Sentinel Cap"))
+            C_Item.GetItemInfoInstant=function(id) if id==saved then return id,nil,nil,"INVTYPE_HEAD",nil,4,2 end end
+            search("SENTINEL")
+            assert(onCard("Sentinel Cap"))
+            C_Item.GetItemInfo=oldInfo
+            search(tostring(saved))
+            assert(onCard("All gear") and onCard("Item #"..saved))
+            press("Clear filters")
+            f.slotButton.action()
+            assert(f.slotMenu:IsShown())
+            f.slotMenu.ui.pools.hits[2].action()
+            assert(onCard("Head") and onCard("All gear") and onCard("Item #"..saved))
+            C_Item.GetItemInfoInstant=oldSlot
+            press("Clear filters")
+            nav(2)
+        end
+        local upgrade={base={id=123,honor=4500,marks=10,mark=20559},seal={456,8,1200}}
+        local partial=P.rewards.cost({},upgrade,function(id) return id==123 end)
+        assert(partial.honor==1200 and partial.marks==0 and partial.haveBase)
+        local full=P.rewards.cost({},upgrade)
+        assert(full.honor==5700 and full.marks==10)
+        P.d.team=original
+        GetMerchantNumItems=const(2)
+        GetMerchantItemID=function(i) return i==1 and 20071 or 20041 end
+        C_MerchantFrame={GetItemInfo=function(i) return {price=i==1 and 12345 or 0,hasExtendedCost=i==2} end}
+        GetMerchantItemCostInfo=const(2)
+        GetMerchantItemCostItem=function(i,j)
+            if j==1 then return nil,300,"currency:1792" end
+            return nil,4,"item:20559"
+        end
+        event("MERCHANT_SHOW")
+        assert(P.d.gearPrices[20071].money==12345 and P.d.gearPrices[20041].marks==4)
+        banner("Arathi Basin")
+        press("Rewards")
+        press("Friendly")
+        assert(onCard("1g 23s 45c"))
+        press("Honored")
+        assert(onCard("300") and onCard("4"))
+        press("Honor gear")
+        assert(onCard("6,350") and onCard("9,350") and onCard("10"))
+        press("Back to Maps")
+        GetMerchantItemID=function(i) return i==1 and 272694 or 275240 end
+        GetMerchantItemCostInfo=const(1)
+        event("MERCHANT_UPDATE")
+        nav(8)
+        rank(1)
+        assert(onCard("1g 23s 45c"))
+        rank(8)
+        assert(onCard("4,800") and onCard("Seal   300 honor"))
+        nav(2)
+        GetMerchantNumItems,GetMerchantItemID,C_MerchantFrame,GetMerchantItemCostInfo,GetMerchantItemCostItem=nil,nil,nil,nil,nil
+    end
+    event("PLAYER_LOGOUT")
+    assert(P.d.mapStats.All.games==1672 and P.d.mapStats.Frost.marks==12)
+    assert(P.d.mapStats.Pines.rep[1]=="Silverwing Sentinels")
+    GetStatistic=function() return "--" end
+    P.refresh()
+    assert(scans==1 and not onCard("1,200") and onCard("—"))
+    for _,l in ipairs(P.window.ui.pools.text) do
+        if l.visible then assert(not l.text:lower():find("logged") and not l.text:find("Recorded")) end
+    end
+    GetStatisticsCategoryList,GetCategoryNumAchievements,GetAchievementInfo,GetStatistic,C_Reputation=nil,nil,nil,nil,nil
+    P.nav[11].scripts.OnClick(P.nav[11],"LeftButton")
+end
+-- A second battle provides real item-shaped mock data and a full roster.
+local link="|cff0070dd|Hitem:456:9|h[Test Cap]|h|r"
+local inventory={
+    GetItemInfo=function(id) return "Test gear","item:"..id,3 end,
+    GetItemIconByID=function(id) return id+9000 end,
+}
+for k,v in pairs(inventory) do C_Item[k]=v end
+function GetInventoryItemID(unit,slot) if slot==1 then return 456 end end
+function GetInventoryItemLink(unit,slot) if slot==1 then return link end end
+function GameTooltip:SetInventoryItem(unit,slot) self.slot=slot end
+function GameTooltip:SetHyperlink(value) self.link=value end
+function GameTooltip:SetOwner(owner,anchor)
+    assert(anchor=="ANCHOR_CURSOR","Tooltip must follow the pointer")
+    self.owner=owner
+end
+function GameTooltip:IsOwned(owner) return self.owner==owner end
+function GameTooltip:Hide() self.owner=false end
+local function checkTooltip(h)
+    h.scripts.OnEnter(h)
+    assert(GameTooltip:IsOwned(h))
+    h.scripts.OnLeave(h)
+    assert(not GameTooltip:IsOwned(h))
+end
+checkTooltip(P.minimap)
+function widget:SetTexture(v) self.texture=v end
+C_PvP.GetPostMatchItemRewards=function() return {{link="item:777",quantity=2}} end
+GetNumBattlefieldScores=const(20)
+C_PvP.GetScoreInfo=function(i) return {name="Test"..i,damageDone=i*50} end
+bg=true; now=now+10; event("PLAYER_ENTERING_WORLD")
+now=now+90; event("PVP_MATCH_COMPLETE",0,90)
+local last=P.d.matches[3]
+assert(last.links[1]==link and last.gear[1]==456 and last.items[1].id==777)
+local function visit(i)
+    local nav=P.nav[i]; nav.scripts.OnClick(nav,"LeftButton")
+end
+local function hoverFirstItem(skip)
+    local hits=P.window.ui.pools.hits
+    for i=1,hits.used do
+        local h=hits[i]
+        if type(rawget(h,"tip"))=="function" and skip then skip=false
+        elseif type(rawget(h,"tip"))=="function" then
+            checkTooltip(h)
+            return
+        end
+    end
+    error("Expected an item tooltip")
+end
+local function customGoals()
+    visit(9)
+    for _,tip in ipairs({"My plan","Custom goals"}) do
+        local l=buttons[tip]
+        for _,b in ipairs(P.window.ui.pools.hits) do
+            if b.visible and b.x==l.x and b.y==l.y then b.action(); break end
+        end
+    end
+end
+customGoals()
+hoverFirstItem()
+assert(GameTooltip.slot==1 and P.window.ui.pools.item[1].texture==9456)
+visit(4)
+hoverFirstItem()
+assert(GameTooltip.link==link)
+local hits=P.window.ui.pools.hits
+for i=1,hits.used do
+    local h=hits[i]
+    if type(h.tip)=="string" and h.tip:find("Total damage dealt") then h.scripts.OnClick(h,"LeftButton"); break end
+end
+local function firstPlayer()
+    for _,l in ipairs(P.window.ui.pools.text) do
+        if l.visible and l.text:match("^Test%d+$") then return l.text end
+    end
+end
+assert(firstPlayer()=="Test20" and last.rows[1].name=="Test1")
+for i=1,20 do P.window.scripts.OnMouseWheel(P.window,-1) end
+hoverFirstItem(true)
+assert(GameTooltip.link=="item:777")
+customGoals()
+P.window.input:SetText("875 999")
+P.submit()
+assert(P.d.goals[2].item==999 and P.d.goals[2].cost==875)
+visit(10)
+P.window.input:SetText("Win three battles")
+P.submit()
+assert(P.d.tasks[2].name=="Win three battles")
+visit(11)
+assert(P.window.ui.pools.item[1].visible==false)
+-- Queue HUD: independent currency/rank progress, delayed updates and rates.
+bg=false
+P.tick()
+local rank={renownLevel=6,renownReputationEarned=225,renownLevelThreshold=1650}
+C_MajorFactions={GetMajorFactionData=const(rank)}
+local balance=0
+C_CurrencyInfo.GetCurrencyInfo=function(id) return {quantity=id==1792 and points or balance} end
+GetBattlefieldStatus=function(i) if i==1 then return "confirm","Alterac Valley" end end
+local function shown(text)
+    for _,l in ipairs(P.hud.ui.pools.text) do
+        if l.visible and l.text==text then return true end
+    end
+end
+points=4876
+cmd("session")
+assert(P.earned==0 and P.earnedRP==0)
+assert(shown("To rank 7   13.6%") and shown("225 / 1,650"))
+now=now+1800
+points=points+600
+rank.renownReputationEarned=325
+P.tick()
+
+assert(shown("Rank 6") and shown("19.7%") and shown("5,476"))
+assert(shown("12") and shown("8") and shown("0") and shown("20"))
+assert(shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
+assert(shown("+600") and shown("1,200/h") and shown("+100") and shown("200/h"))
+points=points-1200
+balance=100
+P.tick()
+assert(P.earned==600 and P.earnedRP==100)
+rank.renownLevel=7
+P.tick()
+rank.renownReputationEarned=50
+P.tick()
+assert(P.earnedRP==1475)
+cmd("session")
+assert(P.earned==0 and P.earnedRP==0)
+balance=155
+P.tick()
+assert(P.earnedRP==55)
+-- A cached zero row, then the server refreshes only the indexed roster.
+local requests=0
+function RequestBattlefieldScoreData() requests=requests+1 end
+row.damageDone,row.healingDone,row.honorGained=0,0,0
+local mine={guid="ID",faction=1,damageDone=0,healingDone=0,deaths=0}
+mine.classToken,mine.roleAssigned,mine.honorLevel="PRIEST",128,P.rank
+local enemy={classToken="MAGE",honorLevel=11,roleAssigned=secret,guid="OTHER",name="Player",faction=0,damageDone=999999}
+GetNumBattlefieldScores=const(2)
+C_PvP.GetScoreInfo=function(i) return i==1 and enemy or mine end
+bg=true
+now=now+10
+P.tick()
+local active=P.d.live
+do
+    local function hit(ui,tip)
+        for _,b in ipairs(ui.pools.hits) do
+            if b.visible and b.tip==tip then return b.action end
+        end
+    end
+    hit(P.hud.ui,"Team composition")()
+    local f=P.teams
+    local function has(text)
+        for _,l in ipairs(f.ui.pools.text) do
+            if l.visible and l.text==text then return true end
+        end
+    end
+    assert(f:IsShown() and has("Healers   1") and has("DPS   1") and has("YOU"))
+    assert(has("11") and not has("Performance") and not has("Dmg"))
+    hit(f.ui,"Toggle Mage highlight")()
+    hit(f.ui,"Collapse Healers")()
+    assert(not has("YOU") and has("Healers   1"))
+    hit(f.ui,"Expand Healers")()
+    local function switch(label)
+        for _,b in ipairs(f.ui.pools.hits) do
+            if b.visible and b.x==(label=="Class" and 998 or 902) then b.action(); return end
+        end
+        error(label)
+    end
+    switch("Class")
+    assert(has("Priest   1") and has("Healer") and has("Mage   1"))
+    hit(f.ui,"Collapse Priest")()
+    assert(not has("YOU"))
+    switch("Role")
+    assert(has("YOU"))
+    switch("Class")
+    assert(not has("YOU"))
+    hit(f.ui,"Expand Priest")()
+    switch("Role")
+    local rows=P.teamRows
+    P.teamRows={
+        {side=1,name="Сноу Феникс",class="DRUID",role=0,damage=100,healing=9000},
+        {side=1,name="Test Tank",class="WARRIOR",spec="Protection",damage=15000,healing=0},
+        {side=0,name="New Player",class="SHAMAN",damage=0,healing=0},
+        {side=0,name="Caster",class="PRIEST",damage=8000,healing=300},
+        {side=0,name="Hidden",class="PALADIN",healing=10000},
+    }
+    P.roles.update(active,P.teamRows)
+    P.render()
+    assert(has("Tanks   1") and has("Unknown   2") and has("Priest *") and has("Druid *"))
+    local found
+    for _,l in ipairs(f.ui.pools.text) do
+        if l.visible and l.text=="Сноу Феникс" then found=l.fontPath end
+    end
+    assert(found=="Fonts\\ARIALN.TTF")
+    P.teamRows={}
+    for i=1,80 do
+        table.insert(P.teamRows,{side=i%2,name=string.format("Test%02d",i),class="MAGE",role="DAMAGER"})
+    end
+    P.roles.update(active,P.teamRows)
+    P.render()
+    for _,l in ipairs(f.ui.pools.text) do
+        if l.visible then assert(l.fontPath~="Fonts\\ARIALN.TTF") end
+    end
+    assert(has("40 players") and has("Next") and not has("Test80"))
+    f.scripts.OnMouseWheel(f,-10)
+    assert(has("Test80"))
+    rows[2].damage,rows[2].healing=10000,0
+    P.teamRows=rows
+    P.render()
+    assert(has("Healers   1") and not has("Priest *"))
+    assert(has("YOU") and not has("Next"))
+    hit(f.ui,"Close")()
+    assert(not f:IsShown())
+    hit(P.hud.ui,"Team composition")()
+end
+assert(requests==1 and active.damageDone==0 and active.horde==1 and active.alliance==1)
+now=now+4; P.tick()
+assert(requests==1)
+now=now+1; P.tick()
+assert(requests==2)
+mine.damageDone,mine.healingDone,mine.honorGained=3245,421,19
+mine.killingBlows,mine.honorableKills,mine.deaths=2,10,1
+mine.stats={{pvpStatValue=0},{pvpStatValue=3}}
+event("UPDATE_BATTLEFIELD_SCORE")
+assert(requests==2 and active.damageDone==3245 and active.healingDone==421 and active.honorGained==19)
+assert(active.killingBlows==2 and active.honorableKills==10 and active.deaths==1)
+assert(active.stats[2]==3 and not shown("Damage") and not shown("Objective 2"))
+row.damageDone=4000
+mine.guid=nil; mine.name="Player"; mine.healingDone=800
+event("UPDATE_BATTLEFIELD_SCORE")
+assert(active.damageDone==4000 and active.healingDone==800)
+local reads=P.metrics.rosters
+now=now+5; P.tick()
+assert(P.metrics.rosters==reads)
+now=now+2; P.tick()
+assert(P.metrics.rosters==reads+1)
+P.view=1
+P.render()
+assert(shown("+0") and shown("0/h") and not shown("+19"))
+points=points+60
+balance=balance+30
+now=now+48; P.tick()
+assert(shown("+60") and not shown("+30") and shown("3,600/h") and not shown("1,800/h"))
+assert(not shown("Damage"))
+assert(shown("AFK est. 04:00") and not shown("01:00"))
+do
+    local oldTime,oldAuras=GetTime,C_UnitAuras
+    GetTime=function() return 100 end
+    C_UnitAuras={GetPlayerAuraBySpellID=function(id)
+        if id==43681 then return {expirationTime=175} end
+    end}
+    P.tick()
+    assert(shown("PvP! 01:15") and not shown("AFK est. 04:00"))
+    event("PLAYER_STARTED_MOVING")
+    assert(shown("PvP! 01:15"))
+    GetTime,C_UnitAuras=oldTime,oldAuras
+    P.tick()
+end
+assert(P.hud.h==74 and shown("01:00") and not shown("In battle    01:00"))
+active.bars="2 / 1"
+P.render()
+assert(P.hud.h==74 and shown(active.bars))
+local function headerGeometry()
+    local positions={}
+    for _,key in ipairs({"text","tex","hits"}) do
+        for _,v in ipairs(P.hud.ui.pools[key]) do
+            if v.visible and v.y>-74 and not (key=="text" and v.y==-27) then
+                positions[#positions+1]=table.concat({key,v.x,v.y,v.width,v.height,rawget(v,"font") or 0},",")
+            end
+        end
+    end
+    return table.concat(positions,";")
+end
+local function checkFold()
+    local folded=headerGeometry()
+    P.view=3; P.render()
+    assert(P.hud.h>74 and headerGeometry()==folded)
+    P.view=1; P.render()
+    assert(headerGeometry()==folded)
+end
+checkFold()
+active.bars=nil
+P.render()
+checkFold()
+P.view=3
+P.tick()
+assert(not shown("Last score update") and shown("01:00") and shown("+60") and not shown("Rank points") and not shown("+30"))
+event("PVP_MATCH_COMPLETE",1,90)
+P.render()
+assert(shown("Net honor / RP") and not P.teams:IsShown())
+now=now+8
+local oldSummary=P.analytics.summary(5)
+mine.damageDone=5210
+event("UPDATE_BATTLEFIELD_SCORE")
+assert(P.completed.damageDone==5210 and #P.d.matches==4)
+assert(P.analytics.summary(5)~=oldSummary and P.analytics.summary(5).best.damageDone==P.completed)
+local unchanged=P.analytics.summary(5)
+local names=P.analytics.players(unchanged)
+event("UPDATE_BATTLEFIELD_SCORE")
+assert(P.analytics.summary(5)==unchanged and P.analytics.players(unchanged)==names)
+local old=requests
+bg=false; P.tick()
+assert(requests==old)
+-- The scoreboard has closed and the session already earned RP before entry.
+assert(not P.completed and P.summary==active and active.rp==30)
+rank.renownReputationEarned=200
+event("CURRENCY_DISPLAY_UPDATE")
+assert(active.rp==150 and shown("+150") and P.analytics.summary(5)~=unchanged)
+assert(P.d.matches[4].rp==150 and P.earnedRP==150)
+balance=305
+P.tick()
+assert(active.rp==150 and P.earnedRP==205)
+now=now+36
+balance=325
+P.tick()
+assert(not P.summary and active.rp==150)
+-- Timer arriving during load, resync, start and late entry.
+local elapsed=0
+C_PvP.GetActiveMatchDuration=function() return elapsed end
+-- Already inside before the first warning. Time spent loading must not
+-- become extra countdown time or trigger an early switch to elapsed.
+local opened=now-14
+GetBattlefieldInstanceRunTime=function() return (now-opened)*1000 end
+C_PvP.HasMatchStarted=const(false)
+elapsed=14
+bg=true; P.tick()
+for view=1,3 do
+    P.view=view; P.render()
+    assert(shown("Est. 01:46") and P.d.live.duration==0)
+end
+now=now+46; elapsed=60; P.tick()
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","The Battle for Arathi Basin will begin in 1 minute.")
+assert(shown("01:00") and not P.d.live.estimatedStart)
+now=now+30; elapsed=90; P.tick()
+assert(shown("00:30"))
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","The Battle for Arathi Basin will begin in 30 seconds.")
+now=now+27; P.tick()
+assert(shown("00:03"))
+elapsed=0
+event("PLAYER_STARTED_MOVING")
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","The Battle for Arathi Basin has begun!")
+assert(shown("00:00") and not P.d.live.startsAt)
+now=now+4; P.tick()
+assert(shown("00:04"))
+bg=false; P.tick()
+C_PvP.HasMatchStarted=nil
+GetBattlefieldInstanceRunTime=nil
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","1 minute until the battle for Alterac Valley begins.")
+now=now+8; bg=true; P.tick()
+assert(shown("00:52"))
+bg=false; P.tick()
+elapsed=7; bg=true; P.tick()
+assert(shown("00:07"))
+event("START_TIMER",0,45)
+now=now+2; P.tick()
+assert(shown("00:43"))
+bg=false; P.tick()
+elapsed=0
+event("START_TIMER",0,90)
+now=now+5
+bg=true; P.tick()
+P.view=1; P.render()
+assert(shown("01:25") and P.hud.h==74)
+checkFold()
+event("START_TIMER",2,3)
+P.tick()
+assert(shown("01:25"))
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","30 seconds until the battle for Alterac Valley begins!")
+assert(shown("00:30"))
+now=now+21; P.tick()
+assert(shown("00:09"))
+event("PVP_MATCH_ACTIVE")
+assert(shown("00:00") and not P.d.live.startsAt)
+elapsed=25; P.tick()
+assert(shown("00:25"))
+bg=false; P.tick()
+elapsed=0; bg=true; P.tick()
+assert(shown("Waiting"))
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","Die Schlacht beginnt in 30 Sekunden!")
+assert(shown("00:30"))
+elapsed=150; P.tick()
+assert(shown("02:30") and not P.d.live.startsAt)
+local rep={name="Silverwing Sentinels",reaction=6,currentReactionThreshold=9000,nextReactionThreshold=21000,currentStanding=12000}
+FACTION_STANDING_LABEL6="Honored"
+FACTION_STANDING_LABEL8="Exalted"
+local factionID
+C_Reputation={GetFactionDataByID=function(id) factionID=id; return rep end}
+P.view=1
+P.render()
+local function checkBanner(height)
+    assert(P.hud.ui.pools.tex[1].height==height)
+    assert(P.hud.ui.pools.text[1].x==10)
+end
+assert(not factionID and P.hud.h==74)
+checkBanner(74)
+visit(11)
+local function toggleRep()
+    for _,h in ipairs(P.window.ui.pools.hits) do
+        if h.visible and h.y==-192 and h.x==208 then h.scripts.OnClick(h,"LeftButton"); return end
+    end
+    error("Missing reputation toggle")
+end
+toggleRep()
+assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==98)
+checkBanner(98)
+assert(shown("3,000 / 12,000") and buttons["25.0%"].y==-56)
+local repHit
+for _,h in ipairs(P.hud.ui.pools.hits) do
+    if h.visible and type(h.tip)=="string" and h.tip:find(rep.name,1,true) then repHit=h end
+end
+checkTooltip(assert(repHit))
+P.view=3
+rep.currentStanding=15000
+P.tick()
+assert(shown("50.0%"))
+checkBanner(98)
+P.view=1
+P.team=0
+rep.reaction=8; rep.nextReactionThreshold=rep.currentReactionThreshold
+P.render()
+assert(factionID==889 and shown("100.0%") and not shown("Exalted"))
+local colors={}
+local originalBar=P.UI.bar
+function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
+    if w==279 then assert(x==30 and y==56 and h==16 and trackAlpha==.78); colors[color]=true end
+    return originalBar(self,x,y,w,h,progress,color,trackAlpha)
+end
+rep.nextReactionThreshold=21000
+for i=1,8 do rep.reaction=i; P.render() end
+local count=0
+for _ in pairs(colors) do count=count+1 end
+assert(count==1)
+local map=P.d.live.map
+for _,name in ipairs({"Alterac Valley","Arathi Basin","Darkspear Islands"}) do
+    P.d.live.map=name
+    P.render()
+end
+P.d.live.map=map
+count=0
+for _ in pairs(colors) do count=count+1 end
+assert(count==1 and colors["84622f"])
+P.UI.bar=originalBar
+rep.currentStanding=secret; rep.reaction=6; rep.nextReactionThreshold=21000
+P.render()
+assert(P.hud.h==74)
+checkBanner(74)
+toggleRep()
+assert(not P.cfg.showReputation)
+for _,style in ipairs({"Tile","Card","Strip","Dusk","Frost","Basin","Pines","Isles","Clock"}) do
+    local hud=P.hud.ui:art(style,0,0,20,20)
+    local journal=P.window.ui:art(style,0,0,20,20)
+    assert(journal.uv[1]==0 and journal.uv[2]==1)
+    assert((hud.uv[1]>0)==(style~="Clock"))
+    local src=assert(io.open("ForeverPvP/Media/"..style..".tga","rb"))
+    local bytes=src:read("*a"); src:close()
+    local w,h=bytes:byte(13)+256*bytes:byte(14),bytes:byte(15)+256*bytes:byte(16)
+    if style~="Clock" then
+        for _,u in ipairs({hud.uv[1],hud.uv[2]}) do
+            for _,v in ipairs({hud.uv[3],hud.uv[4]}) do
+                local pos=18+4*(math.floor(h*v)*w+math.floor(w*u)+1)
+                assert(bytes:byte(pos)==255,style.." has a transparent corner")
+            end
+        end
+    end
+end
+-- Objective state is populated while the player uses Small, too.
+local O=P.objectives
+local function send(match,side,text)
+    O.message(match,"CHAT_MSG_BG_SYSTEM_"..side,text)
+end
+local ab={map="Arathi Basin",opening=true,team=1}
+local function claim(target,side)
+    send(ab,side,"Test claims the "..target.."! If left unchallenged, the "..side.." will control it!")
+end
+claim("Stables","ALLIANCE")
+local st=ab.nodes[1]
+assert(st.ends==now+60 and st.side=="Alliance" and #ab.nodes==5)
+now=now+20
+ab.markers={{name="Stables",state="Contested"}}
+O.markers(ab)
+assert(st.ends==now+40)
+send(ab,"NEUTRAL","The Alliance has taken the Stables!")
+assert(not st.ends and st.state=="Alliance")
+send(ab,"HORDE","Someone has assaulted the Stables!")
+assert(st.side=="Horde" and st.ends==now+60)
+send(ab,"ALLIANCE","Someone has defended the Stables!")
+assert(st.state=="Alliance" and not st.ends)
+for _,base in ipairs({"Blacksmith","Gold Mine"}) do send(ab,"NEUTRAL","The Alliance has taken the "..base.."!") end
+for _,base in ipairs({"Farm","Lumber Mill"}) do send(ab,"NEUTRAL","The Horde has taken the "..base.."!") end
+local left,right=1240,980
+C_UIWidgetManager={GetTopCenterWidgetSetID=const(1),GetAllWidgetsBySetID=const({{widgetID=1}}),
+    GetDoubleStatusBarWidgetVisualizationInfo=function()
+        return {shownState=1,leftBarValue=left,rightBarValue=right,leftBarMax=2000}
+    end}
+O.update(ab)
+local outcome,seconds=O.forecast(ab,left,right)
+assert(outcome=="Win" and seconds==456)
+now=now+3; O.update(ab)
+assert(select(2,O.forecast(ab,left,right))==453)
+ab.team=0
+assert(O.forecast(ab,left,right)=="Loss")
+now=now+21; O.update(ab)
+assert(not O.forecast(ab,left,right))
+left=secret; O.update(ab); assert(not ab.bars)
+left=1240
+send(ab,"HORDE","Someone has assaulted the Gold Mine!")
+local projected,eta=O.forecast(ab,1240,980)
+assert(projected=="Win" and eta>600 and eta<650)
+now=now+61
+assert(not O.forecast(ab,1240,980))
+send(ab,"NEUTRAL","The Horde has taken control of the Gold Mine!")
+assert(ab.nodes[4].state=="Horde")
+local late={map="Arathi Basin",markers={{name="Farm",state="Contested",side="Alliance"}}}
+O.markers(late)
+assert(late.nodes[5].state=="Contested" and not late.nodes[5].ends and not O.forecast(late,100,50))
+do
+    local saved,preview,view=P.d.live,P.preview,P.view
+    local game={map="Alterac Valley",opening=true,team=1,events={},duration=245,at=now-245}
+    P.d.live,P.preview,P.view=game,nil,2
+    local yell="The West Frostwolf Tower is under attack! If left unchecked, the Alliance will destroy it!"
+    event("CHAT_MSG_MONSTER_YELL",yell,"Herald")
+    local west=game.nodes[8]
+    local deadline=now+301
+    assert(west.ends==deadline and west.side=="Alliance" and shown("05:01"))
+    game.markers={{name=west.name,state="Horde",explicit=true}}
+    now=now+12; O.update(game,true)
+    event("CHAT_MSG_RAID_BOSS_EMOTE",yell)
+    assert(west.ends==deadline and shown("04:49"))
+    event("CHAT_MSG_MONSTER_YELL","The Snowfall Graveyard is under attack! If left unchecked, the Horde will take it!")
+    P.view=3; P.render()
+    assert(shown("04:49") and shown("05:01"))
+    event("CHAT_MSG_MONSTER_YELL","The West Frostwolf Tower was saved by the Horde!")
+    assert(not west.ends and west.state=="Horde" and game.nodes[12].ends)
+    local tower={name="Iceblood Tower",state="Contested",explicit=true}
+    game.markers={tower}; O.markers(game)
+    assert(not game.nodes[5].ends)
+    tower.state="Horde"; O.markers(game)
+    tower.state="Contested"; O.markers(game)
+    assert(game.nodes[5].ends==now+301)
+    tower.state="Destroyed"; O.markers(game)
+    assert(not game.nodes[5].ends)
+    P.d.live,P.preview,P.view=saved,preview,view
+end
+-- Screenshot regression: four simultaneous assaults without readable yells.
+do
+    local saved,preview,view,poi=P.d.live,P.preview,P.view,C_AreaPoiInfo
+    local game={map="Alterac Valley",opening=true,team=1,events={},duration=293,at=now-293}
+    P.d.live,P.preview,P.view=game,nil,2
+    local ids={1354,1407,1400,1369,1388,999}
+    C_AreaPoiInfo={
+        GetAreaPOIForMap=function(map) assert(map==123); return ids end,
+        GetAreaPOIInfo=const({name="Tower Point",description="Horde Controlled"}),
+        GetAreaPOISecondsLeft=function(id) if id==1388 then return 154 end end,
+    }
+    event("AREA_POIS_UPDATED")
+    for _,i in ipairs({1,6,10,14}) do
+        assert(game.nodes[i].ends==now+301 and game.nodes[i].state=="Contested")
+    end
+    assert(game.nodes[1].side=="Horde" and game.nodes[6].side=="Alliance")
+    assert(shown("02:34") and shown("05:01"))
+    now=now+12
+    event("AREA_POIS_UPDATED")
+    assert(shown("04:49") and game.nodes[6].ends==now+289)
+    ids={1354,1400,1369,1388,999}
+    event("AREA_POIS_UPDATED")
+    assert(game.nodes[6].state=="Horde" and not game.nodes[6].ends)
+    local late={map=game.map,joinedLate=true,markers=game.markers}
+    O.markers(late)
+    assert(not late.nodes[1].ends and late.nodes[12].ends==now+154)
+    P.d.live,P.preview,P.view,C_AreaPoiInfo=saved,preview,view,poi
+end
+local av={map="Alterac Valley"}
+send(av,"ALLIANCE","Tower Point is under attack! If left unchallenged, the Alliance will destroy it!")
+assert(av.nodes[6].ends==now+301)
+send(av,"NEUTRAL","Tower Point was destroyed by the Alliance!")
+assert(av.nodes[6].state=="Destroyed" and not av.nodes[6].ends)
+now=now+3
+av.markers={{name="Tower Point",state="Horde"}}
+O.markers(av)
+assert(av.nodes[6].state=="Destroyed")
+do
+    local game={map="Alterac Valley",opening=true,team=0,events={},duration=140}
+    send(game,"NEUTRAL","North Dun Baldar Bunker was destroyed by the Horde!")
+    send(game,"NEUTRAL","North Dun Baldar Bunker was destroyed by the Horde!")
+    send(game,"ALLIANCE","Tower Point is under attack!")
+    send(game,"ALLIANCE","The Alliance has taken the Iceblood Graveyard!")
+    local preview,view=P.preview,P.view
+    P.preview=game
+    P.view=1; P.render()
+    assert(shown("0 / 1") and not shown("Destroyed") and not shown("Graveyards"))
+    P.view=2; P.render()
+    assert(shown("1/4") and shown("0/4") and not shown("0 / 1") and shown("Snowfall Graveyard"))
+    assert(shown("Towers") and shown("Bunkers") and shown("05:01"))
+    game.team=1; P.render()
+    assert(shown("Alliance") and shown("Horde"))
+    P.view=1; P.render()
+    assert(shown("1 / 0"))
+    P.view=3; P.render()
+    assert(not shown("1 / 0") and shown("1/4") and shown("0/4"))
+    P.preview,P.view=preview,view
+end
+local di={map="Darkspear Islands",opening=true,team=1}
+send(di,"NEUTRAL","The Alliance has taken control of the Shipwreck Cove!")
+send(di,"NEUTRAL","The Horde has taken control of the Abandoned Tower!")
+send(di,"NEUTRAL","The flag has been dropped!")
+assert(di.nodes[1].state=="Alliance" and di.nodes[2].state=="Horde" and di.nodes[5].ends==now+10)
+for j=1,30 do
+    now=now+1; left=100+j*2; right=200+j; O.update(di)
+end
+assert(O.forecast(di,left,right)=="Win")
+left=left+100; O.update(di); assert(not O.forecast(di,left,right))
+local wg={map="Warsong Gulch"}
+send(wg,"HORDE","The Alliance flag was picked up by Test!")
+assert(wg.nodes[1].state=="Carried")
+send(wg,"NEUTRAL","The Alliance flag was returned to its base!")
+assert(wg.nodes[1].state=="Home")
+bg=false; P.tick()
+-- A missed defense and a stale Mine owner, as in the 30 / 240 screenshot.
+local live={map="Arathi Basin",at=now,events={},team=1}
+P.d.live=live
+send(live,"ALLIANCE","Someone has assaulted the Stables!")
+send(live,"ALLIANCE","The Alliance has taken the Gold Mine!")
+local manager=C_UIWidgetManager
+do
+    local widgets,bar,single=manager.GetAllWidgetsBySetID,manager.GetDoubleStatusBarWidgetVisualizationInfo,manager.GetIconAndTextWidgetVisualizationInfo
+    manager.GetAllWidgetsBySetID=const({{widgetID=1},{widgetID=2}})
+    manager.GetDoubleStatusBarWidgetVisualizationInfo=const({shownState=1,leftBarValue=1,rightBarValue=0,leftBarMax=2000})
+    manager.GetIconAndTextWidgetVisualizationInfo=function(id)
+        return {shownState=1,text=id==1 and "Alliance 2/3" or "Horde 1 / 3"}
+    end
+    local a,h=O.scores(wg)
+    assert(a==2 and h==1)
+    manager.GetAllWidgetsBySetID,manager.GetDoubleStatusBarWidgetVisualizationInfo,manager.GetIconAndTextWidgetVisualizationInfo=widgets,bar,single
+end
+manager.GetAllWidgetsBySetID=const({{widgetID=1},{widgetID=2}})
+manager.GetDoubleStateIconRowVisualizationInfo=function(id)
+    if id==2 then return {shownState=1,leftIcons={{iconState=1,state1Tooltip="Stables"}},
+        rightIcons={{iconState=1,state1Tooltip="Gold Mine"},{iconState=2,state2Tooltip="Farm"}}} end
+end
+left,right=30,240
+event("UPDATE_UI_WIDGET",{widgetID=2})
+assert(live.nodes[1].state=="Alliance" and not live.nodes[1].ends)
+assert(live.nodes[4].state=="Horde" and live.nodes[5].side=="Horde")
+now=now+3
+live.markers={{name="Gold Mine",state="Alliance"}}
+O.update(live,true)
+assert(live.bars=="30 / 240" and live.nodes[4].state=="Horde")
+manager.GetDoubleStateIconRowVisualizationInfo=nil
+local oldPoi=C_AreaPoiInfo.GetAreaPOIInfo
+send(live,"HORDE","Someone has assaulted the Stables!")
+live.poiOffset=0 -- alternate icon layout
+C_AreaPoiInfo.GetAreaPOIInfo=const({name="Stables",textureIndex=18})
+now=now+2
+event("AREA_POIS_UPDATED")
+assert(live.nodes[1].state=="Alliance" and not live.nodes[1].ends)
+live.poiOffset=nil
+-- Replay Forever's short Mine messages and a texture-only Classic client.
+send(live,"NEUTRAL","The Alliance has taken the mine!")
+now=now+3
+C_AreaPoiInfo.GetAreaPOIInfo=const({name="Gold Mine",textureIndex=17})
+event("AREA_POIS_UPDATED")
+local gold=live.nodes[4]
+assert(live.poiOffset==1 and gold.state=="Alliance" and not gold.ends)
+send(live,"HORDE","Someone has assaulted the mine!")
+assert(gold.ends==now+60 and gold.side=="Horde")
+event("AREA_POIS_UPDATED")
+assert(gold.ends==now+60)
+now=now+3
+C_AreaPoiInfo.GetAreaPOIInfo=const({name="Gold Mine",textureIndex=18})
+event("AREA_POIS_UPDATED")
+assert(gold.ends==now+57 and gold.side=="Horde")
+send(live,"NEUTRAL","The Horde has taken the mine!")
+now=now+3
+C_AreaPoiInfo.GetAreaPOIInfo=const({name="Gold Mine",textureIndex=18,description="Horde Controlled"})
+event("AREA_POIS_UPDATED")
+assert(gold.state=="Horde" and not gold.ends)
+-- No announcement. A transition starts one timer and a defense stops it.
+C_AreaPoiInfo.GetAreaPOIInfo=const({name="Gold Mine",description="Alliance Contested"})
+event("AREA_POIS_UPDATED")
+assert(gold.ends==now+60 and gold.side=="Alliance")
+now=now+8
+event("AREA_POIS_UPDATED")
+assert(gold.ends==now+52)
+send(live,"HORDE","Someone has defended the mine!")
+assert(gold.state=="Horde" and not gold.ends)
+-- Replay the 21:34 late join. Duration initially reads zero during loading.
+do
+    local oldIDs=C_AreaPoiInfo.GetAreaPOIForMap
+    local lateJoin={map="Arathi Basin",at=now,events={},team=1,waiting=true,opening=true}
+    P.d.live=lateJoin
+    local names={"Stables","Blacksmith","Lumber Mill","Gold Mine","Farm"}
+    local textures={17,24,29,32,39}
+    C_AreaPoiInfo.GetAreaPOIForMap=const({1,2,3,4,5})
+    C_AreaPoiInfo.GetAreaPOIInfo=function(_,id) return {name=names[id],textureIndex=textures[id]} end
+    left,right=1290,1840
+    event("AREA_POIS_UPDATED")
+    lateJoin.waiting=nil
+    lateJoin.duration=1294
+    left,right=1320,1880
+    now=now+28
+    event("AREA_POIS_UPDATED")
+    for i,n in ipairs(lateJoin.nodes) do
+        assert(n.state==((i==1 or i==4) and "Alliance" or "Horde") and not n.ends)
+    end
+    local result,seconds=O.forecast(lateJoin,left,right)
+    assert(result=="Loss" and seconds==72)
+    textures[1]=18
+    event("AREA_POIS_UPDATED")
+    assert(lateJoin.nodes[1].ends==now+60 and lateJoin.nodes[1].side=="Horde")
+    local joining={map="Arathi Basin",opening=true,markers=lateJoin.markers}
+    O.markers(joining)
+    assert(joining.nodes[1].state=="Contested" and not joining.nodes[1].ends)
+    assert(not O.forecast(joining,left,right))
+    local restored={map="Arathi Basin",nodes=lateJoin.nodes}
+    local real=restored.nodes[2]
+    send(lateJoin,"ALLIANCE","Someone has assaulted the blacksmith!")
+    O.markers(restored)
+    assert(not restored.nodes[1].ends and real.ends==now+60)
+    textures={18,25,30,33,40}
+    P.d.live={map="Arathi Basin",at=now,events={},team=1,opening=true}
+    event("AREA_POIS_UPDATED")
+    for i,n in ipairs(P.d.live.nodes) do
+        assert(n.state==((i==1 or i==4) and "Alliance" or "Horde") and not n.ends)
+    end
+    textures={16,21,26,31,36}
+    left,right=0,0
+    local start={map="Arathi Basin",at=now,events={},team=1,waiting=true,duration=0}
+    P.d.live=start
+    event("AREA_POIS_UPDATED")
+    assert(start.poiOffset==0)
+    for _,n in ipairs(start.nodes) do assert(n.state=="Neutral" and not n.side and not n.ends) end
+    start.waiting=nil
+    start.duration=12
+    send(start,"HORDE","Someone claims the farm!")
+    event("AREA_POIS_UPDATED")
+    assert(start.nodes[5].side=="Horde" and start.nodes[5].ends==now+60)
+    for i=1,4 do assert(start.nodes[i].state=="Neutral" and not start.nodes[i].side) end
+    C_AreaPoiInfo.GetAreaPOIForMap=oldIDs
+end
+C_AreaPoiInfo.GetAreaPOIInfo=oldPoi
+P.d.live=nil
+do
+    local opening={map="Arathi Basin",at=now,events={},waiting=true,bars="0 / 0",
+        markers={{name="Farm",state="Contested",side="Horde"}}}
+    P.d.live=opening
+    O.markers(opening)
+    for view=2,3 do
+        P.view=view; P.render()
+        assert(shown("Farm") and not shown("Contested") and not shown("Neutral"))
+    end
+    opening.waiting=nil
+    opening.duration=10
+    P.render()
+    assert(not shown("Contested"))
+    send(opening,"HORDE","Someone claims the farm!")
+    P.render()
+    assert(shown("01:00"))
+    P.d.live=nil
+end
+for _,sample in ipairs({{"wsg","2/3","1/3"},{"di","1100","980"},{"ab","1240","980"}}) do
+    cmd("test "..sample[1])
+    P.view=1; P.render()
+    assert(shown(P.preview.bars))
+    for mode=2,3 do
+        P.view=mode; P.render()
+        assert(not shown(P.preview.bars) and not shown("Flag control"))
+        assert(shown("Alliance") and shown("Horde") and shown(sample[2]) and shown(sample[3]))
+    end
+    cmd("live")
+end
+local saved=P.cfg.bgView
+cmd("test ab")
+local function switch(button)
+    for _,h in ipairs(P.hud.ui.pools.hits) do
+        if h.visible and h.x==258 then h.scripts.OnClick(h,button); return end
+    end
+    error("Missing view control")
+end
+local middle=P.hud.h
+assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
+assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage"))
+assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
+switch("LeftButton"); assert(P.view==1 and P.hud.h==74 and not shown("Stables"))
+switch("RightButton"); assert(P.view==2 and P.hud.h==middle)
+switch("RightButton"); assert(P.view==1)
+switch("LeftButton"); assert(P.view==2 and not shown("Damage"))
+assert(P.cfg.bgView==saved)
+cmd("live")
+-- Simulated time and chat. No live chat calls.
+local t,scheduled,messages=0,{},{}
+GetTime=function() return t end
+C_Timer.After=function(delay,fn) table.insert(scheduled,{at=t+delay,fn=fn}) end
+local function advance(dt)
+    t=t+dt
+    for _,job in ipairs(scheduled) do
+        if not job.done and job.at<=t then job.done=true; job.fn() end
+    end
+end
+C_ChatInfo={SendChatMessage=function(text,channel)
+    assert(channel=="INSTANCE_CHAT")
+    messages[#messages+1]=text
+end}
+local function press(name,btn)
+    for _,h in ipairs(P.hud.ui.pools.hits) do
+        if h.visible and type(h.tip)=="string" and h.tip:find(name.." (",1,true) and rawget(h,"action") then
+            h.scripts.OnClick(h,btn or "LeftButton")
+            return
+        end
+    end
+    error("No callout control for "..name)
+end
+cmd("test ab")
+assert(shown("1240") and shown("980") and shown("Win  07:36"))
+press("Farm")
+advance(1)
+assert(#messages==0)
+cmd("live")
+bg=true
+local function practice(code)
+    P.d.live=nil
+    cmd("test "..code)
+    P.d.live=P.preview; P.preview=nil; P.d.live.instance=select(8,GetInstanceInfo())
+    P.render()
+end
+-- Simulate protected frames. Only verify macro attributes, never run chat.
+local create=CreateFrame
+local choices,launchers={},{}
+local locked=false
+InCombatLockdown=function() return locked end
+SecureHandlerWrapScript=function(frame,event,control,body)
+    assert(not locked)
+    local original=frame.scripts[event]
+    frame.scripts[event]=function(button,motion)
+        if event~="OnEnter" or motion then
+            setfenv(assert(loadstring(body)),{self=frame,control=control,button=button,PlayerInCombat=function() return locked end})()
+        end
+        if original then original(button,motion) end
+    end
+end
+function widget:SetFrameRef(key,target) self[key]=target end
+function widget:GetFrameRef(key) return self[key] end
+function widget:GetAttribute(key) return rawget(self,key) end
+function widget:SetAttribute(key,val)
+    assert(not locked)
+    self[key]=val
+end
+function widget:GetLeft() return 100 end
+function widget:GetTop() return 700 end
+function widget:GetEffectiveScale() return 1 end
+CreateFrame=function(kind,name,parent,template)
+    local f=create(kind,name)
+    f.template=template
+    if template=="SecureActionButtonTemplate" then
+        f.menu=parent
+        choices[#choices+1]=f
+    end
+    if template=="SecureHandlerClickTemplate" then launchers[#launchers+1]=f end
+    return f
+end
+P.d.live=nil
+cmd("test ab")
+for i=1,6 do assert(choices[i].type1=="none" and choices[i].macrotext1=="") end
+assert(not rawget(choices[7],"type1") and not rawget(choices[7],"macrotext1"))
+practice("ab")
+assert(#launchers==5 and #choices==70)
+do
+    local bindings={}
+    local function prepare(menu)
+        function menu:RegisterAutoHide(delay) self.delay=delay end
+        function menu:UnregisterAutoHide() self.delay=nil end
+        function menu:ClearBindings() bindings={} end
+        function menu:SetBindingClick(priority,key,name,button)
+            assert(priority and button=="LeftButton")
+            bindings[key]=name
+        end
+        function menu:Show() self.visible=true; setfenv(assert(loadstring(self._onshow)),{self=self})() end
+        function menu:Hide() self.visible=false; setfenv(assert(loadstring(self._onhide)),{self=self})() end
+    end
+    prepare(choices[1].menu)
+    prepare(choices[8].menu)
+    local first,second=launchers[1],launchers[2]
+    for _,launcher in ipairs({first,second}) do
+        function launcher:IsVisible() return self.visible end
+        function launcher:IsMouseOver() return true end
+    end
+    second.scripts.OnEnter(second,true)
+    advance(.3)
+    second.scripts.OnLeave()
+    first.scripts.OnEnter(first,true)
+    advance(.25)
+    assert(not choices[15].menu.visible and not next(bindings))
+    first.scripts.OnLeave()
+    first.scripts.OnEnter(first,true)
+    advance(.49)
+    assert(not next(bindings))
+    advance(.02)
+    assert(choices[1].menu.delay==0.4)
+    for i=1,6 do assert(bindings[("12345C"):sub(i,i)]==choices[i].name) end
+    choices[7].scripts.OnClick("RightButton")
+    for i=1,6 do assert(bindings[("12345C"):sub(i,i)]==choices[i+7].name) end
+    choices[14].scripts.OnClick("LeftButton")
+    assert(not next(bindings))
+    first.scripts.OnEnter(first,true)
+    first.scripts.OnMouseDown()
+    setfenv(assert(loadstring(first._onclick)),{self=first,button="RightButton"})()
+    assert(bindings.C==choices[13].name)
+    choices[14].scripts.OnClick("LeftButton")
+    advance(.6)
+    assert(not next(bindings))
+    first.scripts.OnEnter(first,true)
+    first.scripts.OnHide()
+    advance(.6)
+    assert(not next(bindings))
+    first.scripts.OnEnter(first,true)
+    locked=true
+    advance(.6)
+    assert(not next(bindings))
+    first.scripts.OnEnter(first,true)
+    assert(bindings.C==choices[6].name)
+    choices[7].scripts.OnClick("LeftButton")
+    first.scripts.OnEnter(first,false)
+    assert(not next(bindings))
+    locked=false
+end
+for i,name in ipairs({"ST","BS","LM","GM","Farm"}) do
+    assert(choices[14*i-13].macrotext1=="/i "..name.." - 1 incoming")
+    assert(choices[14*i-8].macrotext1=="/i "..name.." clear")
+end
+assert(choices[3].menu.width==182 and choices[3].menu.height==182)
+for i,caption in ipairs({"1 inc","2 inc","3 inc","4 inc","5+ inc","Clear"}) do
+    choices[i].scripts.OnEnter()
+    assert(buttons[caption].text==caption)
+    choices[i].scripts.OnLeave()
+    assert(buttons.Cancel.text=="Cancel")
+    for j=i+1,7 do
+        local a,b=choices[i],choices[j]
+        assert(math.abs(a.x-b.x)*2>=a.width+b.width or math.abs(a.y-b.y)*2>=a.height+b.height)
+    end
+end
+assert(choices[59].macrotext1=="/i Farm - 3 incoming" and choices[59].type1=="macro")
+assert(choices[62].macrotext1=="/i Farm clear")
+assert(choices[61].macrotext1=="/i Farm - 5+ incoming")
+choices[59].scripts.PostClick(nil,"LeftButton",false)
+event("CHAT_MSG_INSTANCE_CHAT_LEADER","Farm - 3 incoming","Player",nil,nil,nil,nil,nil,nil,nil,nil,123,"ID")
+assert(P.metrics.chatEchoes==1)
+assert(launchers[5].enemy and not launchers[1].enemy)
+local function modeAsset(i)
+    return launchers[i].textures[2].texture:match("(%w+)%.tga$")
+end
+assert(modeAsset(1)=="Gear" and modeAsset(5)=="Battle")
+assert(choices[66].macrotext1=="/i Attack Farm - 3 defenders")
+assert(choices[69].macrotext1=="/i Attack Farm")
+choices[66].scripts.OnEnter()
+assert(buttons["3 def"])
+choices[66].scripts.OnLeave()
+local match=P.d.live
+-- Common addon messages go through the same instance-chat path as typed calls.
+event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm 3 incoming.","Scout")
+advance(.21)
+assert(shown("3 INC"))
+event("CHAT_MSG_INSTANCE_CHAT_LEADER","BG Defender: On my way to Farm.","Helper")
+advance(.21)
+assert(shown("3 INC") and not shown("OMW"))
+event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm is safe.","Scout")
+advance(.21)
+assert(not shown("3 INC"))
+assert(O.report(match,"3 incoming at Blacksmith (from Lumber Mill)","Scout"))
+assert(O.report(match,"SAFE LM","Scout"))
+P.render()
+assert(shown("3 INC"))
+assert(O.report(match,"All clear at BS","Scout"))
+P.render()
+assert(not shown("3 INC"))
+for _,msg in ipairs({"2 INC @ Stables!","INCOMING 3 - Lumber Mill","INC 5+ GM","3 INC BS","[BG Defender] {skull} Help at Farm!","3 ST"}) do
+    assert(O.report(match,msg,"Scout"),msg)
+end
+P.render()
+assert(shown("HELP") and shown("5+ INC"))
+for _,base in ipairs({"ST","LM","GM","BS","Farm"}) do assert(O.report(match,base.." safe","Scout")) end
+assert(not O.report(match,"BG Defender: Farm is not safe.","Scout"))
+assert(not O.report(match,"3 incoming at nowhere (from Stables)","Scout"))
+assert(not O.report(match,"EFC mid","Scout"))
+assert(O.report(match,"3 inc st","Kira"))
+assert(O.report(match,"GM clear","Thorn"))
+assert(O.report(match,"LM - 5+ incoming","Kira"))
+assert(not O.report(match,"please don't attack farm","Kira"))
+assert(not O.report(match,"incoming elsewhere","Kira"))
+event("CHAT_MSG_INSTANCE_CHAT",secret,secret)
+P.render()
+assert(shown("3 INC") and not shown("Clear") and not shown("0s") and shown("5+ INC") and shown("00:28"))
+event("CHAT_MSG_INSTANCE_CHAT","ST - 4 incoming","Other")
+advance(.21)
+assert(shown("4 INC") and not shown("7 INC"))
+now=now+29; P.render()
+assert(not shown("29s") and shown("4 INC"))
+now=now+1; P.render()
+assert(not shown("4 INC"))
+locked=true
+match.nodes[1].state="Horde"
+P.render()
+assert(buttons["R"] and not launchers[1].enemy and modeAsset(1)=="Battle")
+advance(6)
+assert(#messages==0 and #choices==70)
+locked=false
+P.render()
+assert(launchers[1].enemy)
+match.team=0
+P.render()
+assert(not launchers[1].enemy and launchers[2].enemy and modeAsset(1)=="Gear")
+P.view=1; P.render()
+assert(not launchers[1].visible)
+for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
+    practice(pair[1])
+    local other=P.d.live
+    local target=({av="IBT",wsg="A flag",di="SC"})[pair[1]]
+    local enemyIndex=({av=7,wsg=2,di=1})[pair[1]]
+    if pair[1]=="wsg" then other.nodes[2].state="Home"; other.nodes[2].ends=nil; P.render() end
+    assert(launchers[enemyIndex].enemy and modeAsset(enemyIndex)=="Battle")
+    if pair[1]=="wsg" then
+        local team=other.team
+        for faction=0,1 do
+            other.team=faction
+            assert(O.report(other,"BG Defender: EFC our GY side.","Scout"))
+            assert(O.report(other,"BG Defender: FC mid.","Scout"))
+            P.render()
+            assert(shown("EFC GY") and shown("FC Mid"))
+            assert(O.report(other,faction==1 and "A flag safe" or "H flag safe","Scout"))
+            P.render()
+            assert(not shown("EFC GY") and shown("FC Mid"))
+            assert(O.report(other,faction==1 and "H flag safe" or "A flag safe","Scout"))
+        end
+        other.team=team
+    end
+    event("CHAT_MSG_INSTANCE_CHAT","BG Defender: "..target.." 2 incoming.","Other")
+    advance(.21)
+    assert(shown("2 INC"))
+    event("CHAT_MSG_INSTANCE_CHAT_LEADER",target.." clear","Other")
+    advance(.21)
+    assert(not shown("Clear") and not shown("2 INC"))
+    assert(O.report(other,"Attack "..target.." - 3 defenders","Other"))
+    P.render()
+    assert(shown("ATK 3"))
+    now=now+31
+    P.render()
+    assert(not shown("ATK 3"))
+    local found=false
+    for _,button in ipairs(choices) do
+        if button.macrotext1=="/i "..pair[2].." - 1 incoming" then found=true end
+    end
+    assert(found)
+end
+P.d.live=nil
+P.render()
+for _,button in ipairs(launchers) do assert(not button.visible) end
+assert(#messages==0)
+-- Replay an event storm using the deferred timer mock.
+practice("ab")
+local renders,scans,rosters=0,0,0
+local render=P.render
+P.render=function() renders=renders+1; render() end
+C_AreaPoiInfo.GetAreaPOIForMap=function() scans=scans+1; return {} end
+GetNumBattlefieldScores=function() rosters=rosters+1; return 0 end
+local before=#scheduled
+for i=1,1000 do
+    event("UPDATE_UI_WIDGET",{widgetID=2})
+    event("AREA_POIS_UPDATED")
+    event("UPDATE_BATTLEFIELD_SCORE")
+end
+assert(#scheduled==before+1 and renders==0)
+advance(.21)
+assert(renders==1 and scans==1 and rosters==1)
+event("UPDATE_BATTLEFIELD_SCORE")
+P.d.live=nil
+advance(.21)
+assert(renders==1 and rosters==1)
+-- Restricted collections can occur at the list, row or nested icon level.
+local blocked=setmetatable({{}},{__index=function() error("restricted field") end})
+canaccesstable=function(x) return x~=blocked end
+assert(P.read(const(blocked))==nil)
+manager.GetAllWidgetsBySetID=const(blocked)
+assert(not O.scores(ab,{}))
+manager.GetDoubleStateIconRowVisualizationInfo=const({shownState=1,leftIcons=blocked,rightIcons={blocked}})
+assert(not O.widget(ab,2))
+assert(renders==1 and #messages==0)
+assert(P.metrics.restricted>=3 and P.metrics.widgets>=1000 and P.metrics.renders>0)
+cmd("roles")
+assert(P.copy.edit.text:find("RawRole") and P.copy.edit.text:find("PRIEST"))
+cmd("debug")
+assert(P.copy.edit.text:find("chatFailures") and not P.copy.edit.text:find("Player"))
+cmd("export")
+assert(P.copy.edit.text:find("timestamp,map"))
+bg=false
+for i=1,65 do now=now+60; P.tick() end
+assert(#P.d.performance==60 and P.d.performance[60].at==now)
+-- A full history, four maps and repeated visits to idle pages.
+do
+    local A=P.analytics
+    local maps={"Arathi Basin","Warsong Gulch","Darkspear Islands","Alterac Valley"}
+    P.d.matches={}
+    for i=1,2000 do
+        local r={ended=now-2000+i,map=maps[1+i%4],result=i%2==0 and "Win" or "Loss",
+            honorGained=10,duration=60,wait=20,damageDone=i,team=1}
+        if i>1900 then r.rows={{name="Example",faction=i%2}} end
+        P.d.matches[i]=r
+    end
+    local last=P.d.matches[2000]
+    P.d.matches[1996].rp=0
+    last.rp=12
+    A.changed(last)
+    assert(A.summary(5).byMap[maps[1]].rpHour==360)
+    assert(A.summary(5).byMap[maps[2]].rpHour==nil)
+    last.rp=18
+    A.changed(last)
+    assert(A.summary(5).byMap[maps[1]].rpHour==540)
+    local full=A.summary(5)
+    assert(full.n==2000 and full.w==1000 and full.hour==600 and full.q==2000)
+    assert(full.best.damageDone==last and full.byMap[maps[1]].n==500 and #A.maps(full)==4)
+    assert(full.matches[1]==last and full.players==nil)
+    local players=A.players(full)
+    assert(players[1].ally==50 and players[1].enemy==50 and A.players(full)==players)
+    last.rows={{name="Late",faction=1}}
+    A.changed(last)
+    assert(A.summary(5)==full and #A.players(full)==2)
+    P.view=3
+    P.window:Show()
+    for _,page in ipairs({2,3,5,7}) do
+        visit(page)
+        P.render() -- warm the HUD session cache before measuring idle refreshes
+        local pages,builds=P.metrics.pages,P.metrics.summaries
+        for i=1,60 do now=now+1; P.render() end
+        assert(P.metrics.pages==pages and P.metrics.summaries==builds)
+    end
+    visit(2)
+    local pages=P.metrics.pages
+    last.honorGained=40
+    A.changed(last)
+    P.render()
+    assert(P.metrics.pages==pages+1 and A.summary(5).h==20030)
+    local all=A.summary(5)
+    P.startSession()
+    assert(A.summary(1).n==0 and A.summary(5)==all)
+    local nextMatch={ended=now,map=maps[1],result="Win"}
+    table.remove(P.d.matches,1)
+    table.insert(P.d.matches,nextMatch)
+    A.changed(nextMatch)
+    assert(A.summary(1).n==1 and A.summary(5).n==2000)
+    local today=A.summary(2)
+    assert(today.n>=1 and today.expires>now)
+    now=today.expires
+    assert(A.summary(2).n==0)
+    for period,span in ipairs({604800,2592000}) do
+        now=nextMatch.ended+span
+        assert(A.summary(period+2).n==1)
+        now=now+1
+        assert(A.summary(period+2).n==0)
+    end
+    local count=A.log(5).n
+    table.insert(P.d.log,{at=now,kind="Duel"})
+    assert(A.log(5).n==count+1)
+    table.remove(P.d.log)
+end
+do
+    local saved=P.d
+    P.d={matches={}}
+    local m={map="Test"}
+    local function score(d,h,role,name,guid)
+        local p={side=0,guid=guid or "test-guid",name=name or "Test Player",class="SHAMAN",role=role,damage=d,healing=h}
+        P.roles.update(m,{p})
+        return p
+    end
+    assert(score(0,0).detected==4)
+    now=now+5
+    assert(score(100,4000).detected==1)
+    now=now+16
+    local healer=score(400,11000)
+    assert(healer.confidence=="High" and healer.recentH==11000)
+    local length=#P.d.roleLog
+    score(400,11000)
+    assert(#P.d.roleLog==length)
+    P.roles.finish(m,false)
+    m={map="Next"}
+    local hint=score(0,0)
+    assert(hint.detected==1 and hint.confidence=="Low" and hint.estimated)
+    assert(score(15000,50).detected==3)
+    now=now+20
+    assert(score(15000,40000).detected==3)
+    now=now+16
+    assert(score(15100,60000).detected==1)
+    assert(score(15100,60000,"TANK").detected==2)
+    now=now+61
+    assert(not score(15200,61000).recentH)
+    P.roles.finish(m,true)
+    now=now+8*86400
+    m={map="Expired"}
+    assert(score(0,0).detected==4)
+    for i=1,2 do
+        P.d.matches[i]={ended=now-100*i,rows={{name="Test Player",classToken="SHAMAN",faction=0,damageDone=100,healingDone=30000}}}
+        m={map="Old"}
+        assert(score(0,0).detected==(i==2 and 1 or 4))
+    end
+    for i=1,250 do score(0,0,nil,"Test","id"..i) end
+    assert(#P.d.roleLog==240)
+    P.roles.finish(m,true)
+    P.d=saved
+end
+print("passed")

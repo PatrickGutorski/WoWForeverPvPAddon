@@ -1,0 +1,775 @@
+local _, P = ...
+-- Only aggregate counts in the hot path. The current bucket is saved too.
+local metrics
+local function logMinute()
+    local now=time()
+    if metrics and now-metrics.at<60 then return end
+    local log=P.d.performance or {}
+    P.d.performance=log
+    if #log>=60 then table.remove(log,1) end
+    metrics={at=now,summaries=0,pages=0,events=0,widgets=0,pois=0,scores=0,batches=0,scans=0,rosters=0,
+        renders=0,requests=0,restricted=0,chatFailures=0,chatAttempts=0,chatEchoes=0}
+    log[#log+1]=metrics
+    P.metrics=metrics
+end
+local function clean(x)
+    if issecretvalue and issecretvalue(x) then return nil end
+    if type(x)=="table" and canaccesstable and not canaccesstable(x) then
+        if metrics then metrics.restricted=metrics.restricted+1 end
+        return nil
+    end
+    return x
+end
+local function read(fn,...)
+    if fn then
+        local ok,a,b,c,d,e = pcall(fn,...)
+        if ok then return clean(a),clean(b),clean(c),clean(d),clean(e) end
+    end
+    return nil
+end
+P.read=read
+local function field(t,k)
+    if type(t)=="table" and clean(t) then return clean(t[k]) end
+end
+local function bounded(t,v,n)
+    t[#t+1]=v
+    if #t>n then table.remove(t,1) end
+end
+local api=C_PvP or {}
+local function currency(id)
+    return read(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo,id)
+end
+-- Keep session counters independent of the saved balances. Late API reads
+-- establish a baseline and must never credit a previous login.
+local function addBalance(key,now)
+    local previous=P.sessionBalances[key]
+    P.sessionBalances[key]=now
+    local gain=previous and math.max(0,now-previous) or 0
+    if key=="honor" then P.earned=(P.earned or 0)+gain
+    else P.currencyGain=(P.currencyGain or 0)+gain end
+end
+
+local function rankGain()
+    local level,step,limit=P.rank,P.step,P.threshold
+    local prev=P.rankSample
+    if level and step and limit and limit>0 then
+        -- Use an offset from the initial bar instead of summing every
+        -- refresh. The level and the bar may update on separate frames.
+        local base=prev and prev.base or -step
+        if prev and level~=prev.level then
+            if level==prev.level+1 then
+                base=base+prev.limit
+            else
+                -- Intermediate thresholds are unknown. Rebase without guessing.
+                base=(P.earnedRP or 0)-step
+            end
+        end
+        P.rankSample={level=level,base=base,limit=limit}
+        P.progressGain=math.max(0,base+step)
+    end
+    -- The wallet can stay at zero while the rank bar moves. Both sources
+    -- can also report the same gain at different times. Never add them.
+    if P.progressGain or P.currencyGain then
+        P.earnedRP=math.max(P.progressGain or 0,P.currencyGain or 0)
+    end
+end
+
+local function wallet()
+    local d=P.d
+    for key,id in pairs({honor=1792,rp=3468}) do
+        local info=currency(id)
+        local now=field(info,"quantity")
+        if now then
+            addBalance(key,now)
+            d[key]=now
+            if key=="rp" then
+                P.cap=field(info,"maxWeeklyQuantity")
+                P.week=field(info,"quantityEarnedThisWeek")
+            end
+        end
+    end
+    local rank=read(C_MajorFactions and C_MajorFactions.GetMajorFactionData,2800)
+    P.rank=field(rank,"renownLevel") or field(currency(3473),"quantity")
+    P.step=field(rank,"renownReputationEarned")
+    P.threshold=field(rank,"renownLevelThreshold")
+    rankGain()
+end
+
+function P.startSession()
+    P.analytics.session()
+    P.start=time()
+    P.previousMatch=P.d.matches[#P.d.matches]
+    P.sessionBalances={}
+    P.rankSample,P.progressGain,P.currencyGain=nil,nil,nil
+    P.earned,P.earnedRP=nil,nil
+    wallet()
+end
+
+local function queue()
+    P.queues={}
+    for i=1,read(GetMaxBattlefieldID) or 3 do
+        local status,name=read(GetBattlefieldStatus,i)
+        if status=="queued" or status=="confirm" then
+            local waited=read(GetBattlefieldTimeWaited,i)
+            local estimate=read(GetBattlefieldEstimatedWaitTime,i)
+            local q={map=name or "Queue",ready=status=="confirm",wait=waited and waited/1000,
+                estimate=estimate and estimate>0 and estimate/1000 or nil}
+            table.insert(P.queues,q)
+            if q.ready then P.invite=q; q.at=time() end
+        end
+    end
+end
+
+-- START_TIMER may arrive before the first world update. Keep its absolute
+-- deadline so loading screens and slow frames do not extend the countdown.
+local pendingStart
+local timerType=Enum and Enum.StartTimerType and Enum.StartTimerType.PvPBeginTimer or 0
+local states=Enum and Enum.PvPMatchState or {}
+local function countdown(m,deadline,estimated)
+    m.startsAt=deadline
+    m.estimatedStart=estimated
+    m.waiting,m.opening,m.duration=true,true,0
+    m.engaged,m.startedAt,m.joinedLate=nil,nil,nil
+end
+local function started(m)
+    m.startsAt,m.estimatedStart,m.waiting=nil,nil,nil
+    m.engaged=true
+    m.duration=read(api.GetActiveMatchDuration) or 0
+    m.startedAt=time()-m.duration
+end
+local function matchClock(m)
+    local elapsed=read(api.GetActiveMatchDuration)
+    local now=time()
+    if not m.engaged or m.startsAt or not m.startedAt then
+        local state=read(api.GetActiveMatchState)
+        local active=read(api.HasMatchStarted)
+        local prep=state and (state==states.StartUp or state==states.Waiting)
+        local live=state and state==states.Engaged
+        -- A server countdown takes precedence over preparation time reported
+        -- as elapsed. A real start event or gate announcement ends it directly.
+        if m.startsAt and not m.estimatedStart then
+            if now<m.startsAt and not (elapsed and elapsed>120 and not prep and active~=false) then
+                m.duration=0
+                return
+            end
+            m.startedAt=math.min(now,m.startsAt)
+            m.startsAt,m.waiting,m.engaged=nil,nil,true
+        elseif not prep and active~=false and (live or active==true or (elapsed and elapsed>0)) then
+            m.startsAt,m.estimatedStart,m.waiting,m.engaged=nil,nil,nil,true
+            m.startedAt=now-(elapsed or 0)
+        elseif not m.engaged then
+            m.waiting=prep or active==false or elapsed==0
+            if m.waiting then
+                -- The initial warning can arrive a minute after the instance
+                -- opens. Estimate once from its age, never from our join time.
+                if not m.startsAt and not m.estimateExpired then
+                    local age=read(GetBattlefieldInstanceRunTime)
+                    if age and age>0 and age<120000 then
+                        countdown(m,now+math.ceil(120-age/1000),true)
+                    end
+                elseif m.startsAt and now>=m.startsAt then
+                    m.startsAt,m.estimatedStart,m.estimateExpired=nil,nil,true
+                end
+                m.duration=0
+                return
+            end
+        end
+    end
+    m.duration=elapsed and elapsed>0 and elapsed or math.max(0,now-(m.startedAt or m.at))
+end
+local function announcement(m,message)
+    local text=message:lower()
+    if text:find("has begun") or text:find("hat begonnen") then
+        if m then started(m) end
+        pendingStart=nil
+    elseif text:find("until the battle") or text:find("will begin") or text:find("begins in")
+        or text:find("beginnt in") or text:find("bis zum beginn") then
+        local n=tonumber(text:match("(%d+)%s*minute")) or ((text:find("one minute") or text:find("einer minute")) and 1)
+        local seconds=(n or 0)*60+(tonumber(text:match("(%d+)%s*sec") or text:match("(%d+)%s*sek")) or 0)
+        if seconds>0 then
+            if m then countdown(m,time()+seconds) else pendingStart=time()+seconds end
+        end
+    end
+end
+
+local function begin(map,id)
+    local d=P.d
+    local duration=read(api.GetActiveMatchDuration)
+    local invite=P.invite
+    local m={map=map,instance=id,at=time(),gear={},level=UnitLevel("player"),
+        group=GetNumGroupMembers(),startRP=d.rp,startHonor=d.honor,startGain=P.earnedRP,startEarned=P.earned,gainSession=P.start,observedDeaths=0,events={},
+        entryRank=P.rank,entryStep=P.step,entryLimit=P.threshold,
+        opening=duration==0,joinedLate=duration and duration>60 or nil}
+    if invite and time()-invite.at<120 and invite.map==map then m.wait=invite.wait end
+    P.invite=nil
+    m.links={}
+    for i=1,19 do
+        m.gear[i]=read(GetInventoryItemID,"player",i)
+        m.links[i]=read(GetInventoryItemLink,"player",i)
+    end
+    if pendingStart and pendingStart>time() then countdown(m,pendingStart) end
+    pendingStart=nil
+    d.live=m
+    P.summary=nil
+    P.view=P.cfg.bgView==1 and 1 or 2
+    P.preview=nil
+end
+
+local keys={"name","classToken","faction","killingBlows","honorableKills","deaths","damageDone","healingDone","honorGained"}
+local function snapshot(row,dest)
+    if not row then return end
+    for _,k in ipairs(keys) do dest[k]=field(row,k) or dest[k] end
+    local stats=field(row,"stats")
+    if stats then
+        dest.stats=dest.stats or {}
+        for i=1,10 do
+            local stat=field(stats,i)
+            if not stat then break end
+            local value=field(stat,"pvpStatValue") or field(stat,"value")
+            if value then dest.stats[i]=value end
+        end
+    end
+end
+-- Reading the cached score does not cause a server refresh. Only the timer
+-- requests data. The event handler must never request another update.
+local function requestScores(m)
+    local now=time()
+    if m.requested and now-m.requested<5 then return end
+    m.requested=now
+    local fn=RequestBattlefieldScoreData or api.RequestBattlefieldScoreData
+    if fn then metrics.requests=metrics.requests+1 end
+    m.requestOK=fn and pcall(fn) or false
+end
+
+local function battlefield(m)
+    metrics.scans=metrics.scans+1
+    local poi=C_AreaPoiInfo
+    if not poi then return end
+    local scene=P.objectives.scene(m.map)
+    local map=read(C_Map.GetBestMapForUnit,"player")
+    local ids=map and read(poi.GetAreaPOIForMap,map)
+    if not ids then return end
+    local list={}
+    local basin=scene=="Basin"
+    local textures={}
+    for i=1,100 do
+        local id=field(ids,i)
+        if not id then break end
+        local assault=scene=="Frost" and P.objectives.avAssault(id)
+        if assault then
+            local remaining=read(poi.GetAreaPOISecondsLeft,id)
+            list[#list+1]={name=assault.name,conflictID=id,side=assault.side,state="Contested",
+                remaining=type(remaining)=="number" and remaining or nil}
+        else
+            local info=read(poi.GetAreaPOIInfo,map,id)
+            local name,atlas=field(info,"name"),field(info,"atlasName")
+            local desc=field(info,"description")
+            local texture=field(info,"textureIndex")
+            if name and (atlas or desc or texture) then
+                local a=((desc or "").." "..(atlas or "")):lower()
+                local owner=(a:find("alliance") or a:find("allianz")) and "Alliance" or a:find("horde") and "Horde"
+                local side=owner
+                if a:find("contested") or a:find("assault") or a:find("umkämpft") or a:find("under attack") then owner="Contested"
+                elseif a:find("neutral") then owner="Neutral"
+                elseif a:find("destroy") or a:find("zerstört") then owner="Destroyed" end
+                -- Prefer the named owner to texture indexes, which vary by client.
+                local explicit=owner~=nil
+                -- Classic Arathi POIs have five groups of five textures.
+                if not explicit and basin and type(texture)=="number" and texture>=15 and texture<=40 then
+                    textures[#textures+1]={name=name,index=texture}
+                end
+                if owner then list[#list+1]={name=name,state=owner,side=side,explicit=explicit} end
+            end
+        end
+    end
+    -- Decode the entire snapshot with one layout. Never infer the layout
+    -- from a loading-screen duration of zero or a single assumed neutral.
+    if #textures>0 then
+        local heldCount,neutralCount=0,0
+        for _,point in ipairs(textures) do
+            local variant=(point.index-16)%5
+            if variant==0 then neutralCount=neutralCount+1 end
+            if variant==2 or variant==4 then heldCount=heldCount+1 end
+            if point.index==15 then m.poiOffset=1 elseif point.index==40 then m.poiOffset=0 end
+            if m.poiOffset==nil then
+                for _,node in ipairs(m.nodes or {}) do
+                    if node.name==point.name and node.announced and time()-node.announced>=2 then
+                        local held=node.state=="Alliance" and 2 or node.state=="Horde" and 4
+                        if held and (variant==held or variant==held-1) then m.poiOffset=held-variant end
+                    end
+                end
+            end
+        end
+        -- Five neutral textures (16,21,26,31,36) identify the layout
+        -- before the first assault, even when the match clock is loading.
+        if neutralCount==5 or (m.poiOffset==nil and heldCount==5) then m.poiOffset=0 end
+        for _,point in ipairs(textures) do
+            local variant=(point.index-16+(m.poiOffset or 1))%5
+            local side=variant>0 and (variant<=2 and "Alliance" or "Horde") or nil
+            local owner=variant==0 and "Neutral" or variant%2==1 and "Contested" or side
+            list[#list+1]={name=point.name,state=owner,side=side}
+        end
+    end
+    m.markers=list
+end
+-- Keep the original account key stable. Forever can return a short
+-- UnitName even when the personal scoreboard includes the surname.
+local function fullName(first,name)
+    if type(name)~="string" then return end
+    name=name:match("^[^-]+")
+    if name and name:sub(1,#first+1)==first.." " then return name end
+end
+local function characterName(first,d)
+    if first:find(" ",1,true) then return first end
+    local name=fullName(first,read(UnitNameUnmodified,"player"))
+        or fullName(first,read(UnitFullName,"player"))
+        or fullName(first,d.displayName)
+        or fullName(first,d.live and d.live.name)
+    if name then return name end
+    for i=#d.matches,1,-1 do
+        name=fullName(first,d.matches[i].name)
+        if name then return name end
+    end
+    return first
+end
+local function personal(m,final,updated)
+    metrics.rosters=metrics.rosters+1
+    local guid=read(UnitGUID,"player") or P.guid
+    local direct=guid and read(api.GetScoreInfoByPlayerGuid,guid)
+    local player={}
+    snapshot(direct,player)
+    local rows,counts={},{}
+    local roster=not final and {}
+    local ownLevel=field(direct,"honorLevel")
+    local name=read(UnitName,"player")
+    local full=name and name.."-"..(read(GetNormalizedRealmName) or GetRealmName())
+    local count=read(GetNumBattlefieldScores)
+    for i=1,math.min(100,count or 100) do
+        local row=read(api.GetScoreInfo,i)
+        if not row and not count then break end
+        if row then
+            local side=field(row,"faction")
+            if side then counts[side]=(counts[side] or 0)+1 end
+            local id,n=field(row,"guid"),field(row,"name")
+            local own
+            if guid and id then own=id==guid
+            else own=n and (n==full or n==name) end
+            if roster and (side==0 or side==1) then
+                local level=field(row,"honorLevel")
+                if own then ownLevel=level or ownLevel end
+                local rank=(own and P.rank) or field(row,"honorRank") or field(row,"pvpRank")
+                if type(rank)~="number" or rank<1 or rank>14 then rank=nil end
+                roster[#roster+1]={side=side,guid=id,name=n or (own and name) or "—",own=own,
+                    rank=rank,level=level,class=field(row,"classToken"),role=field(row,"roleAssigned"),
+                    spec=field(row,"talentSpec"),damage=field(row,"damageDone"),healing=field(row,"healingDone")}
+            end
+            if own or final then
+                local r={}
+                snapshot(row,r)
+                if final and next(r) then rows[#rows+1]=r end
+                if own then
+                    -- The two views of the scoreboard can refresh out of order.
+                    for _,key in ipairs(keys) do
+                        local v=r[key]
+                        if v~=nil and (key=="honorGained" or player[key]==nil or (type(v)=="number" and key~="faction" and v>player[key])) then
+                            player[key]=v
+                        end
+                    end
+                    for k,v in pairs(r.stats or {}) do
+                        player.stats=player.stats or {}
+                        player.stats[k]=math.max(player.stats[k] or 0,v)
+                    end
+                end
+            end
+        end
+    end
+    if roster then
+        -- Some clients report honor level separately from PvP rank.
+        if P.rank and P.rank>0 and ownLevel==P.rank then
+            for _,p in ipairs(roster) do
+                if not p.rank and type(p.level)=="number" and p.level>=1 and p.level<=14 then p.rank=p.level end
+            end
+        end
+        P.roles.update(m,roster)
+        P.teamMatch,P.teamRows=m,roster
+    end
+    if name then P.d.displayName=fullName(name,player.name) or P.d.displayName end
+    if next(counts) then m.alliance,m.horde=counts[1],counts[0] end
+    if #rows>0 then m.rows=rows end
+    local changed=false
+    for _,key in ipairs(keys) do
+        local value=player[key]
+        if value~=nil then
+            local prev=m[key]
+            if type(value)=="number" and key~="faction" and key~="honorGained" and prev then value=math.max(value,prev) end
+            if prev~=value then changed=true end
+            m[key]=value
+        end
+    end
+    for k,v in pairs(player.stats or {}) do
+        m.stats=m.stats or {}
+        v=math.max(v,m.stats[k] or 0)
+        if m.stats[k]~=v then changed=true end
+        m.stats[k]=v
+    end
+    if updated then m.scoreEvent=time() end
+    if changed then m.scoreChanged=time() end
+    m.scoreUnavailable=player.damageDone==nil and player.healingDone==nil
+    m.hiddenScores={}
+    for _,key in ipairs(keys) do
+        if player[key]==nil then m.hiddenScores[key]=true end
+    end
+    matchClock(m)
+    m.team=m.faction or P.team
+end
+function P.matchRP(m)
+    -- Prefer a match-specific payout when the client supplies one.
+    local reward=m.rewards and m.rewards[3468]
+    if reward and reward>0 then return reward end
+    local gain=m.startRP and P.d.rp and P.d.rp-m.startRP
+    if m.gainSession==P.start and m.startGain and P.earnedRP then
+        gain=math.max(gain or 0,P.earnedRP-m.startGain)
+    end
+    -- Rank progress can move while the currency balance stays at zero.
+    -- Compare with the entry bar, independently of earlier session gains.
+    if m.entryRank and m.entryStep and P.step and P.rank then
+        local delta
+        if P.rank==m.entryRank then delta=P.step-m.entryStep
+        elseif P.rank==m.entryRank+1 and m.entryLimit then
+            delta=m.entryLimit-m.entryStep+P.step
+        end
+        if delta then gain=math.max(gain or 0,delta) end
+    end
+    return gain
+end
+local function refreshResultRP()
+    local m=P.summary
+    if not m or P.d.live or m.result=="Partial" or not P.expiry or time()>P.expiry then return end
+    local gain=P.matchRP(m)
+    if gain==nil or gain==m.rp then return end
+    m.rp=gain
+    P.analytics.changed(m)
+    return true
+end
+function P.matchHonor(m)
+    local observed
+    if m.gainSession==P.start and m.startEarned and P.earned then
+        observed=P.earned-m.startEarned
+    elseif m.startHonor and P.d.honor then
+        observed=P.d.honor-m.startHonor
+    end
+    -- Scoreboard rows can still belong to the previous instance on entry.
+    -- Zero is a valid wallet delta even when the scoreboard is unavailable.
+    if not m.ended and observed~=nil then return math.max(0,observed) end
+    if observed and observed>0 then return math.max(observed,m.honorGained or 0) end
+    return m.honorGained
+end
+local function capture(m)
+    personal(m,true)
+    local rewards=read(api.GetPostMatchCurrencyRewards)
+    if rewards then
+        for i=1,32 do
+            local reward=field(rewards,i)
+            if not reward then break end
+            local id=field(reward,"currencyType")
+            local amount=field(reward,"quantityChanged")
+            if id and amount then
+                m.rewards=m.rewards or {}
+                m.rewards[id]=amount
+            end
+        end
+    end
+    local loot=read(api.GetPostMatchItemRewards)
+    if loot then
+        local found={}
+        for i=1,32 do
+            local item=field(loot,i)
+            if not item then break end
+            local id=field(item,"itemID") or P.UI.itemID(field(item,"link"))
+            if id then found[#found+1]={id=id,count=field(item,"quantity") or 1} end
+        end
+        if #found>0 then m.items=found end
+    end
+    m.winner=m.winner or read(api.GetActiveMatchWinner) or read(GetBattlefieldWinner)
+    local team=m.faction or m.team
+    if team and (m.winner==0 or m.winner==1) then m.result=team==m.winner and "Win" or "Loss" end
+    m.rp=P.matchRP(m)
+    m.matchHonor=P.matchHonor(m)
+    if m.startHonor and P.d.honor then m.net=P.d.honor-m.startHonor end
+    if m.elapsed then m.duration=m.elapsed end
+end
+
+local function finish(winner,elapsed,abandoned)
+    local d=P.d
+    local m=d.live
+    if not m then return end
+    m.ended=time()
+    m.result=abandoned and "Partial" or "Unknown"
+    if not abandoned then
+        m.winner=clean(winner)
+        m.elapsed=clean(elapsed)
+        wallet()
+        capture(m)
+        P.completed=m
+    end
+    P.roles.finish(m,abandoned)
+    d.live=nil
+    bounded(d.matches,m,2000)
+    local older=d.matches[#d.matches-100]
+    if older then older.rows=nil end
+    m.nodes,m.sample,m.scoreTimes=nil,nil,nil
+    P.analytics.changed(m)
+    P.summary=m
+    P.view=3
+    P.expiry=time()+35
+end
+P.finish=finish
+
+local function sync()
+    local map,kind,_,_,_,_,_,id=GetInstanceInfo()
+    local d=P.d
+    if d.live and (kind~="pvp" or d.live.instance~=id or time()-(d.live.seen or d.live.at)>7200) then
+        finish(nil,nil,true)
+    end
+    if kind~="pvp" then P.completed=nil; return end
+    if P.completed and P.completed.instance~=id then P.completed=nil end
+    if P.completed then
+        if time()-P.completed.ended<6 then capture(P.completed); P.analytics.changed(P.completed) end
+        return
+    end
+    if not d.live then begin(map,id) end
+    local m=d.live
+    m.seen=time()
+    requestScores(m)
+    -- Most requests produce an event within five seconds. Keep polling
+    -- for clients that miss the event or initially return stale rows.
+    local fallback=m.scoreEvent and 7 or 3
+    if not m.scoreRead or time()-m.scoreRead>=fallback then
+        personal(m,false)
+        m.scoreRead=time()
+    else
+        matchClock(m)
+    end
+    m.markers=nil
+    battlefield(m)
+    P.objectives.update(m,true)
+    local winner=read(GetBattlefieldWinner)
+    if winner==0 or winner==1 then finish(winner) end
+end
+
+local function journal(kind,detail)
+    local map=read(C_Map.GetBestMapForUnit,"player")
+    local pos=map and read(C_Map.GetPlayerMapPosition,map,"player")
+    local x,y
+    if pos then x,y=read(pos.GetXY,pos) end
+    bounded(P.d.log,{at=time(),kind=kind,zone=GetRealZoneText(),detail=detail,x=x,y=y,map=map},1500)
+end
+
+local f=CreateFrame("Frame")
+P.unavailable={}
+if type(f.RegisterUnitEvent)=="function" then
+    pcall(f.RegisterUnitEvent,f,"UNIT_SPELLCAST_SENT","player")
+end
+for _,event in ipairs({"MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","CHAT_MSG_INSTANCE_CHAT","CHAT_MSG_INSTANCE_CHAT_LEADER","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
+    "UPDATE_BATTLEFIELD_SCORE","PLAYER_DEAD","CURRENCY_DISPLAY_UPDATE","UPDATE_BATTLEFIELD_STATUS","CHAT_MSG_COMBAT_HONOR_GAIN",
+    "CHAT_MSG_MONSTER_YELL","CHAT_MSG_RAID_BOSS_EMOTE","CHAT_MSG_BG_SYSTEM_ALLIANCE","CHAT_MSG_BG_SYSTEM_HORDE","CHAT_MSG_BG_SYSTEM_NEUTRAL",
+    "DUEL_INBOUNDS","DUEL_FINISHED","CHAT_MSG_SYSTEM","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
+    if not pcall(f.RegisterEvent,f,event) then table.insert(P.unavailable,event) end
+end
+-- Local estimate only. Keep activity out of saved match records.
+local activityMatch,lastAction
+local function active(m)
+    activityMatch,lastAction=m,time()
+    P.afkRemaining=nil
+end
+local function checkIdle(m)
+    if m~=activityMatch then active(m) end
+    P.inactiveRemaining=nil
+    if not m then return end
+    -- A reported player's Inactive debuff requires PvP combat. Movement
+    -- cannot dismiss this warning while the client still shows the aura.
+    local aura=read(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID,43681)
+    local expiry=field(aura,"expirationTime")
+    if expiry and expiry>0 and GetTime then
+        P.inactiveRemaining=math.max(0,math.ceil(expiry-GetTime()))
+    end
+    if (read(GetUnitSpeed,"player") or 0)>0 then active(m) end
+    local idle=time()-lastAction
+    P.afkRemaining=idle>=60 and math.max(0,300-idle) or nil
+end
+function P.tick()
+    if not P.d then return end
+    logMinute()
+    wallet()
+    sync()
+    if P.teamMatch~=P.d.live then P.teamMatch,P.teamRows=nil,nil end
+    checkIdle(P.d.live)
+    refreshResultRP()
+    queue()
+    if P.duel and time()-P.duel>900 then P.duel=nil end
+    if P.expiry and time()>P.expiry then P.summary=nil end
+    P.render()
+end
+local function login()
+    ForeverPvPDB=ForeverPvPDB or {version=1,characters={},settings={}}
+    P.db=ForeverPvPDB
+    P.cfg=P.db.settings
+    if P.cfg.bgView==3 then P.cfg.bgView=2 end
+    P.guid=read(UnitGUID,"player")
+    P.key=UnitName("player").."-"..GetRealmName()
+    local chars=P.db.characters
+    chars[P.key]=chars[P.key] or {matches={},log={},goals={},tasks={}}
+    P.d=chars[P.key]
+    P.d.displayName=characterName(UnitName("player"),P.d)
+    logMinute()
+    P.team=UnitFactionGroup("player")=="Alliance" and 1 or 0
+    P.d.team=P.team
+    P.d.classToken=select(2,read(UnitClass,"player"))
+    P.d.race=select(2,read(UnitRace,"player"))
+    P.d.sex=read(UnitSex,"player")
+    P.startSession()
+    local last=P.d.matches[#P.d.matches]
+    if last and last.result~="Partial" and time()-last.ended<120 and read(GetBattlefieldWinner) then P.completed=last end
+    P.view=P.d.live and (P.cfg.bgView or 2) or 3
+    P.setup()
+    P.tick()
+    C_Timer.NewTicker(1,P.tick)
+end
+-- A single frame can contain dozens of notifications for the same data.
+-- Batch reads by match, keeping announcements themselves synchronous.
+local pending
+local widgetMap,widgetScene
+local function flush()
+    metrics.batches=metrics.batches+1
+    local batch=pending
+    pending=nil
+    local m=batch.match
+    if batch.final and P.completed==m and not P.d.live and time()-m.ended<=30 then
+        local map,kind=GetInstanceInfo()
+        if kind=="pvp" and map==m.map then
+            local duration=m.duration
+            personal(m,true,true)
+            m.duration=duration
+            P.analytics.changed(m)
+            if m.honorGained then m.matchHonor=math.max(m.matchHonor or 0,m.honorGained) end
+            P.render()
+        end
+        return
+    end
+    if P.d.live~=m or m.ended then return end
+    if batch.score then
+        personal(m,false,true)
+        m.scoreRead=time()
+    end
+    local redraw=batch.score or batch.map or batch.chat
+    if batch.map then
+        m.markers=nil
+        battlefield(m)
+        P.objectives.update(m,true)
+    elseif batch.icons then
+        for id in pairs(batch.ids) do
+            if P.objectives.widget(m,id) then redraw=true end
+        end
+    end
+    if redraw then P.render() end
+end
+local function schedule(m,key,id)
+    local first=not pending
+    if first or pending.match~=m then pending={match=m,ids={},n=0} end
+    pending[key]=true
+    if id and not pending.ids[id] and pending.n<16 then
+        pending.ids[id]=true
+        pending.n=pending.n+1
+    end
+    if first then C_Timer.After(.2,flush) end
+end
+f:SetScript("OnEvent",function(_,event,a,b,...)
+    if event=="PLAYER_LOGIN" then login(); return end
+    if event=="PLAYER_LOGOUT" and P.d then P.saveProfile(); return end
+    if not P.d then return end
+    metrics.events=metrics.events+1
+    local m=P.d.live
+    if event=="PLAYER_STARTED_MOVING" or event=="PLAYER_STOPPED_MOVING" or event=="GLOBAL_MOUSE_DOWN"
+        or (event=="UNIT_SPELLCAST_SENT" and clean(a)=="player") then
+        if m then
+            local warned=P.afkRemaining
+            active(m)
+            if warned then P.render() end
+        end
+        return
+    end
+    if event=="CHAT_MSG_INSTANCE_CHAT" or event=="CHAT_MSG_INSTANCE_CHAT_LEADER" then
+        if m then
+            local text,guid=clean(a),clean(select(10,...))
+            P.objectives.echo(m,text,guid)
+            if P.objectives.report(m,text,clean(b)) then schedule(m,"chat") end
+        end
+    elseif event=="START_TIMER" then
+        local seconds=clean(b)
+        if clean(a)==timerType and type(seconds)=="number" and seconds>0 then
+            if not m then pendingStart=time()+seconds
+            else
+                countdown(m,time()+seconds)
+                P.render()
+            end
+        end
+    elseif event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" then P.rewards.merchant()
+    elseif event=="ITEM_DATA_LOAD_RESULT" then
+        P.UI.itemLoaded(clean(a))
+    elseif event=="AREA_POIS_UPDATED" and m then
+        metrics.pois=metrics.pois+1
+        schedule(m,"map")
+    elseif event=="UPDATE_UI_WIDGET" and m then
+        metrics.widgets=metrics.widgets+1
+        local id=field(clean(a),"widgetID")
+        if id and m.nodes then
+            if widgetMap~=m.map then widgetMap,widgetScene=m.map,P.objectives.scene(m.map) end
+            if widgetScene=="Basin" or widgetScene=="Isles" then schedule(m,"icons",id) end
+        end
+    elseif event=="UPDATE_BATTLEFIELD_SCORE" then
+        metrics.scores=metrics.scores+1
+        if m then schedule(m,"score")
+        elseif P.completed and time()-P.completed.ended<=30 then schedule(P.completed,"final") end
+    elseif event=="PVP_MATCH_COMPLETE" then
+        if not m and not P.completed then sync() end
+        finish(a,b)
+    elseif event=="PVP_MATCH_ACTIVE" then
+        P.completed=nil
+        pendingStart=nil
+        sync()
+        if P.d.live then started(P.d.live); P.render() end
+    elseif event=="PLAYER_ENTERING_WORLD" then P.tick()
+    elseif event=="CURRENCY_DISPLAY_UPDATE" then
+        wallet()
+        if refreshResultRP() then P.render() end
+    elseif event=="UPDATE_BATTLEFIELD_STATUS" then queue()
+    elseif event=="PLAYER_DEAD" then
+        if m then m.observedDeaths=m.observedDeaths+1
+        else journal("Death","Cause unknown") end
+    elseif event=="CHAT_MSG_COMBAT_HONOR_GAIN" and clean(a) then journal("Honor",a)
+    elseif (event=="CHAT_MSG_MONSTER_YELL" or event=="CHAT_MSG_RAID_BOSS_EMOTE") and m and clean(a) and P.objectives.scene(m.map)=="Frost" then
+        if P.objectives.message(m,event,a) then schedule(m,"chat") end
+    elseif event:find("CHAT_MSG_BG_SYSTEM") and clean(a) then
+        if not m then announcement(nil,a); return end
+        bounded(m.events,{at=time(),text=a},40)
+        P.objectives.message(m,event,a)
+        announcement(m,a)
+        schedule(m,"chat")
+    elseif event=="PLAYER_REGEN_DISABLED" and not m and not IsInInstance() then
+        if read(UnitIsPlayer,"target") and read(UnitCanAttack,"player","target") then
+            P.encounter=time()
+            journal("Hostile target",read(UnitName,"target"))
+        end
+    elseif event=="PLAYER_REGEN_ENABLED" then P.encounter=nil; if m then P.render() end
+    elseif event=="DUEL_INBOUNDS" then P.duel=P.duel or time()
+    elseif event=="DUEL_FINISHED" then journal("Duel","Ended"); P.duel=nil
+    elseif event=="CHAT_MSG_SYSTEM" and clean(a) then
+        for _,fmt in pairs({DUEL_WINNER_KNOCKOUT,DUEL_WINNER_RETREAT}) do
+            local pattern=fmt:gsub("%%[12]%$s","%%s"):gsub("([%.%-%+%?%(%)%[%]%*%^%$])","%%%1"):gsub("%%s","(.-)")
+            local winner,loser=a:match("^"..pattern.."$")
+            if winner and (winner==UnitName("player") or loser==UnitName("player")) then
+                journal("Duel result",a); P.duel=nil
+            end
+        end
+    end
+end)

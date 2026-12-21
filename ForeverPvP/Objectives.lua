@@ -1,0 +1,1142 @@
+local _,P=...
+local O={}
+P.objectives=O
+local read=P.read
+local A,H="Alliance","Horde"
+local maps={
+    Basin={"Stables","Blacksmith","Lumber Mill","Gold Mine","Farm"},
+    Isles={"Shipwreck Cove","Abandoned Tower","Camp","Ruins"},
+    Frost={"Dun Baldar North","Dun Baldar South","Icewing Bunker","Stonehearth Bunker",
+        "Iceblood Tower","Tower Point","East Frostwolf Tower","West Frostwolf Tower",
+        "Stormpike Aid Station","Stormpike Graveyard","Stonehearth Graveyard","Snowfall Graveyard",
+        "Iceblood Graveyard","Frostwolf Graveyard","Frostwolf Relief Hut"},
+    Pines={"Alliance flag","Horde flag"}
+}
+-- Forever AV instance 30. Each contested marker has its own ID, even when
+-- its description still names the previous owner. Pairs follow maps.Frost
+-- in Alliance-attacking, Horde-attacking order. Verified against Capping AV.
+local avSeconds=301
+local avAssaults={}
+for index,pair in ipairs({
+    {1353,1354},{1356,1357},{1381,1382},{1390,1391},
+    {1379,1378},{1407,1406},{1363,1364},{1530,1529},
+    {1396,1397},{1399,1400},{1393,1394},{1388,1387},
+    {1375,1376},{1369,1370},{1373,1372},
+}) do
+    for j,id in ipairs(pair) do
+        avAssaults[id]={index=index,name=maps.Frost[index],side=j==1 and A or H}
+    end
+end
+function O.avAssault(id) return avAssaults[id] end
+local aliases={
+    Basin={{"ställe","stallungen","stalle"},{"schmiede"},{"sägewerk","sagewerk"},{"goldmine"},{"hof","bauernhof"}},
+    Isles={{"schiffswrack"},{"verlassene"},{"lager"},{"ruinen"}},
+    Frost={{"north bunker","north dun baldar","dun baldar - north","nordbunker"},{"south bunker","south dun baldar","dun baldar - south","südbunker"},{"eisschwingenbunker"},{"steinbruchbunker"},
+        {"eisblutturm"},{"turmstellung"},{"frostwolf tower - east","östliche"},{"frostwolf tower - west","westliche"},
+        {"aid station","lazarett"},{"stormpike gy","friedhof der sturmlanzen"},{"stonehearth gy","steinbruchfriedhof"},
+        {"snowfall","schneefall"},{"iceblood gy","eisblutfriedhof"},{"frostwolf gy","friedhof der frostwölfe"},{"relief hut","heilerhütte"}}
+}
+function O.scene(map)
+    local s=map:lower()
+    if s:find("alterac") then return "Frost" end
+    if s:find("warsong") or s:find("kriegshymnen") then return "Pines" end
+    if s:find("arathi") then return "Basin" end
+    if s:find("darkspear") or s:find("dunkelspeer") then return "Isles" end
+    return "Dusk"
+end
+local function contains(s,words)
+    for _,word in ipairs(words or {}) do if s:find(word,1,true) then return true end end
+end
+local function identify(scene,text)
+    if scene=="Basin" and text:find("%f[%a]mine%f[%A]") then return 4 end
+    for i,name in ipairs(maps[scene] or {}) do
+        if text:find(name:lower(),1,true) or contains(text,(aliases[scene] or {})[i]) then return i end
+    end
+end
+local function initial(scene,i)
+    if scene=="Pines" then return "Home" end
+    if scene~="Frost" or i==12 then return "Neutral" end
+    return (i<=4 or i>=9 and i<12) and A or H
+end
+local function prepare(m)
+    local scene=O.scene(m.map)
+    if not maps[scene] then return end
+    if scene=="Basin" and not m.snapshotChecked then
+        -- A reload can restore synthetic timers from the previous release.
+        m.snapshotChecked=true
+        if m.nodes then m.poiOffset=nil end
+        for _,node in ipairs(m.nodes or {}) do
+            if node.state=="Contested" and node.ends and node.announced~=node.changed then
+                node.ends,node.span,node.changed=nil,nil,nil
+            end
+        end
+    end
+    local opening=m.waiting or m.startsAt or m.opening
+    if not m.nodes or not m.nodes[1] or m.nodes[1].name~=maps[scene][1] then
+        m.nodes={}
+        for i,name in ipairs(maps[scene]) do
+            m.nodes[i]={name=name,state=opening and initial(scene,i) or "Unknown"}
+        end
+        if scene=="Isles" then m.nodes[5]={name="Center flag",state=opening and "Home" or "Unknown"} end
+    elseif opening and not m.opening then
+        for i,node in ipairs(m.nodes) do
+            if node.state=="Unknown" then
+                node.state=scene=="Isles" and i==5 and "Home" or initial(scene,i)
+            end
+        end
+    end
+    if opening then m.opening=true end
+    return scene
+end
+local function set(node,state,side,seconds)
+    node.avContestedSeen=nil
+    node.state=state
+    node.side=side
+    node.span=seconds
+    node.ends=seconds and time()+seconds or nil
+    node.changed=time()
+end
+local function faction(s)
+    if s:find("alliance") or s:find("allianz") then return A end
+    if s:find("horde") then return H end
+end
+local function flag(m,scene,s,side)
+    local i=scene=="Isles" and 5 or nil
+    if not i then
+        local owner=faction(s:match("([%a]+) flag") or s:match("flagge der (%a+)") or "")
+        if not owner and side then owner=side==A and H or A end
+        if owner then i=owner==A and 1 or 2 end
+    end
+    if scene=="Pines" and contains(s,{"placed at their bases","flags are now","flaggen sind"}) then
+        for _,node in ipairs(m.nodes) do set(node,"Home") end
+    elseif i then
+        local node=m.nodes[i]
+        if contains(s,{"dropped","fallen gelassen","fallengelassen"}) then set(node,"Dropped",nil,10)
+        elseif contains(s,{"returned","reset","respawned","zurückgebracht"}) then set(node,"Home")
+        elseif contains(s,{"captured","erobert"}) then set(node,"Resetting",nil,scene=="Pines" and 21 or nil)
+        elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then set(node,"Carried",side) end
+    end
+end
+function O.message(m,event,text)
+    local s=text:lower()
+    local scene=prepare(m)
+    if not scene then return end
+    local channel=event=="CHAT_MSG_BG_SYSTEM_ALLIANCE" and A or event=="CHAT_MSG_BG_SYSTEM_HORDE" and H or nil
+    if scene=="Pines" or (scene=="Isles" and s:find("flag")) then
+        flag(m,scene,s,channel)
+        return
+    end
+    local i=identify(scene,s:match("has [a-z]+ the (.+)") or s:match("claims the (.+)") or s)
+    if not i then return end
+    local node=m.nodes[i]
+    if scene=="Frost" and i<=8 and node.state=="Destroyed" then return end
+    local side=faction(s:match("unchecked,(.*)") or s:match("unchallenged,(.*)") or s) or channel
+    if contains(s,{"destroyed","zerstört"}) then
+        set(node,"Destroyed")
+    elseif contains(s,{"assault","under attack","claims ","claimed ","unchallenged","angegriffen","beansprucht","unangefochten"}) then
+        if not side and (node.state==A or node.state==H) then side=node.state==A and H or A end
+        if node.state~="Contested" or (side and node.side and node.side~=side) or not node.ends then
+            set(node,"Contested",side or node.side,scene=="Frost" and avSeconds or 60)
+        elseif side then node.side=side end
+        node.announced=time()
+    elseif scene=="Frost" and contains(s,{"was saved","has been saved","is safe","was defended","has defended","has been defended","verteidigt"}) then
+        local owner=i<=8 and initial(scene,i) or side or (node.side==A and H or node.side==H and A)
+        if owner then set(node,owner); node.announced=time() end
+    elseif contains(s,{"has taken","have taken","controls ","defended","was taken by","was defended by","captured","erobert","verteidigt","übernommen"}) then
+        if not side and node.state=="Contested" then
+            side=node.side
+            if side and contains(s,{"defended","verteidigt"}) then side=side==A and H or A end
+        end
+        if side then set(node,side); node.announced=time() end
+    else return end
+    return true
+end
+local function openingBase(m,node)
+    if node.announced or m.joinedLate or (m.bars and m.bars:find("[1-9]")) then return false end
+    return m.waiting or m.startsAt or (m.bars=="0 / 0" and (m.duration or 0)<60)
+end
+local function reconcile(node,state,side,scene,m)
+    if scene=="Frost" then
+        if node.state=="Destroyed" then return end
+        -- A Herald assault often precedes the map change. A static home
+        -- faction marker is not a defense. Accept a return to controlled
+        -- only after the map itself showed the contest, or on confirmation.
+        if node.state=="Contested" and node.ends and node.ends>time() and state~="Destroyed" then
+            if state=="Contested" then
+                node.avContestedSeen=true
+                node.side=node.side or side
+                return
+            end
+            if not node.avContestedSeen or state=="Neutral" then return end
+        end
+        if state=="Contested" and node.state~="Contested" then
+            if node.announced and time()-node.announced<2 then return end
+            -- A first snapshot on late entry cannot tell us when it began.
+            local timed=node.avMapSeen and node.state~="Unknown"
+            set(node,state,side,timed and avSeconds or nil)
+            node.avMapSeen,node.avContestedSeen=true,true
+            return
+        end
+        node.avMapSeen=true
+    end
+    if scene=="Basin" and openingBase(m,node) then
+        if node.state~="Neutral" or node.side then set(node,"Neutral") end
+        return
+    end
+    if scene=="Basin" or scene=="Isles" then
+        -- A newly announced assault can arrive before the previous owner's
+        -- icon disappears. A faction cannot assault its own controlled base.
+        if node.announced and time()-node.announced<2 then
+            if node.state=="Contested" and state~="Contested" and state~=node.side then return end
+            if node.state~="Contested" and state=="Contested" then return end
+        end
+        if state=="Contested" and side and node.state==side then return end
+        if state=="Neutral" and node.state~="Unknown" then return end
+    end
+    if state=="Contested" then
+        if node.state~="Contested" or (side and node.side and side~=node.side) then
+            -- A transition from a known state gives us a start time. A
+            -- first snapshot on joining mid-battle does not.
+            -- Opening placeholders and the first visible icon are not
+            -- evidence that a capture started while we were watching.
+            local timed=(node.state==A or node.state==H or node.ends~=nil)
+                and (scene=="Basin" or scene=="Isles")
+            set(node,state,side,timed and 60 or nil)
+        elseif side then node.side=side end
+    elseif node.state~=state then
+        set(node,state)
+    end
+end
+
+-- Never iterate a game-owned list directly. Access can change during combat.
+local function element(list,i) return list[i] end
+-- Read the same faction icon rows as the Blizzard scoreboard. Identify a
+-- base by its tooltip rather than assuming a fixed order on either side.
+function O.widget(m,id,seen)
+    local scene=O.scene(m.map)
+    if scene~="Basin" and scene~="Isles" then return end
+    local row=read(C_UIWidgetManager and C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo,id)
+    if not row or read(function() return row.shownState end)~=1 then return end
+    prepare(m)
+    local found=false
+    for _,side in ipairs({A,H}) do
+        local icons=read(function() if side==A then return row.leftIcons else return row.rightIcons end end)
+        for index=1,16 do
+            local icon=icons and read(element,icons,index)
+            if not icon then break end
+            local state,one,two=read(function() return icon.iconState,icon.state1Tooltip,icon.state2Tooltip end)
+            if state==1 or state==2 then
+                local tip=((state==1 and (one or "") or two) or ""):lower()
+                local i=identify(scene,tip) or identify(scene,((one or "").." "..(two or "")):lower())
+                if i then
+                    local held=state==1
+                    if contains(tip,{"controlled","controls ","has taken","kontrolliert"}) then held=true
+                    elseif contains(tip,{"assault","contested","under attack","umkämpft"}) then held=false
+                    elseif state==2 then
+                        -- A bare icon can be ambiguous. Prefer a named
+                        -- controlled map point for the same faction.
+                        for _,point in ipairs(m.markers or {}) do
+                            if point.state==side and identify(scene,point.name:lower())==i then
+                                held=true
+                                break
+                            end
+                        end
+                    end
+                    reconcile(m.nodes[i],held and side or "Contested",side,scene,m)
+                    if seen then seen[i]=true end
+                    found=true
+                end
+            end
+        end
+    end
+    return found
+end
+
+function O.markers(m,seen)
+    local scene=prepare(m)
+    if not scene or scene=="Pines" then return end
+    if scene=="Frost" then
+        seen=seen or {}
+        -- Process conflict IDs first so an old owner in the same snapshot
+        -- cannot clear an assault. Keep the deadline across repeat scans.
+        for _,p in ipairs(m.markers or {}) do
+            local assault=avAssaults[p.conflictID]
+            if assault then
+                local node=m.nodes[assault.index]
+                seen[assault.index]=true
+                if node.state~="Destroyed" then
+                    local ongoing=node.state=="Contested" and (not node.side or node.side==assault.side)
+                    local known=node.avMapSeen or node.ends or (m.opening and not m.joinedLate)
+                    if not ongoing then
+                        set(node,"Contested",assault.side,known and avSeconds or nil)
+                    end
+                    node.side=assault.side
+                    node.avMapSeen,node.avContestedSeen=true,true
+                    if p.remaining and p.remaining>0 and p.remaining<=avSeconds then
+                        node.span,node.ends=avSeconds,time()+math.ceil(p.remaining)
+                    end
+                end
+            end
+        end
+    end
+    for _,p in ipairs(m.markers or {}) do
+        local i=not p.conflictID and identify(scene,p.name:lower())
+        local node=i and m.nodes[i]
+        -- Allow one refresh for POIs to catch up with an announcement.
+        if node and not (seen and seen[i]) and
+            (p.explicit or not node.changed or time()-node.changed>=2) then
+            reconcile(node,p.state,p.side,scene,m)
+        end
+    end
+end
+
+-- Some Classic clients expose resource totals through world-state text.
+local function resourceText(index)
+    local _,_,_,text,_,_,tooltip,dynamic=GetWorldStateUIInfo(index)
+    return text,tooltip,dynamic
+end
+local function worldScores(pattern)
+    local scores={}
+    for i=1,math.min(30,read(GetNumWorldStateUI) or 0) do
+        local text,tip,dyn=read(resourceText,i)
+        local line=(tostring(text or "").." "..tostring(tip or "").." "..tostring(dyn or "")):lower()
+        local a=line:match(pattern)
+        local who=faction(line)
+        if a and who then scores[who]=tonumber(a) end
+    end
+    return scores[A],scores[H]
+end
+function O.scores(m,seen)
+    local scene=O.scene(m.map)
+    local goal=scene=="Pines" and 3 or 2000
+    local pattern="(%d+)%s*/%s*"..goal.."%f[%D]"
+    local w=C_UIWidgetManager or {}
+    local id=read(w.GetTopCenterWidgetSetID)
+    local scores={}
+    local widgets=id and read(w.GetAllWidgetsBySetID,id)
+    for index=1,64 do
+        local v=widgets and read(element,widgets,index)
+        if not v then break end
+        local wid=read(function() return v.widgetID end)
+        if seen then O.widget(m,wid,seen) end
+        local bar=read(w.GetDoubleStatusBarWidgetVisualizationInfo,wid)
+        if bar and read(function() return bar.shownState end)==1 then
+            local l,r,limit=read(function() return bar.leftBarValue,bar.rightBarValue,bar.leftBarMax end)
+            if l and r and (scene=="Frost" or (not limit or limit==goal) and l<=goal and r<=goal) then scores.left,scores.right=l,r end
+        end
+        local single=read(w.GetIconAndTextWidgetVisualizationInfo,wid)
+        if single then
+            local label,tooltip,shown=read(function() return single.text,single.tooltip,single.shownState end)
+            if shown==1 and label then
+                local who=faction((label.." "..(tooltip or "")):lower())
+                local points=label:match(pattern)
+                if who and points then scores[who]=tonumber(points) end
+            end
+        end
+    end
+    if scores.left then return scores.left,scores.right end
+    if scores[A] and scores[H] then return scores[A],scores[H] end
+    return worldScores(pattern)
+end
+
+local function counts(m)
+    local a,b,unknown=0,0,false
+    for i=1,#maps[O.scene(m.map)] do
+        local n=m.nodes[i]
+        if n.state==A then a=a+1
+        elseif n.state==H then b=b+1
+        elseif n.state=="Unknown" or (n.state=="Contested" and (not n.ends or not n.side or n.ends<=time())) then
+            unknown=true
+        end
+    end
+    return a,b,unknown
+end
+-- Arathi scores independently on each side. Simulate rate changes at the
+-- outstanding assault deadlines, assuming no further player interventions.
+local rate={[0]=0,10/12,10/9,10/6,10/3,30}
+local function finishIn(points,n,pending)
+    local t=0
+    table.sort(pending)
+    for _,at in ipairs(pending) do
+        local gain=(at-t)*rate[n]
+        if points+gain>=2000 then break end
+        points=points+gain
+        n=n+1
+        t=at
+    end
+    if n==0 then return math.huge end
+    return t+(2000-points)/rate[n]
+end
+-- Sample stable Darkspear income. Reject jumps (flag deposits), changed
+-- ownership and long gaps instead of extrapolating them across the match.
+local function sample(m,a,b)
+    local left,right=counts(m)
+    local s=m.sample
+    local now=time()
+    if not s or left~=s.left or right~=s.right or now-s.at>75 or now-s.last>6
+        or a<s.a or b<s.b or a-s.a>40 or b-s.b>40 then
+        m.sample={at=now,last=now,a=a,b=b,left=left,right=right,firstA=a,firstB=b}
+    else
+        s.a,s.b,s.last=a,b,now
+    end
+end
+function O.update(m,freshMap)
+    local scene=prepare(m)
+    if not scene then return end
+    -- A missed confirmation must not leave a completed timer running.
+    for _,node in ipairs(m.nodes) do
+        if node.ends and time()>node.ends+5 then
+            if node.state=="Contested" and (scene=="Basin" or scene=="Isles" or scene=="Frost") then
+                set(node,"Contested",node.side)
+            else set(node,"Unknown") end
+        end
+    end
+    local seen={}
+    local a,b=O.scores(m,seen)
+    if a and b then m.bars=a.." / "..b end
+    if freshMap then O.markers(m,seen) end
+    if scene=="Basin" and a==0 and b==0 then
+        for _,node in ipairs(m.nodes) do
+            if openingBase(m,node) and (node.state~="Neutral" or node.side) then set(node,"Neutral") end
+        end
+    end
+    if not a or not b then m.bars=nil; m.scoreTimes=nil; return end
+    if scene=="Basin" then
+        local prev=m.scoreTimes or {}
+        local left,right=counts(m)
+        m.scoreTimes={a=a,b=b,left=left,right=right,
+            atA=a==prev.a and left==prev.left and prev.atA or time(),
+            atH=b==prev.b and right==prev.right and prev.atH or time()}
+    elseif scene=="Isles" then sample(m,a,b) end
+end
+function O.forecast(m,a,b)
+    if not a or not b or a>=2000 or b>=2000 then return end
+    local scene=O.scene(m.map)
+    local left,right,unknown=counts(m)
+    local ta,tb,reason,needed
+    if scene=="Basin" and not unknown then
+        local pending={[A]={},[H]={}}
+        for _,node in ipairs(m.nodes) do
+            if node.ends then table.insert(pending[node.side],node.ends-time()) end
+        end
+        local last=m.scoreTimes
+        if last then
+            -- Estimate progress between ticks. Stop if the score feed stalls.
+            local ageA=time()-last.atA
+            local ageH=time()-last.atH
+            if (left>0 and ageA>20) or (right>0 and ageH>20) then return end
+            if left==last.left then a=math.min(1999,a+ageA*rate[left]) end
+            if right==last.right then b=math.min(1999,b+ageH*rate[right]) end
+        end
+        local ours=(m.team or P.team)==1
+        local ownScore,otherScore=ours and a or b,ours and b or a
+        for held=1,5 do
+            if finishIn(ownScore,held,{})<finishIn(otherScore,5-held,{}) then
+                needed=held
+                break
+            end
+        end
+        ta=finishIn(a,left,pending[A])
+        tb=finishIn(b,right,pending[H])
+        reason="Current bases hold and active captures finish uncontested. Server ticks can shift the result."
+    elseif scene=="Isles" and m.sample then
+        local s=m.sample
+        local span=s.last-s.at
+        if span<25 or (a==s.firstA and b==s.firstB) then return end
+        if (a==s.firstA and left>0) or (b==s.firstB and right>0) then return end
+        ta=a>s.firstA and (2000-a)*span/(a-s.firstA) or math.huge
+        tb=b>s.firstB and (2000-b)*span/(b-s.firstB) or math.huge
+        reason="Recent resource pace only. Future flag deliveries and base changes are unpredictable."
+    else return end
+    if math.min(ta,tb)==math.huge then return end
+    if math.abs(ta-tb)<12 then return "Too close",math.min(ta,tb),reason,needed end
+    local win=(ta<tb)==((m.team or P.team)==1)
+    return win and "Win" or "Loss",math.min(ta,tb),reason,needed
+end
+
+local function clock(sec)
+    sec=math.max(0,math.ceil(sec))
+    return string.format("%02d:%02d",math.floor(sec/60),sec%60)
+end
+local colors={[A]="blue",[H]="red",Neutral="sub",Contested="gold",Destroyed="dim",Home="mint"}
+local symbols={
+    Basin={"Stable","Smith","Mill","Mine","Farm"},
+    Isles={"Ship","Tower","Camp","Ruins","Season"},
+    Pines={"Season","Season"}
+}
+local function symbol(scene,index)
+    if scene=="Frost" then return index<=8 and "Tower" or "Graveyard" end
+    return symbols[scene][index]
+end
+
+-- Volatile state only. Key by the objective itself, never a recycled button.
+local calls=setmetatable({},{__mode="k"})
+-- Only mark a call confirmed when the client's own instance message arrives.
+-- Never resend automatically on a missing echo (it can be filtered).
+function O.echo(m,text,guid)
+    if not text or not guid or guid~=P.guid then return end
+    for _,node in ipairs(m.nodes or {}) do
+        local pending=calls[node]
+        if pending and pending.message==text and not pending.confirmed then
+            pending.confirmed=true
+            P.metrics.chatEchoes=P.metrics.chatEchoes+1
+            return
+        end
+    end
+end
+-- Secure buttons are independent of the frequently redrawn HUD. Never
+-- anchor protected frames to it or change their attributes in combat.
+local slots,used={},0
+local function background(f,r,g,b)
+    local t=f:CreateTexture(nil,"BACKGROUND")
+    t:SetAllPoints()
+    t:SetColorTexture(r,g,b,1)
+    return t
+end
+local function makeWheel(toggle,attack)
+    local prefix="ForeverPvPCall"..used..(attack and "Attack" or "Defense")
+    local menu=CreateFrame("Frame",nil,toggle,"SecureHandlerShowHideTemplate")
+    menu:SetFrameStrata("DIALOG")
+    menu:SetSize(182,182)
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    menu:Hide()
+    local function layer(asset,size,r,g,b,level)
+        local t=menu:CreateTexture(nil,"ARTWORK",nil,level)
+        t:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..asset..".tga")
+        t:SetSize(size,size)
+        t:SetPoint("CENTER")
+        t:SetVertexColor(r,g,b)
+        return t
+    end
+    layer("WheelDisc",182,.03,.06,.11,-5)
+    layer("WheelDisc",176,.26,.35,.45,-4)
+    layer("WheelDisc",174,.04,.07,.13,-3)
+    layer("WheelDisc",76,.21,.29,.4,-2)
+    layer("WheelDisc",73,.04,.07,.13,-1)
+    local function text(frame,size,y)
+        local l=frame:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+        l:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",size,"")
+        l:SetPoint("CENTER",0,y)
+        return l
+    end
+    local title,detail=text(menu,17,9),text(menu,11,-11)
+    title:SetWidth(69)
+    title:SetWordWrap(false)
+    detail:SetTextColor(1,.82,.5)
+    detail:SetText(attack and "Attack" or "Cancel")
+    local slot={menu=menu,title=title,choices={}}
+    menu:SetPoint("CENTER",toggle,"CENTER",0,0)
+    -- Keep secure click regions separate. The center has no macro.
+    local positions={{-54,-31},{-54,31},{0,62},{54,31},{54,-31},{0,-62},{0,0}}
+    for i,caption in ipairs({"1","2","3","4","5+","Clear","Cancel"}) do
+        local b=CreateFrame("Button",prefix..i,menu,"SecureActionButtonTemplate")
+        local x,y=unpack(positions[i])
+        if i==7 then b:SetSize(58,62)
+        elseif x==0 then b:SetSize(60,46)
+        else b:SetSize(48,58) end
+        b:SetPoint("CENTER",x,y)
+        b:RegisterForClicks("LeftButtonDown","LeftButtonUp")
+        if i<7 then
+            local wedge=layer("Wheel"..i,182,1,1,1,0)
+            local label=text(b,i==6 and 12 or 19,i==6 and 5 or 0)
+            local key=i==6 and text(b,10,-10)
+            if key then key:SetText("C") end
+            label:SetText(attack and i==6 and "Attack" or caption)
+            local function reset()
+                if key then key:SetTextColor(.77,.85,.96) end
+                if i==6 then
+                    if attack then wedge:SetVertexColor(.43,.16,.12) else wedge:SetVertexColor(.07,.25,.24) end
+                    if attack then label:SetTextColor(1,.82,.5) else label:SetTextColor(.38,.91,.76) end
+                else
+                    wedge:SetVertexColor(.11,.18,.28)
+                    label:SetTextColor(.95,.96,1)
+                end
+                detail:SetText(attack and "Attack" or "Cancel")
+            end
+            reset()
+            b:SetScript("OnEnter",function()
+                wedge:SetVertexColor(1,.82,.5)
+                label:SetTextColor(.04,.07,.13)
+                if key then key:SetTextColor(.04,.07,.13) end
+                detail:SetText(attack and (i==6 and "Attack" or caption.." def") or (i==6 and "Clear" or caption.." inc"))
+            end)
+            b:SetScript("OnLeave",reset)
+            b:SetAttribute("type1","macro")
+            SecureHandlerWrapScript(b,"OnClick",menu,"return button, true",[[if not down then control:Hide() end]])
+        else
+            b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+            SecureHandlerWrapScript(b,"OnClick",menu,[[
+                control:Hide()
+                if button=="RightButton" then control:GetFrameRef("alternate"):Show() end
+            ]])
+        end
+        slot.choices[i]=b
+    end
+    -- Bind only while visible, including in combat. Use the same secure
+    -- buttons for mouse and keyboard so practice and live calls stay separate.
+    menu:SetAttribute("prefix",prefix)
+    menu:SetAttribute("_onshow",[[
+        self:RegisterAutoHide(0.4)
+        local prefix=self:GetAttribute("prefix")
+        for i=1,6 do
+            self:SetBindingClick(true,i==6 and "C" or ""..i,prefix..i,"LeftButton")
+        end
+    ]])
+    menu:SetAttribute("_onhide",[[
+        self:ClearBindings()
+        self:UnregisterAutoHide()
+    ]])
+    return slot
+end
+local function makeSlot()
+    local toggle=CreateFrame("Button",nil,UIParent,"SecureHandlerClickTemplate")
+    toggle:SetFrameStrata("MEDIUM")
+    toggle:SetFrameLevel(80)
+    local backing=background(toggle,.11,.18,.27)
+    local glyph=toggle:CreateTexture(nil,"ARTWORK")
+    glyph:SetSize(19,19)
+    glyph:SetPoint("CENTER")
+    toggle:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    local glow=toggle:CreateTexture(nil,"HIGHLIGHT")
+    glow:SetAllPoints()
+    glow:SetColorTexture(.5,.8,1,.2)
+    local slot={backing=backing,glyph=glyph,toggle=toggle,defense=makeWheel(toggle,false),attack=makeWheel(toggle,true)}
+    slot.hint=toggle:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    slot.hint:SetPoint("TOPLEFT",1,0)
+    slot.hint:SetTextColor(1,.82,.5)
+    slot.hint:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",9,"OUTLINE")
+    toggle:SetFrameRef("defense",slot.defense.menu)
+    toggle:SetFrameRef("attack",slot.attack.menu)
+    slot.attack.menu:SetFrameRef("alternate",slot.defense.menu)
+    slot.defense.menu:SetFrameRef("alternate",slot.attack.menu)
+    -- Auto-hide only counts down after the cursor leaves a tracked region.
+    -- Use a cancellable dwell instead, and never show a protected menu from
+    -- an ordinary timer during combat lockdown.
+    local pending
+    local function cancelHover() pending=nil end
+    toggle:SetScript("OnLeave",cancelHover)
+    toggle:SetScript("OnHide",cancelHover)
+    toggle:SetScript("OnMouseDown",cancelHover)
+    toggle:SetScript("OnEnter",function(self,motion)
+        if not motion or InCombatLockdown() then return end
+        local ticket={}
+        pending=ticket
+        C_Timer.After(.5,function()
+            if pending~=ticket then return end
+            pending=nil
+            if InCombatLockdown() or not self:IsVisible() or not self:IsMouseOver() then return end
+            if slot.attack.menu:IsShown() or slot.defense.menu:IsShown() then return end
+            local wheel=slot.enemy and slot.attack or slot.defense
+            wheel.menu:Show()
+        end)
+    end)
+    -- Only a secure input handler can open the wheel in combat.
+    SecureHandlerWrapScript(toggle,"OnEnter",toggle,[[
+        if PlayerInCombat() then
+            local attack=self:GetAttribute("enemy")
+            self:GetFrameRef(attack and "attack" or "defense"):Show()
+        end
+    ]])
+    toggle:SetAttribute("_onclick",[[
+        local attack=self:GetAttribute("enemy")
+        if button=="RightButton" then attack=not attack end
+        local menu=self:GetFrameRef(attack and "attack" or "defense")
+        self:GetFrameRef(attack and "defense" or "attack"):Hide()
+        if menu:IsShown() then menu:Hide() else menu:Show() end
+    ]])
+    return slot
+end
+function O.beginCalls() used=0 end
+function O.endCalls()
+    if InCombatLockdown and InCombatLockdown() then return end
+    for i=used+1,#slots do
+        local s=slots[i]
+        if s.active then s.attack.menu:Hide(); s.defense.menu:Hide(); s.toggle:Hide(); s.active=false; s.match=nil end
+    end
+end
+-- Only abbreviate outbound chat. Keep the picker and HUD names intact.
+local shortNames={
+    ["Stables"]="ST", ["Blacksmith"]="BS", ["Lumber Mill"]="LM", ["Gold Mine"]="GM",
+    ["Shipwreck Cove"]="SC", ["Abandoned Tower"]="AT", ["Center flag"]="Mid flag",
+    ["Alliance flag"]="A flag", ["Horde flag"]="H flag",
+    ["Dun Baldar North"]="DB North", ["Dun Baldar South"]="DB South",
+    ["Icewing Bunker"]="IWB", ["Stonehearth Bunker"]="SHB",
+    ["Iceblood Tower"]="IBT", ["Tower Point"]="TP",
+    ["East Frostwolf Tower"]="East FW", ["West Frostwolf Tower"]="West FW",
+    ["Stormpike Aid Station"]="Aid Station", ["Stormpike Graveyard"]="SPGY",
+    ["Stonehearth Graveyard"]="SHGY", ["Snowfall Graveyard"]="SFGY",
+    ["Iceblood Graveyard"]="IBGY", ["Frostwolf Graveyard"]="FWGY",
+    ["Frostwolf Relief Hut"]="Relief Hut",
+}
+-- Only hold the newest readable team report per objective, outside saved data.
+local reports=setmetatable({},{__mode="k"})
+local function normalize(s)
+    return s:lower():gsub("[^%w+]+"," "):match("^%s*(.-)%s*$")
+end
+local function currentReport(node)
+    local r=reports[node]
+    if r and time()-r.at<30 then return r end
+    reports[node]=nil
+end
+-- Match whole calls only. A source in "(from Lumber Mill)" is never the target.
+local reportNames={}
+for scene,names in pairs(maps) do
+    reportNames[scene]={}
+    for i,name in ipairs(names) do
+        local tokens={normalize(name)}
+        if shortNames[name] then tokens[#tokens+1]=normalize(shortNames[name]) end
+        for _,alias in ipairs((aliases[scene] or {})[i] or {}) do tokens[#tokens+1]=normalize(alias) end
+        if name=="Gold Mine" then tokens[#tokens+1]="mine" end
+        reportNames[scene][name]=tokens
+    end
+end
+local prefixes={"bg defender","bgdefender","bgd","incoming bg","incbgs","incaller","inccaller","reporter"}
+local function reportText(text)
+    local s=normalize(text:gsub("{[%w]+}"," "):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r",""))
+    for _,prefix in ipairs(prefixes) do
+        if s:sub(1,#prefix+1)==prefix.." " then s=s:sub(#prefix+2); break end
+    end
+    return s:gsub(" from .+$",""):gsub(" at "," "):gsub(" to "," "):gsub("^on my way ","omw ")
+        :gsub(" is safe$"," safe"):gsub(" is clear$"," clear"):gsub("all clear","clear")
+        :gsub("need help","help"):gsub("enemies incoming","incoming"):gsub("enemy incoming","incoming")
+        :gsub("more than 5","5+")
+end
+local function reportTag(rest)
+    if rest=="clear" or rest=="safe" then return "clear" end
+    if rest=="help" or rest=="omw" then return rest:upper() end
+    if rest=="attack" then return "Attack" end
+    local defenders=rest:match("^attack (%d%d?%+?) defenders?$")
+    if defenders then return "ATK "..defenders end
+    if rest=="inc" or rest=="incoming" then return "INC" end
+    local count=rest:match("^(%d%d?%+?) inc$") or rest:match("^(%d%d?%+?) incoming$")
+        or rest:match("^inc (%d%d?%+?)$") or rest:match("^incoming (%d%d?%+?)$")
+        or rest:match("^([1-9]%+?)$")
+    if count then return count.." INC" end
+end
+local lanes={mid="Mid",ramp="Ramp",gy="GY",tunnel="Tun",tun="Tun"}
+local function flagReport(m,s)
+    local carrier,route=s:match("^(e?fc) (.+)$")
+    local team=m.team or P.team
+    if not carrier or (team~=0 and team~=1) then return end
+    route=route:gsub(" side$","")
+    local side,lane=route:match("^(%a+) (%a+)$")
+    if side and side~="our" and side~="their" and side~="ally" and side~="horde" then return end
+    local label=lanes[lane or route]
+    if not label then return end
+    -- Their carrier holds our flag, and our carrier holds theirs.
+    local alliance=(carrier=="efc")==(team==1)
+    return m.nodes[alliance and 1 or 2],carrier:upper().." "..label
+end
+function O.report(m,text,author)
+    if type(text)~="string" or (not m.nodes and not prepare(m)) then return end
+    local scene=O.scene(m.map)
+    local names=reportNames[scene]
+    if not names then return end
+    local s=reportText(text)
+    local function record(node,tag)
+        if tag=="clear" then reports[node]=nil; return true end
+        if tag=="OMW" and currentReport(node) then return end
+        reports[node]={at=time(),tag=tag,tip=(author or "Teammate").." • "..text}
+        return true
+    end
+    if scene=="Pines" then
+        local node,tag=flagReport(m,s)
+        if node then return record(node,tag) end
+    end
+    for _,node in ipairs(m.nodes) do
+        for _,token in ipairs(names[node.name] or {}) do
+            local rest=s:match("^"..token.." (.+)$") or s:match("^(.+) "..token.."$")
+            local defenders=s:match("^attack "..token.." (%d%d?%+? defenders?)$")
+            if defenders then rest="attack "..defenders end
+            local tag=rest and reportTag(rest)
+            if tag then return record(node,tag) end
+        end
+    end
+end
+local function badge(c,node,x,y)
+    local r=currentReport(node)
+    if not r then return end
+    local tint="gold"
+    c:art("Tile",5,y+1,2,19,tint,-1)
+    c:art("Tile",x,y+1,58,19,"49351f",-1)
+    c:label(x,y+1,58,19,r.tag,11,tint,"CENTER")
+    c:hit(x,y,58,21,nil,r.tip)
+end
+local function enemyHeld(m,node)
+    local team=m.team or P.team
+    local owner=node.state
+    if owner=="Carried" then owner=node.side
+    elseif owner=="Home" and O.scene(m.map)=="Pines" then
+        owner=node.name=="Alliance flag" and A or H
+    end
+    return (team==1 and owner==H) or (team==0 and owner==A) or false
+end
+local function callText(node,count,attack)
+    local name=shortNames[node.name] or node.name
+    if attack then return "Attack "..name..(count and " - "..count.." defender"..(count==1 and "" or "s") or "") end
+    return name..(count and " - "..count.." incoming" or " clear")
+end
+local function modeIcon(enemy)
+    return enemy and "Battle" or "Gear", enemy and "gold" or "mint"
+end
+local function showMode(slot,enemy)
+    local asset=modeIcon(enemy)
+    slot.glyph:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..asset..".tga")
+    if enemy then slot.glyph:SetVertexColor(1,.82,.5)
+    else slot.glyph:SetVertexColor(.38,.91,.76) end
+end
+local function secureCall(m,node,x,y,w,h)
+    local practice=m==P.preview
+    if (not practice and m~=P.d.live) or m.ended or not SecureHandlerWrapScript then return end
+    local enemy=enemyHeld(m,node)
+    if InCombatLockdown() then
+        local old=slots[used+1]
+        used=used+1
+        if old and old.active and old.match==m and old.reversed~=(old.enemy~=enemy) then
+            old.reversed=old.enemy~=enemy
+            old.hint:SetText(old.reversed and "R" or "")
+            showMode(old,enemy)
+        end
+        return
+    end
+    local hud=P.hud
+    local left,top=hud:GetLeft(),hud:GetTop()
+    if not left or not top then return end
+    used=used+1
+    local s=slots[used] or makeSlot()
+    slots[used]=s
+    if s.reversed then
+        s.hint:SetText("")
+        showMode(s,enemy)
+        s.reversed=false
+    end
+    if s.enemy~=enemy then
+        showMode(s,enemy)
+        s.enemy=enemy
+        s.toggle:SetAttribute("enemy",enemy)
+        s.attack.menu:Hide()
+        s.defense.menu:Hide()
+    end
+    local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    if s.active and s.name==node.name and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m and s.practice==practice then return end
+    s.practice=practice
+    s.active,s.name,s.x,s.y,s.scale,s.match=true,node.name,left+x,top-y,scale,m
+    s.toggle:SetScale(scale)
+    s.toggle:ClearAllPoints()
+    s.toggle:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",s.x,s.y)
+    s.toggle:SetSize(w,h)
+    -- Keep the 26px hover target even with the smaller Valley artwork.
+    local inset=O.scene(m.map)=="Frost" and 2 or 0
+    s.backing:ClearAllPoints()
+    s.backing:SetPoint("CENTER")
+    s.backing:SetSize(w-2*inset,h-2*inset)
+    s.glyph:SetSize(inset>0 and 14 or 19,inset>0 and 14 or 19)
+    s.glyph:ClearAllPoints()
+    s.glyph:SetPoint("CENTER",w>h and 8 or 0,0)
+    if not s.symbol then
+        s.symbol=s.toggle:CreateTexture(nil,"ARTWORK")
+        s.symbol:SetSize(15,15)
+        s.symbol:SetPoint("LEFT",1,0)
+    end
+    if w>h then
+        local icon=node.name:find("Tower") or node.name:find("Bunker") or node.name:find("Dun Baldar")
+        s.symbol:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..(icon and "Tower" or "Graveyard")..".tga")
+        s.symbol:Show()
+    else s.symbol:Hide() end
+    for _,wheel in ipairs({s.defense,s.attack}) do
+        local attack=wheel==s.attack
+        wheel.menu:Hide()
+        local name=shortNames[node.name] or node.name
+        wheel.title:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",#name>6 and 10 or #name>3 and 13 or 18,"")
+        wheel.title:SetText(name)
+        for i=1,6 do
+            local text=callText(node,i<6 and (i==5 and "5+" or i) or nil,attack)
+            local choice=wheel.choices[i]
+            choice:SetScript("PostClick",function(_,button,down)
+                if down or button~="LeftButton" then return end
+                if practice then O.report(m,text,"Practice"); print("Practice • "..text); return end
+                if P.d.live~=m then return end
+                P.metrics.chatAttempts=P.metrics.chatAttempts+1
+                calls[node]={message=text,at=GetTime(),attempted=GetTime(),count=i<6 and i or nil}
+            end)
+            choice:SetAttribute("type1",practice and "none" or "macro")
+            choice:SetAttribute("macrotext1",practice and "" or "/i "..text)
+        end
+    end
+    s.toggle:Show()
+end
+local function deliver(m,pending)
+    if m==P.preview then O.report(m,pending.message,"Practice"); print("Practice • "..pending.message); pending.confirmed=true; return end
+    if m~=P.d.live or m.ended then return end
+    local open=(ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+    if open and pcall(open,"/i "..pending.message) then return end
+    P.metrics.chatFailures=P.metrics.chatFailures+1
+    print("Forever PvP • /i "..pending.message)
+end
+local function call(m,node,button)
+    local now=GetTime()
+    local previous=calls[node]
+    local manual=IsShiftKeyDown and IsShiftKeyDown()
+    local clear=button=="RightButton"
+    local count=1
+    if previous and previous.count and now-previous.at<5 then
+        count=previous.count+(manual and 0 or 1)
+    end
+    local pending={at=now}
+    if not clear then pending.count=count end
+    pending.message=callText(node,pending.count,enemyHeld(m,node))
+    calls[node]=pending
+    if clear or manual or m~=P.preview then deliver(m,pending)
+    else
+        C_Timer.After(1,function()
+            if calls[node]==pending then deliver(m,pending) end
+        end)
+    end
+    P.render()
+end
+local function unclaimed(m,node)
+    if node.ends then return false end
+    local scene=O.scene(m.map)
+    if scene~="Basin" and scene~="Isles" then return false end
+    if node.state=="Neutral" then return true end
+    if node.state~="Contested" and node.state~="Unknown" then return false end
+    if m.joinedLate or (m.bars and m.bars:find("[1-9]")) then return false end
+    return m.waiting or m.startsAt or (m.opening and (m.duration or 0)<60)
+end
+local function callButton(c,m,node,x,y,w,icon)
+    local active=calls[node]
+    if active and GetTime()-active.at>=5 then calls[node]=nil; active=nil end
+    local missing=active and not active.confirmed and (active.failed or
+        (active.attempted and GetTime()-active.attempted>=1.5))
+    local color=active and (active.confirmed and "mint" or missing and "red" or "gold") or "sub"
+    local h=icon and 22 or 26
+    local inset=O.scene(m.map)=="Frost" and 2 or 0
+    c:card(x+inset,y+inset,w-2*inset,h-2*inset,active and "active" or "raised")
+    if icon then c:icon(icon,x+4,y+4,14,colors[node.state] or "dim") end
+    local left=icon and 18 or 0
+    if active then
+        c:label(x+left,y,w-left,h,missing and "!" or active.count or "OK",12,color,"CENTER")
+    else
+        local asset,tint=modeIcon(enemyHeld(m,node))
+        c:icon(asset,x+left+(w-left-14)/2,y+(h-14)/2,14,tint)
+    end
+    secureCall(m,node,x,y,w,h)
+    local prefix=m==P.preview and "Practice only" or "Manual /i draft"
+    local action=enemyHeld(m,node) and "Left-click per defender. Right-click for Attack." or "Left-click per attacker. Right-click for Clear."
+    c:hit(x,y,w,h,function(btn) call(m,node,btn) end,
+        prefix.." • "..node.name..(unclaimed(m,node) and "" or " ("..node.state..")").."|n"..action.."|nPress Enter to send a draft. Practice stays local.")
+end
+
+local function objectiveIcon(c,asset,x,y,tint,contested)
+    c:icon(asset,x,y,15,tint)
+    if contested then c:icon("Clock",x+11,y-3,9,"gold") end
+end
+local function factionScore(c,x,y,side,value,progress,width)
+    width=width or 143
+    c:label(x,y,width-60,22,side,13,colors[side])
+    c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
+    if progress~=nil then c:bar(x,y+24,width,3,progress,colors[side]) end
+end
+local function scoreHeader(c,m,scene,y,a,b)
+    for _,side in ipairs({A,H}) do
+        local x=side==A and 12 or 165
+        local points=side==A and a or b
+        local tint=colors[side]
+        if scene=="Pines" then
+            factionScore(c,x,y,side,points and points.."/3",points and points/3 or 0)
+            for i=1,3 do
+                local pos=x+(i-1)*26
+                local captured=points and i<=points
+                objectiveIcon(c,"Season",pos,y+35,captured and tint or "dim")
+                c:hit(pos,y+31,22,23,nil,side.." • "..(points and points.." of 3 flags captured" or "Waiting for score"))
+            end
+        else
+            factionScore(c,x,y,side,points,points and points/2000 or 0)
+            local k=0
+            for i=1,#maps[scene] do
+                local node=m.nodes[i]
+                local contested=node.state=="Contested" and node.side==side and not unclaimed(m,node)
+                if node.state==side or contested then
+                    local pos=x+k*26
+                    objectiveIcon(c,symbol(scene,i),pos,y+35,tint,contested)
+                    c:hit(pos,y+31,22,23,nil,node.name.." • "..side..(contested and " assaulting" or " controls"))
+                    k=k+1
+                end
+            end
+            if k==0 then c:label(x,y+30,143,23,"—",12,"dim") end
+        end
+    end
+    c:art("Strip",12,y+57,296,1,"track",-2,.85)
+    return y+65
+end
+local function nodeRow(c,m,n,y,icon)
+    local side=n.side or n.state
+    local tint=colors[side] or "sub"
+    local status=(n.state==A or n.state==H) and "" or n.state
+    local fill=1
+    if unclaimed(m,n) then
+        status,tint,fill="","dim",0
+    elseif n.ends then
+        local remaining=n.ends-time()
+        fill=math.min(1,math.max(0,1-remaining/n.span))
+        status=remaining>0 and clock(remaining) or "Confirming"
+        if remaining<=0 then tint="gold" end
+    elseif n.state=="Contested" then
+        status="Contested"
+        fill=0
+    elseif n.state=="Carried" then status="Carried"
+    elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
+    objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
+    local split=169
+    local report=currentReport(n)
+    local bx=split+105-58-(n.ends and 50 or 0)
+    local name=report and #n.name>14 and (shortNames[n.name] or n.name) or n.name
+    c:label(36,y,(report and bx-3 or split)-36,21,name,12)
+    c:label(report and 228 or split,y,report and 46 or 105,21,report and (not n.ends and "" or status=="Confirming" and "…" or status) or status,11,tint,"RIGHT")
+    c:bar(12,y+23,split+93,3,fill,tint)
+    callButton(c,m,n,282,y,26)
+    c:hit(11,y,split+95,28,nil,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
+        or n.state=="Contested" and "Assault in progress. Start time unknown."
+        or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
+        or n.name.." • "..status)
+    if report then badge(c,n,bx,y) end
+    return y+32
+end
+-- Group by home territory, so a change of control never moves a button.
+local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
+local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
+    "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
+local function losses(m,side)
+    local lost,unknown=0,0
+    for j=1,4 do
+        local state=m.nodes[homeRows[side][j]].state
+        if state=="Destroyed" then lost=lost+1 elseif state=="Unknown" then unknown=unknown+1 end
+    end
+    if unknown==4 then return "—",0 end
+    return tostring(lost)..(unknown>0 and "+" or ""),lost/4
+end
+local function valleySides(m)
+    if (m.team or P.team)==1 then return A,H end
+    return H,A
+end
+function O.avHeader(c,m)
+    prepare(m)
+    local own,enemy=valleySides(m)
+    c:label(10,27,175,19,losses(m,own).." / "..losses(m,enemy),12,"gold")
+    c:hit(10,27,125,19,nil,"Fortifications destroyed • "..own.." / "..enemy.."|nEach side has four. + means some are unknown.")
+end
+local function avRow(c,m,index,x,y,w)
+    local n=m.nodes[index]
+    local destroyed=n.state=="Destroyed"
+    local contested=n.state=="Contested"
+    local tint=colors[n.side or n.state] or "dim"
+    local report=not destroyed and currentReport(n)
+    local caption=contested and (n.ends and clock(n.ends-time()) or "Contested")
+    local compact=report or caption
+    local text=avNames[index]
+    if compact and w<200 and #text>14 then text=shortNames[n.name] or text end
+    local tx=x+1
+    c:label(tx,y,w-28,compact and 13 or 26,text,11,destroyed and "dim" or contested and index~=12 and "gold" or "text")
+    if report then
+        c:label(tx,y+13,52,13,report.tag,10,"gold")
+    end
+    if caption then
+        c:label(tx+(report and 54 or 0),y+13,report and 56 or 104,13,caption,10,destroyed and "dim" or "gold")
+    end
+    if contested and n.ends then c:bar(x,y+27,w-29,2,1-(n.ends-time())/n.span,tint) end
+    if destroyed then c:icon("Close",x+w-19,y+6,13,"dim")
+    else callButton(c,m,n,x+w-26,y,26) end
+    c:hit(x,y,w-27,28,nil,n.name.." • "..n.state..(n.side and " • "..n.side or "")..(report and "|n"..report.tip or ""))
+end
+local function valley(c,m,y)
+    local own,enemy=valleySides(m)
+    local width=134
+    for col=0,1 do
+        local side=col==0 and own or enemy
+        local x=col==0 and 12 or 320-12-width
+        local count=losses(m,side)
+        factionScore(c,x,y,side,count=="—" and count or count.."/4",nil,width)
+        c:hit(x,y,width,23,nil,side..(col==0 and " • You" or " • Enemy").."|nFortifications destroyed. + means some are unknown.")
+        for i=1,4 do
+            local node=m.nodes[homeRows[side][i]]
+            local pos=x+2+(i-1)*29
+            local lost=node.state=="Destroyed"
+            objectiveIcon(c,lost and "Close" or "Tower",pos,y+28,colors[node.state] or "dim",node.state=="Contested")
+            c:hit(pos,y+24,22,23,nil,node.name.." • "..node.state)
+        end
+        c:art("Strip",x,y+51,width,1,"track",-2,.85)
+        for j,index in ipairs(homeRows[side]) do
+            local top=y+60+(j-1)*30+(j>4 and 30 or 0)
+            if j==1 or j==5 then
+                c:icon(j==1 and "Tower" or "Graveyard",x,top+3,13,"sub")
+                c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",11,"sub")
+            end
+            avRow(c,m,index,x,top+22,width)
+        end
+    end
+    c:art("Strip",160,y+52,1,269,"track",-2,.75)
+    -- Snowfall belongs to neither home column. Use the same plain row.
+    avRow(c,m,12,12,y+322,296)
+    return y+352
+end
+function O.draw(c,m,y)
+    local scene=prepare(m)
+    if not scene then return y end
+    local resource=scene=="Basin" or scene=="Isles"
+    local a,b
+    if m.bars then
+        a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
+        a,b=tonumber(a),tonumber(b)
+    end
+    if scene=="Frost" then return valley(c,m,y) end
+    y=scoreHeader(c,m,scene,y,a,b)
+    for i,n in ipairs(m.nodes) do
+        y=nodeRow(c,m,n,y,symbol(scene,i))
+    end
+    if resource then
+        local result,seconds,reason,needed=O.forecast(m,a,b)
+        local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
+        local tint=result=="Win" and "mint" or result=="Loss" and "red" or "gold"
+        if result then text=result.."  "..clock(seconds) end
+        c:card(12,y+3,296,23,"raised")
+        c:icon("Clock",18,y+7,15,tint)
+        c:label(40,y+3,80,23,"Estimate",12,"sub")
+        c:label(125,y+3,175,23,text,13,tint,"RIGHT")
+        c:hit(12,y+3,296,23,nil,reason or "A forecast needs both scores and enough information about the battle.")
+        y=y+28
+        if needed then
+            local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
+            local action=own>=needed and "Hold " or "Aim for "
+            c:label(12,y,296,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
+            c:hit(12,y,296,22,nil,"Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target.")
+            y=y+24
+        end
+    elseif scene=="Pines" and a and b and math.max(a,b)==2 then
+        c:label(12,y,296,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
+        y=y+24
+    end
+    return y
+end
+
+function O.preview(m)
+    m.opening=true
+    local scene=prepare(m)
+    m.team=1
+    local n=m.nodes
+    if scene=="Basin" then
+        set(n[1],A); set(n[2],A); set(n[3],"Contested",H,60)
+        n[3].ends=time()+28
+        set(n[4],A); set(n[5],H)
+    elseif scene=="Isles" then
+        set(n[1],H); set(n[2],A); set(n[3],A); set(n[4],"Contested",H,60); set(n[5],"Carried",A)
+        m.bars="1100 / 980"
+    elseif scene=="Pines" then
+        set(n[1],"Home"); set(n[2],"Dropped",nil,10)
+    elseif scene=="Frost" then
+        set(n[2],"Destroyed"); set(n[7],"Destroyed")
+        set(n[6],"Contested",A,avSeconds); n[6].ends=time()+42
+        set(n[3],"Contested",H,avSeconds); n[3].ends=time()+83
+        set(n[12],"Contested",A,avSeconds)
+    end
+end
