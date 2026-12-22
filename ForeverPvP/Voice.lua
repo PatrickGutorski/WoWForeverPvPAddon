@@ -65,7 +65,12 @@ local function audioSetting(key)
     return get and tonumber(get(key))
 end
 
-function P.playVoiceSample()
+local previewID,previewHandle=0,nil
+local function previewWords(words)
+    previewID=previewID+1
+    local id=previewID
+    if previewHandle and StopSound then StopSound(previewHandle) end
+    previewHandle=nil
     if audioSetting("Sound_EnableAllSound")==0 then
         print("Forever PvP • Game sound is disabled. Enable Sound in WoW's Audio options, then play the sample again.")
         return
@@ -82,10 +87,40 @@ function P.playVoiceSample()
         print("Forever PvP • Raise Voice volume to hear the sample.")
         return
     end
-    local path=clipPath(voice(),"sample")
-    if not PlaySoundFile or not PlaySoundFile(path,"SFX") then
-        print("Forever PvP • WoW did not confirm sample playback. Check your audio output and restart the client if the voice files were just installed.")
+    local selected=voice()
+    local phrase=table.concat(words," ")
+    if P.voiceClips[selected][phrase] then words={phrase} end
+    local function play(index)
+        if id~=previewID or P.cfg.voiceVolume==0 then return end
+        local word=words[index]
+        local ok,handle
+        if PlaySoundFile then ok,handle=PlaySoundFile(clipPath(selected,word),"SFX") end
+        if not ok then
+            print("Forever PvP • WoW did not confirm sample playback. Check your audio output and restart the client if the voice files were just installed.")
+            return
+        end
+        previewHandle=handle
+        C_Timer.After(P.voiceClips[selected][word]+.04,function()
+            if id~=previewID then return end
+            previewHandle=nil
+            if index<#words then play(index+1) end
+        end)
     end
+    play(1)
+end
+
+function P.playVoiceSample()
+    previewWords({"Sample"})
+end
+
+function P.previewVoiceLine(name,line)
+    if name=="Flags reset" then return previewWords({name}) end
+    local count=line:match("^(%d+) defenders$")
+    if count then return previewWords({name,count,"Defenders"}) end
+    if line=="5+ defenders" then return previewWords({name,"5","or more","Defenders"}) end
+    if line=="Defenders" then return previewWords({name,"6","Defenders"}) end
+    if line=="Incoming" then return previewWords({name,"11","Incoming"}) end
+    previewWords({name,line})
 end
 
 function P.speakPlayer(m,name,tag)

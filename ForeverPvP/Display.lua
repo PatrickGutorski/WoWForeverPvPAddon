@@ -1686,20 +1686,23 @@ function G.voiceLines(scene)
     elseif scene=="Frost" and view.voiceNode<=8 then lines={"under attack","defended","destroyed"}
     else lines={"under attack","defended","Alliance control","Horde control"} end
     local enabled=P.cfg[player and "playerVoice" or "gameVoice"]
-    c:label(left,198,496,28,enabled and "Choose which lines to hear." or "Category off. Enable it in Announcement audio to hear these lines.",12,"sub")
-    local labels={Incoming="Incoming • other counts",Defenders="Defenders • other counts",["five plus incoming"]="5+ incoming",["1 defenders"]="1 defender"}
+    c:label(left,198,496,28,enabled and "Choose which lines to hear." or "Category off. Play previews each line without enabling it.",12,"sub")
+    local labels={Incoming="Other incoming counts",Defenders="Other defender counts",["five plus incoming"]="5+ incoming",["1 defenders"]="1 defender"}
     list(#lines,230,31,2,function(i,y,col)
         local line=lines[i]
         local x=left+col*250
         local muted=P.lineMuted(scene,name,line)
-        c:card(x,y,244,29)
-        c:label(x+9,y,194,29,labels[line] or line,12)
-        c:label(x+204,y,32,29,muted and "Off" or "On",12,muted and "sub" or "mint","RIGHT")
-        c:hit(x,y,244,29,function()
+        c:card(x,y,192,29)
+        c:label(x+7,y,148,29,labels[line] or line,12)
+        c:label(x+155,y,30,29,muted and "Off" or "On",12,muted and "sub" or "mint","RIGHT")
+        c:hit(x,y,192,29,function()
             P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
             P.cfg.mutedVoiceLines[scene.."|"..name.."|"..line]=not muted or nil
             P.refresh()
         end,line)
+        c:button(x+196,y,48,29,"Play",function()
+            P.previewVoiceLine(name,line)
+        end)
     end)
 end
 

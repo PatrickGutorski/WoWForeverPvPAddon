@@ -1631,6 +1631,13 @@ do
         click("under attack")
         assert(P.lineMuted("Basin","Stables","under attack"))
         assert(not P.lineMuted("Basin","Farm","under attack"))
+        local function previewLine(label)
+            local row=buttons[label]
+            click(nil,row.x+189,row.y)
+        end
+        previewLine("under attack")
+        assert(path:find("50\\Male\\stablesunderattack.ogg",1,true))
+        assert(P.lineMuted("Basin","Stables","under attack") and not P.cfg.gameVoice)
         P.cfg.gameVoice=true
         P.d.live=m
         path=nil
@@ -1641,6 +1648,11 @@ do
         click("under attack")
         selectButton("Player calls")
         click("3 incoming")
+        P.cfg.femaleVoice=true
+        previewLine("3 incoming")
+        assert(path:find("50\\Female\\stables3incoming.ogg",1,true))
+        assert(P.lineMuted("Basin","Stables","3 incoming") and not P.cfg.playerVoice)
+        P.cfg.femaleVoice=false
         P.cfg.playerVoice=true
         path=nil
         P.speakPlayer(m,"Stables","3 incoming")
