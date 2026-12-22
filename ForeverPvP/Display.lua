@@ -2557,7 +2557,7 @@ local function diagnostics()
         for _,k in ipairs(keys) do values[#values+1]=row[k] or 0 end
         out[#out+1]=table.concat(values,",")
     end
-    copyReport("Forever PvP 0.3.89  •  Performance per minute, newest first",out)
+    copyReport("Forever PvP 0.3.90  •  Performance per minute, newest first",out)
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)

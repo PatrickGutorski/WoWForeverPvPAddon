@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.90
+
+- All-time battleground counts and win/loss records now include matches played before installation when WoW character statistics are available.
+- The compact HUD now shows the same rank progress and point totals as the dashboard.
+- Added drag handles to the unlocked HUD and detached PvP panels.
+
 ## 0.3.89
 
 - Added World PvP 2.0 with exact-name click targeting, combat-safe row assignments, target highlighting and optional health bars with centered percentages.
