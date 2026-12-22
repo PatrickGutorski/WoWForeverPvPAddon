@@ -1998,7 +1998,7 @@ local function settings()
             {"Maps","Game objective updates","Announce assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
             {"Call","Announcement sound","Mute or unmute all battleground alerts. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
             {"Call","Ping only","Replace speech with a short ping for both enabled categories.",P.cfg.pingOnly and "On" or "Off",function() P.cfg.pingOnly=not P.cfg.pingOnly end},
-            {"Players","Voice",P.cfg.pingOnly and "Used when Ping only is off." or "Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
+            {"Players","Voice",P.cfg.pingOnly and "Choose the voice for voice line previews." or "Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
             {"Call","Play sample",P.cfg.pingOnly and "Preview the announcement ping." or "Play a sample call for Stables.","Play",P.playVoiceSample},
         }
     elseif tab=="Gear preferences" then

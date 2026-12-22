@@ -2017,6 +2017,11 @@ do
             local row=buttons[label]
             click(nil,row.x+300,row.y)
         end
+        P.cfg.pingOnly=true
+        previewLine("under attack")
+        assert(P.cfg.pingOnly and path:find("50\\Male\\stablesunderattack.ogg",1,true))
+        P.cfg.pingOnly=false
+        path=nil
         previewLine("under attack")
         assert(path:find("50\\Male\\stablesunderattack.ogg",1,true))
         assert(P.lineMuted("Basin","Stables","under attack") and not P.cfg.gameVoice)

@@ -115,7 +115,6 @@ local previewID,previewHandle=0,nil
 local function previewWords(words)
     previewID=previewID+1
     local id=previewID
-    if P.cfg.pingOnly then words={"Ping"} end
     if previewHandle and StopSound then StopSound(previewHandle) end
     previewHandle=nil
     if audioSetting("Sound_EnableAllSound")==0 then
@@ -138,7 +137,7 @@ local function previewWords(words)
     local phrase=table.concat(words," ")
     if P.voiceClips[selected][phrase] then words={phrase} end
     local function play(index)
-        if id~=previewID or P.cfg.voiceVolume==0 or (P.cfg.pingOnly and words[1]~="Ping") then return end
+        if id~=previewID or P.cfg.voiceVolume==0 then return end
         local word=words[index]
         local ok,handle
         if PlaySoundFile then ok,handle=PlaySoundFile(clipPath(selected,word),"SFX") end
@@ -158,7 +157,7 @@ local function previewWords(words)
 end
 
 function P.playVoiceSample()
-    previewWords({"Sample"})
+    previewWords({P.cfg.pingOnly and "Ping" or "Sample"})
 end
 
 function P.previewVoiceLine(name,line)
