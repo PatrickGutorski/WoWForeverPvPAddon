@@ -1538,7 +1538,9 @@ function G.previewHUD(arg,state)
         m.previewSeconds=m.estimatedStart and 60 or state=="Countdown" and 45 or state=="Starting" and 8 or nil
     else
         O.preview(m)
-        if not state or state=="Objectives" then O.previewAnnouncements(m) end
+        m.debugAnnouncements=state=="Announcements"
+        m.sampleCalls=not state or state=="Objectives" or m.debugAnnouncements
+        if m.sampleCalls then O.previewAnnouncements(m) end
         if state=="AFK" then m.warning="AFK est. 00:45"
         elseif state=="Inactive" then m.warning="PvP! 00:20"
         elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
@@ -1548,15 +1550,15 @@ function G.previewHUD(arg,state)
 end
 
 function G.debugHUD()
-    local states={"Waiting","Estimated","Countdown","Starting","Small","Objectives","AFK","Inactive","Win","Loss","Partial","Unknown"}
+    local states={"Waiting","Estimated","Countdown","Starting","Small","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
     for i,state in ipairs(states) do
-        c:label(X+12,153+(i-1)*36,112,32,state,13)
+        c:label(X+12,153+(i-1)*33,112,30,state,12)
     end
     for j,map in ipairs({{"ab","Arathi Basin"},{"av","Alterac Valley"},{"wsg","Warsong Gulch"},{"di","Darkspear Islands"}}) do
         local x=X+124+(j-1)*149
         c:label(x,116,145,30,map[2],13,"gold","CENTER")
         for i,state in ipairs(states) do
-            c:button(x,153+(i-1)*36,145,32,"Preview",function() G.previewHUD(map[1],state) end)
+            c:button(x,153+(i-1)*33,145,30,state=="Announcements" and "Preview loop" or "Preview",function() G.previewHUD(map[1],state) end)
         end
     end
 end
@@ -1575,8 +1577,13 @@ local function settings()
             P.cfg.bgView=P.cfg.bgView==1 and 2 or 1
             if P.d.live or P.preview then P.view=P.cfg.bgView end
         end},
-        {"Call","Team announcements","Show each team call below battleground objectives for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+        {"Call","Team announcements","Show calls for 10 seconds in Objectives. Try HUD debug → Announcements.",P.cfg.showAnnouncements==false and "Off" or "On",function()
             P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
+            local m=P.preview
+            if m and m.sampleCalls then
+                m.debugAnnouncements=false
+                if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
+            end
         end},
         {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
         {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},

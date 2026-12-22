@@ -31,7 +31,7 @@ Drag the HUD to move it. Right-click its background for settings or select the g
 - **Small** keeps the banner, clock, honor and optional reputation bar.
 - **Objectives** adds objective status, timers and predictions when available.
 
-**Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Objectives includes sample team announcements. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview below Settings or the HUD close button to exit.
+**Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Objectives shows one set of sample calls. Choose **Announcements → Preview loop** to repeat the countdown for any map, even with live announcements off. The preview leaves your saved preference unchanged. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview below Settings or the HUD close button to exit.
 
 After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 

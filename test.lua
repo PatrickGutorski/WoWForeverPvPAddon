@@ -1545,13 +1545,13 @@ do
     end
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
-        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            click(nil,556+(j-1)*149,-153-(i-1)*36)
+        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"TEAM ANNOUNCEMENTS","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
+            click(nil,556+(j-1)*149,-153-(i-1)*33)
             assert(P.window:IsShown() and buttons["End preview"].visible)
-            assert((shown("4 active") or false)==(i==6),map)
+            assert((shown("4 active") or false)==(i==6 or i==7),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
-            assert(P.view==(i==5 and 1 or i>=9 and 3 or 2))
-            if i>=9 then
+            assert(P.view==(i==5 and 1 or i>=10 and 3 or 2))
+            if i>=10 then
                 assert(shown("Healing") and shown("Damage") and shown("Deaths") and shown("Final blows"))
                 assert(not shown("On this map") and not shown("Weekly rank points"))
             end
@@ -1566,10 +1566,29 @@ do
                 error("Missing preview exit")
             end
             stop(P.window.ui)
-            click(nil,556+(j-1)*149,-153-(i-1)*36)
+            click(nil,556+(j-1)*149,-153-(i-1)*33)
             stop(P.hud.ui,"End practice view")
         end
     end
+    P.cfg.showAnnouncements=false
+    click(nil,556,-153-6*33)
+    assert(shown("4 active") and not P.cfg.showAnnouncements)
+    local oldTime=GetTime
+    local start=GetTime and GetTime() or time()
+    GetTime=function() return start+10 end
+    P.render()
+    assert(shown("4 active") and shown("10s") and not P.cfg.showAnnouncements)
+    GetTime=oldTime
+    click("Gameplay HUD")
+    local function toggleCalls()
+        click(nil,buttons["Team announcements"].x-58,buttons["Team announcements"].y+4)
+    end
+    toggleCalls()
+    assert(P.cfg.showAnnouncements and shown("4 active"))
+    toggleCalls()
+    assert(not shown("TEAM ANNOUNCEMENTS"))
+    toggleCalls()
+    assert(shown("4 active") and not shown("8 active"))
     cmd("live")
     cmd("settings")
     click("Gameplay HUD")

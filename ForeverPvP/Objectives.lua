@@ -732,8 +732,11 @@ local function flagReport(m,s)
     local alliance=(carrier=="efc")==(team==1)
     return m.nodes[alliance and 1 or 2],carrier:upper().." "..label
 end
+local function announcementsEnabled(m)
+    return P.cfg.showAnnouncements~=false or (m==P.preview and m.debugAnnouncements)
+end
 function O.report(m,text,author,sampleAge)
-    if P.cfg.showAnnouncements==false or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
+    if not announcementsEnabled(m) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
     if not names then return end
@@ -1091,9 +1094,14 @@ local function valley(c,m,y)
     return snowfall+rowStep
 end
 local function announcements(c,m,y)
-    if P.cfg.showAnnouncements==false then return y end
+    if not announcementsEnabled(m) then return y end
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now)
+    -- Only the dedicated debug view repeats. Practice and real calls expire normally.
+    if m==P.preview and m.debugAnnouncements and (not list or #list==0) then
+        O.previewAnnouncements(m)
+        list=reports[m]
+    end
     if not list or #list==0 then return y end
     c:card(12,y,innerWidth,32+#list*24)
     c:icon("Call",20,y+7,14,"sub")
@@ -1158,6 +1166,7 @@ end
 
 -- Seed once, oldest first, so practice uses the normal countdown and expiry.
 function O.previewAnnouncements(m)
+    reports[m]=nil
     local samples={
         Basin={"GM clear","Attack Farm","OMW ST","ST 3 incoming"},
         Frost={"SPGY clear","Attack TP","OMW IWB","IWB 3 incoming"},
