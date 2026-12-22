@@ -1581,6 +1581,13 @@ do
             click(nil,label.x-58,label.y+4)
         end
         assert(not P.cfg.playerVoice and not P.cfg.gameVoice)
+        local savedCVar,savedPrint=C_CVar,print
+        local notice
+        C_CVar={GetCVar=function(key) if key=="Sound_EnableAllSound" then return "0" end end}
+        print=function(msg) notice=msg end
+        press("Play sample")
+        C_CVar,print=savedCVar,savedPrint
+        assert(#played==0 and notice:find("Game sound is disabled",1,true))
         press("Play sample")
         press("Voice"); press("Play sample")
         assert(played[1]=="Male\\sample" and played[2]=="Female\\sample")

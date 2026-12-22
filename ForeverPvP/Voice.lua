@@ -30,9 +30,27 @@ function P.speakCall(m,category,...)
     if not busy then playNext() end
 end
 
+local function audioSetting(key)
+    local get=C_CVar and C_CVar.GetCVar or GetCVar
+    return get and tonumber(get(key))
+end
+
 function P.playVoiceSample()
-    if PlaySoundFile then
-        PlaySoundFile("Interface\\AddOns\\"..addon.."\\Media\\Voices\\"..voice().."\\sample.wav","SFX")
+    if audioSetting("Sound_EnableAllSound")==0 then
+        print("Forever PvP • Game sound is disabled. Enable Sound in WoW's Audio options, then play the sample again.")
+        return
+    end
+    if audioSetting("Sound_EnableSFX")==0 then
+        print("Forever PvP • Enable Sound Effects in WoW's Audio options, then play the sample again.")
+        return
+    end
+    if audioSetting("Sound_MasterVolume")==0 or audioSetting("Sound_SFXVolume")==0 then
+        print("Forever PvP • Raise Master Volume and Sound Effects volume in WoW's Audio options.")
+        return
+    end
+    local path="Interface\\AddOns\\"..addon.."\\Media\\Voices\\"..voice().."\\sample.wav"
+    if not PlaySoundFile or not PlaySoundFile(path,"SFX") then
+        print("Forever PvP • WoW did not confirm sample playback. Check your audio output and restart the client if the voice files were just installed.")
     end
 end
 
