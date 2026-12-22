@@ -500,8 +500,7 @@ local function detachedAnnouncements()
     local height=not m.result and O.drawAnnouncements(ui,m,0,true) or 0
     if height==0 and P.cfg.showAnnouncements~=false then
         ui:card(6,6,O.announcementWidth-12,22)
-        ui:icon("Call",14,10,14,"sub")
-        ui:label(32,6,O.announcementWidth-44,22,"Announcements",12,"white")
+        O.announcementHeader(ui,6,true)
         height=34
     end
     if height>0 then f:SetHeight(height) end
@@ -1730,7 +1729,7 @@ function G.voiceControls()
         f.voiceSlider=slider
         slider:SetOrientation("HORIZONTAL")
         slider:SetSize(380,24)
-        slider:SetPoint("TOPLEFT",X+225,-405)
+        slider:SetPoint("TOPLEFT",X+225,-460)
         slider:SetMinMaxValues(0,100)
         slider:SetValueStep(25)
         slider:SetObeyStepOnDrag(true)
@@ -1746,9 +1745,9 @@ function G.voiceControls()
             self.caption:SetText(level.."%")
         end)
     end
-    c:card(X,395,W,45)
-    c:label(X+16,395,205,45,"Announcement volume",14)
-    slider.caption=c:label(X+W-95,395,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
+    c:card(X,450,W,45)
+    c:label(X+16,450,205,45,"Announcement volume",14)
+    slider.caption=c:label(X+W-95,450,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
     slider:SetValue(P.cfg.voiceVolume or 100)
     slider:Show()
 end
@@ -1966,7 +1965,7 @@ local function settings()
         }
     elseif tab=="Announcements" then
         options={
-            {"Call","Announcements","Show player calls and game updates for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+            {"Call","Announcements","Show player calls and game updates for 5 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
                 P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
                 local m=P.preview
                 if m and m.sampleCalls then
@@ -1989,6 +1988,7 @@ local function settings()
         options={
             {"Call","Player announcements","Play alerts for player calls in battleground chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
             {"Maps","Game objective updates","Announce assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
+            {"Call","Announcement sound","Mute or unmute all battleground alerts. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
             {"Call","Ping only","Replace speech with a short ping for both enabled categories.",P.cfg.pingOnly and "On" or "Off",function() P.cfg.pingOnly=not P.cfg.pingOnly end},
             {"Players","Voice",P.cfg.pingOnly and "Used when Ping only is off." or "Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
             {"Call","Play sample",P.cfg.pingOnly and "Preview the announcement ping." or "Play a sample call for Stables.","Play",P.playVoiceSample},

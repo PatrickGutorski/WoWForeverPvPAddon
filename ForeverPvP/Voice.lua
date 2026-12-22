@@ -1,6 +1,31 @@
 local addon,P=...
 local queue,busy={},false
 
+local soundHandle
+function P.announcementsMuted()
+    return P.cfg.announcementsMuted or P.cfg.voiceVolume==0 or not (P.cfg.playerVoice or P.cfg.gameVoice)
+end
+
+function P.toggleAnnouncementAudio()
+    if P.announcementsMuted() then
+        P.cfg.announcementsMuted=false
+        if P.cfg.voiceVolume==0 then P.cfg.voiceVolume=100 end
+        if not (P.cfg.playerVoice or P.cfg.gameVoice) then
+            P.cfg.playerVoice,P.cfg.gameVoice,P.cfg.pingOnly=true,true,true
+        end
+    else
+        P.cfg.announcementsMuted=true
+        queue={}
+        if soundHandle and StopSound then StopSound(soundHandle) end
+        soundHandle=nil
+    end
+end
+
+local function playAlert(path)
+    local _,handle=PlaySoundFile(path,"SFX")
+    soundHandle=handle
+end
+
 local function voice()
     return P.cfg.femaleVoice and "Female" or "Male"
 end
@@ -31,7 +56,7 @@ local function playNext()
     local word=call.words[call.index]
     local duration=P.voiceClips[call.voice][word]
     if not duration then table.remove(queue,1); return playNext() end
-    PlaySoundFile(clipPath(call.voice,word),"SFX")
+    playAlert(clipPath(call.voice,word))
     call.index=call.index+1
     if call.index>#call.words then table.remove(queue,1) end
     busy=true
@@ -40,13 +65,13 @@ end
 
 local function enqueue(m,category,name,action,words)
     if not P.cfg[category] or not PlaySoundFile or not C_Timer or not C_Timer.After or #queue>=8 then return end
-    if P.cfg.voiceVolume==0 then return end
+    if P.announcementsMuted() then return end
     local selected=voice()
     local scene=P.objectives.scene(m.map)
     if scene and P.lineMuted(scene,name,action) then return end
     if P.cfg.pingOnly then
         if m==(P.preview or P.d.live) and not m.result then
-            PlaySoundFile(clipPath(selected,"Ping"),"SFX")
+            playAlert(clipPath(selected,"Ping"))
         end
         return
     end

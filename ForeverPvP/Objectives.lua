@@ -688,7 +688,7 @@ local shortNames={
     ["Frostwolf Relief Hut"]="Relief Hut",
 }
 -- Keep chat out of saved match data. Each call expires independently.
-local lifetime=10
+local lifetime=5
 local reports=setmetatable({},{__mode="k"})
 local function normalize(s)
     return s:lower():gsub("[^%w+]+"," "):match("^%s*(.-)%s*$")
@@ -769,25 +769,24 @@ local function addReport(m,row,age)
         for i=#list,1,-1 do
             local prior=list[i]
             if prior.expires<now+lifetime-2 then break end
-            if prior.game and prior.tag==row.tag then return false end
+            if prior.game and prior.name==row.name and prior.tag==row.tag then return false end
         end
     end
     row.expires=now+lifetime-(age or 0)
     list[#list+1]=row
     reports[m]=list
 end
-local function gameReport(m,text,summary,side,age)
-    return addReport(m,{game=true,tag=summary or text,tint=colors[side] or "mint",tip="Game|n"..text},age)
+local function gameReport(m,text,summary,side,age,name)
+    return addReport(m,{game=true,name=name,tag=summary or text,tint=colors[side] or "mint",tip=text},age)
 end
 function O.message(m,event,text,summary)
     local name,action,side=objectiveMessage(m,event,text)
     if name then
-        local label=#name>14 and shortNames[name] or name
-        summary=action and label.." • "..action or name
+        summary=action or name
     elseif not summary and not event:find("CHAT_MSG_BG_SYSTEM",1,true) then
         return
     end
-    local duplicate=gameReport(m,text,summary,side)==false
+    local duplicate=gameReport(m,text,summary,side,nil,action and name)==false
     if not (duplicate and P.cfg.pingOnly) then
         if name then P.speakCall(m,"gameVoice",name,action)
         elseif P.cfg.pingOnly then P.speakCall(m,"gameVoice","Ping") end
@@ -802,7 +801,7 @@ function O.report(m,text,_,sampleAge)
     local s=reportText(text)
     local function record(node,tag,tint)
         if not sampleAge then P.speakPlayer(m,node.name,tag) end
-        addReport(m,{name=node.name,tag=tag,tint=tint or "gold",tip=node.name.."|n"..text},sampleAge)
+        addReport(m,{name=node.name,tag=tag,tint=tint or "gold",tip=text},sampleAge)
         return true
     end
     if scene=="Pines" then
@@ -1176,6 +1175,21 @@ local function valley(c,m,y)
     return snowfall+rowStep
 end
 O.announcementWidth=272
+function O.announcementHeader(c,y,compact)
+    local height=compact and 22 or 28
+    local x=compact and 14 or 20
+    local muted=P.announcementsMuted()
+    c:icon("Call",x,y+(height-14)/2,14,muted and "dim" or "mint")
+    if muted then c:icon("Close",x+8,y+height/2,9,"red") end
+    c:label(compact and 32 or 40,y,compact and O.announcementWidth-44 or O.hudWidth-56,height,"Announcements",12,"white")
+    if not c.readOnly then
+        c:hit(x-5,y,24,height,function()
+            P.toggleAnnouncementAudio()
+            if P.window:IsShown() then P.refresh() end
+            P.render()
+        end,muted and "Unmute announcements" or "Mute announcements")
+    end
+end
 function O.drawAnnouncements(c,m,y,compact)
     if not announcementsEnabled(m) then return y end
     local now=GetTime and GetTime() or time()
@@ -1193,18 +1207,14 @@ function O.drawAnnouncements(c,m,y,compact)
     if compact then y=y+6 end
     local headerHeight=compact and 22 or 28
     c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
-    c:icon("Call",compact and 14 or 20,y+(headerHeight-14)/2,14,"sub")
-    c:label(compact and 32 or 40,y,width-(compact and 44 or 56),headerHeight,"Announcements",12,"white")
+    O.announcementHeader(c,y,compact)
     y=y+headerHeight
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
         c:art("Tile",20,y+4,2,16,r.tint,-1)
-        if r.tag:match("^E?FC ") then
+        if not r.name or r.tag:match("^E?FC ") then
             c:label(28,y,messageEnd-32,24,r.tag,12,r.tint)
-        elseif r.game then
-            c:label(28,y,38,24,"Game",11,r.tint)
-            c:label(68,y,messageEnd-72,24,r.tag,compact and 11 or 12,"white")
         else
             local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
             c:label(28,y,messageX-34,24,name,12,"white")
@@ -1276,8 +1286,8 @@ function O.previewAnnouncements(m)
     }
     local calls=samples[O.scene(m.map)]
     if not calls then return end
-    gameReport(m,"The battle has begun!","Battle started",nil,8)
-    O.report(m,calls[1],nil,5)
+    gameReport(m,"The battle has begun!","Battle started",nil,4)
+    O.report(m,calls[1],nil,3)
     O.report(m,calls[2],nil,2)
     O.report(m,calls[3],nil,0)
 end

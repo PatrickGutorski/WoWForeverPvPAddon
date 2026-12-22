@@ -1553,7 +1553,7 @@ do
     local west=game.nodes[8]
     local deadline=now+301
     assert(west.ends==deadline and west.side=="Alliance" and shown("05:01"))
-    assert(shown("Game") and shown("West FW • under attack"))
+    assert(not shown("Game") and shown("West FW") and shown("under attack"))
     event("CHAT_MSG_RAID_BOSS_EMOTE",yell)
     P.render()
     assert(announcementCount()==1)
@@ -1655,7 +1655,12 @@ do
     assert(buttons["DB North"].rgb=="839bb9" and buttons["Tower Point"].rgb=="ffffff")
     local function checkColumns()
         assert(buttons["Towers"].y==buttons["Bunkers"].y)
-        assert(buttons["DB South"].y==buttons["Tower Point"].y)
+        -- The feed may repeat the objective name below the map.
+        local tower
+        for _,label in ipairs(P.hud.ui.pools.text) do
+            if label.visible and label.text=="Tower Point" and label.height==26 then tower=label end
+        end
+        assert(tower and buttons["DB South"].y==tower.y)
         local matches=0
         for _,label in ipairs(P.hud.ui.pools.text) do
             if label.visible and label.text=="Iceblood" then
@@ -1919,6 +1924,18 @@ do
         assert(#played==7 and played[6]=="Female\\stables3incoming" and played[7]=="Female\\stablesunderattack")
         P.render()
         assert(#played==7)
+        local function audioIcon(panel,tip)
+            for _,hit in ipairs(panel.ui.pools.hits) do
+                if hit.visible and hit.tip==tip then hit.action(); return end
+            end
+            error("Missing "..tip)
+        end
+        audioIcon(P.hud,"Mute announcements")
+        assert(P.announcementsMuted() and P.objectives.report(P.preview,"ST 3 incoming","Scout"))
+        P.render()
+        assert(#played==7 and shown("3 incoming"))
+        audioIcon(P.hud,"Unmute announcements")
+        assert(not P.announcementsMuted() and P.cfg.playerVoice and P.cfg.gameVoice)
         cmd("live")
         local wsg={map="Warsong Gulch",team=1}
         P.d.live=wsg
@@ -2062,7 +2079,7 @@ do
     local start=GetTime and GetTime() or time()
     GetTime=function() return start+10 end
     P.render()
-    assert(announcementCount()==4 and shown("10s") and not P.cfg.showAnnouncements)
+    assert(announcementCount()==4 and shown("5s") and not P.cfg.showAnnouncements)
     GetTime=oldTime
     click("Gameplay")
     click("Announcements")
@@ -2088,13 +2105,13 @@ do
     assert(not panel:IsShown() and not P.hud:IsShown())
     toggleUI()
     assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Announcements"))
-    assert(panel.ui.pools.text[1].text=="Announcements" and panel.ui.pools.text.used==13)
+    assert(panel.ui.pools.text[1].text=="Announcements" and panel.ui.pools.text.used==12)
     local card=panel.ui.pools.tex[1]
     assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
     assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
     for _,tex in ipairs(panel.ui.pools.tex) do assert(not (tex.visible and tex.height==2)) end
     P.view=1; P.render()
-    assert(panel:IsShown() and panel.ui.pools.text.used==13)
+    assert(panel:IsShown() and panel.ui.pools.text.used==12)
     P.view=4; P.render()
     assert(panel:IsShown() and not shown("Announcements"))
     P.view=1; P.render()
@@ -2127,15 +2144,28 @@ do
     assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
     assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
     assert(panel.ui.pools.text[1].text=="Announcements")
+    local emptyIcon=panel.ui.pools.hits[1]
+    assert(emptyIcon.visible and emptyIcon.tip=="Unmute announcements")
+    emptyIcon.action()
+    assert(P.cfg.pingOnly and not P.announcementsMuted() and emptyIcon.tip=="Mute announcements")
+    emptyIcon.action()
+    assert(P.announcementsMuted())
+    P.cfg.playerVoice,P.cfg.gameVoice,P.cfg.pingOnly,P.cfg.announcementsMuted=false,false,false,false
     event("CHAT_MSG_SYSTEM","A duel has begun.")
     P.render()
     assert(panel.ui.pools.text.used==1)
     event("CHAT_MSG_BG_SYSTEM_ALLIANCE","The Alliance has taken the Farm!")
     P.render()
-    assert(panel.ui.pools.text[2].text=="Game" and panel.ui.pools.text[3].text=="Farm • Alliance control")
+    assert(panel.ui.pools.text[2].text=="Farm" and panel.ui.pools.text[3].text=="Alliance control")
     assert(O.report(P.d.live,"Farm 3 incoming","Scout"))
     P.render()
     assert(panel.ui.pools.text.used==7 and panel.ui.pools.text[3].text=="3 incoming")
+    local arrival=GetTime and GetTime() or time()
+    GetTime=function() return arrival+4.9 end; P.render()
+    assert(panel.ui.pools.text.used==7)
+    GetTime=function() return arrival+5 end; P.render()
+    GetTime=oldTime
+    assert(panel.ui.pools.text.used==1)
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
     P.d.live=nil
@@ -2209,13 +2239,13 @@ local function press(name,btn)
 end
 cmd("test ab")
 assert(shown("1240") and shown("980") and shown("Win  07:36"))
-assert(announcementCount()==4 and shown("10s") and shown("8s") and shown("5s") and shown("2s"))
+assert(announcementCount()==4 and shown("5s") and shown("3s") and shown("2s") and shown("1s"))
 assert(shown("Announcements") and buttons["Battle started"].y<buttons["Estimate"].y)
 assert(not shown("4 active") and not shown("Kira") and not shown("Thorn"))
 assert(shown("On my way") and shown("Battle started") and shown("Attack"))
-advance(2); P.render()
-assert(announcementCount()==3 and not shown("Rowan") and shown("8s"))
-advance(7); P.render()
+advance(1); P.render()
+assert(announcementCount()==3 and not shown("Rowan") and shown("4s"))
+advance(3); P.render()
 assert(announcementCount()==1 and shown("1s") and shown("3 incoming"))
 advance(1); P.render()
 assert(not shown("Announcements"))
@@ -2415,8 +2445,8 @@ advance(2)
 event("CHAT_MSG_INSTANCE_CHAT","ST - 4 incoming","Other")
 advance(.21)
 assert(shown("4 incoming") and not shown("7 incoming"))
-assert(shown("10s") and shown("8s") and buttons["4 incoming"].y>buttons["5+ incoming"].y)
-advance(8); P.render()
+assert(shown("5s") and shown("3s") and buttons["4 incoming"].y>buttons["5+ incoming"].y)
+advance(3); P.render()
 assert(announcementCount()==1 and shown("2s") and not shown("3 incoming"))
 advance(2); P.render()
 assert(not shown("4 incoming") and not shown("Announcements"))
