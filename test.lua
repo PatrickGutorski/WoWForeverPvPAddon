@@ -1234,18 +1234,19 @@ do
     end
     P.teamRows={
         {side=1,name="Сноу Феникс",class="DRUID",role=0,damage=100,healing=9000},
-        {side=1,name="Test Tank",class="WARRIOR",spec="Protection",damage=15000,healing=0},
+        {side=1,name="Test ~ Tank",class="WARRIOR",spec="Protection",damage=15000,healing=0},
         {side=0,name="New Player",class="SHAMAN",damage=0,healing=0},
         {side=0,name="Caster",class="PRIEST",damage=8000,healing=300},
         {side=0,name="Hidden",class="PALADIN",healing=10000},
     }
     P.render()
     assert(has("Warrior   1") and has("Druid   1") and not has("Tanks"))
-    local found
+    local found,tilde
     for _,l in ipairs(f.ui.pools.text) do
+        if l.visible and l.text=="Test ~ Tank" then tilde=l.fontPath end
         if l.visible and l.text=="Сноу Феникс" then found=l.fontPath end
     end
-    assert(found=="Fonts\\ARIALN.TTF")
+    assert(found=="Fonts\\ARIALN.TTF" and tilde==found)
     P.teamRows={}
     for i=1,80 do
         table.insert(P.teamRows,{side=i%2,name=string.format("Test%02d",i),class="MAGE",role="DAMAGER"})

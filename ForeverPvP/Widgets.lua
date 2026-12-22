@@ -70,9 +70,9 @@ local function text(f) return f:CreateFontString(nil,"OVERLAY","GameFontHighligh
 function UI:label(x,y,w,h,value,size,color,align,shadow)
     local l=nextRegion(self,"text",text)
     place(l,x,y,w,h)
-    -- Arial Narrow covers Cyrillic even on clients using Latin Friz Quadrata.
-    local cyrillic=type(value)=="string" and value:find("[\208-\211][\128-\191]")
-    local font=cyrillic and "Fonts\\ARIALN.TTF" or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    -- Use Arial Narrow for the tilde and Cyrillic glyphs on Latin clients.
+    local fallback=type(value)=="string" and (value:find("~",1,true) or value:find("[\208-\211][\128-\191]"))
+    local font=fallback and "Fonts\\ARIALN.TTF" or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     l:SetFont(font,size or 13,"")
     l:SetJustifyV("MIDDLE"); l:SetWordWrap(false)
     l:SetJustifyH(align or "LEFT")
