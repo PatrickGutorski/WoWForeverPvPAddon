@@ -5,10 +5,24 @@ local function voice()
     return P.cfg.femaleVoice and "Female" or "Male"
 end
 
+local function clipPath(selected,word)
+    local level=P.cfg.voiceVolume or 100
+    local folder="Interface\\AddOns\\"..addon.."\\Media\\Voices\\"
+    local file=selected.."\\"..word:lower():gsub("[^a-z0-9]","")
+    if level==100 then return folder..file..".wav" end
+    return folder..level.."\\"..file..".ogg"
+end
+
+function P.lineMuted(scene,name,action)
+    local muted=P.cfg.mutedVoiceLines
+    return muted and muted[scene.."|"..name.."|"..action]
+end
+
 local function playNext()
     local call=queue[1]
     if not call then busy=false; return end
-    if call.match~=(P.preview or P.d.live) or call.match.result or not P.cfg[call.category]
+    if P.cfg.voiceVolume==0 or P.lineMuted(call.scene,call.name,call.action)
+        or call.match~=(P.preview or P.d.live) or call.match.result or not P.cfg[call.category]
         or (call.index==1 and time()-call.at>=10) then
         table.remove(queue,1)
         return playNext()
@@ -16,8 +30,7 @@ local function playNext()
     local word=call.words[call.index]
     local duration=P.voiceClips[call.voice][word]
     if not duration then table.remove(queue,1); return playNext() end
-    local path="Interface\\AddOns\\"..addon.."\\Media\\Voices\\"..call.voice.."\\"..word:lower():gsub("[^a-z0-9]","")..".wav"
-    PlaySoundFile(path,"SFX")
+    PlaySoundFile(clipPath(call.voice,word),"SFX")
     call.index=call.index+1
     if call.index>#call.words then table.remove(queue,1) end
     busy=true
@@ -26,14 +39,24 @@ end
 
 function P.speakCall(m,category,...)
     if not P.cfg[category] or not PlaySoundFile or not C_Timer or not C_Timer.After or #queue>=8 then return end
+    if P.cfg.voiceVolume==0 then return end
     local selected=voice()
     local words={...}
+    local scene=P.objectives.scene(m.map)
+    local name=words[1]
+    local action=words[#words]
+    if action=="Defenders" and #words==3 and tonumber(words[2]) and tonumber(words[2])<=5 then
+        action=words[2].." defenders"
+    elseif action=="Defenders" and words[2]=="5" and words[3]=="or more" then
+        action="5+ defenders"
+    end
+    if P.lineMuted(scene,name,action) then return end
     -- Prefer a single recording so the speaker can carry intonation across the call.
     local phrase=table.concat(words," ")
     if P.voiceClips[selected][phrase] then
         words={phrase}
     end
-    queue[#queue+1]={match=m,category=category,words=words,index=1,at=time(),voice=selected}
+    queue[#queue+1]={scene=scene,name=name,action=action,match=m,category=category,words=words,index=1,at=time(),voice=selected}
     if not busy then playNext() end
 end
 
@@ -55,7 +78,11 @@ function P.playVoiceSample()
         print("Forever PvP • Raise Master Volume and Sound Effects volume in WoW's Audio options.")
         return
     end
-    local path="Interface\\AddOns\\"..addon.."\\Media\\Voices\\"..voice().."\\sample.wav"
+    if P.cfg.voiceVolume==0 then
+        print("Forever PvP • Raise Voice volume to hear the sample.")
+        return
+    end
+    local path=clipPath(voice(),"sample")
     if not PlaySoundFile or not PlaySoundFile(path,"SFX") then
         print("Forever PvP • WoW did not confirm sample playback. Check your audio output and restart the client if the voice files were just installed.")
     end

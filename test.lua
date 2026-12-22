@@ -1616,6 +1616,48 @@ do
         cmd("live")
         P.cfg.playerVoice=false
         press("Game objective updates"); press("Voice")
+        local slider=P.window.voiceSlider
+        local path
+        PlaySoundFile=function(file) path=file; return true end
+        slider.scripts.OnValueChanged(slider,50)
+        press("Play sample")
+        assert(path:find("50\\Male\\sample.ogg",1,true))
+        local function selectButton(title)
+            local label=buttons[title]
+            click(nil,label.x,label.y)
+        end
+        selectButton("Arathi Basin")
+        assert(not slider:IsShown())
+        click("under attack")
+        assert(P.lineMuted("Basin","Stables","under attack"))
+        assert(not P.lineMuted("Basin","Farm","under attack"))
+        P.cfg.gameVoice=true
+        P.d.live=m
+        path=nil
+        P.speakCall(m,"gameVoice","Stables","under attack")
+        assert(not path)
+        P.speakCall(m,"gameVoice","Farm","under attack")
+        assert(path:find("50\\Male\\farmunderattack.ogg",1,true))
+        click("under attack")
+        selectButton("Player calls")
+        click("3 incoming")
+        P.cfg.playerVoice=true
+        path=nil
+        P.speakPlayer(m,"Stables","3 incoming")
+        assert(not path)
+        click("3 incoming")
+        selectButton("Back to audio")
+        for _,map in ipairs({"Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
+            selectButton(map)
+            selectButton("Player calls")
+            selectButton("Back to audio")
+        end
+        slider.scripts.OnValueChanged(slider,0)
+        P.speakCall(m,"gameVoice","Farm","under attack")
+        assert(not path)
+        slider.scripts.OnValueChanged(slider,100)
+        P.cfg.playerVoice,P.cfg.gameVoice=false,false
+        P.d.live=nil
         PlaySoundFile,C_Timer.After=oldSound,oldAfter
     end
     click("HUD debug")

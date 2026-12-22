@@ -36,6 +36,12 @@ local aliases={
         {"aid station","lazarett"},{"stormpike gy","friedhof der sturmlanzen"},{"stonehearth gy","steinbruchfriedhof"},
         {"snowfall","schneefall"},{"iceblood gy","eisblutfriedhof"},{"frostwolf gy","friedhof der frostwölfe"},{"relief hut","heilerhütte"}}
 }
+function O.voiceObjectives(scene)
+    local names={unpack(maps[scene])}
+    if scene=="Isles" then names[#names+1]="Center flag" end
+    if scene=="Pines" then names[#names+1]="Flags reset" end
+    return names
+end
 function O.scene(map)
     local s=map:lower()
     if s:find("alterac") then return "Frost" end

@@ -1608,6 +1608,101 @@ function G.debugHUD()
     end
 end
 
+function G.voiceControls()
+    local f=P.window
+    local slider=f.voiceSlider
+    if not slider then
+        slider=CreateFrame("Slider",nil,f.body)
+        f.voiceSlider=slider
+        slider:SetOrientation("HORIZONTAL")
+        slider:SetSize(380,24)
+        slider:SetPoint("TOPLEFT",X+225,-350)
+        slider:SetMinMaxValues(0,100)
+        slider:SetValueStep(25)
+        slider:SetObeyStepOnDrag(true)
+        slider:EnableMouse(true)
+        box(slider,0,-10,380,4,.2,.29,.4,1)
+        local thumb=slider:CreateTexture(nil,"ARTWORK")
+        thumb:SetSize(12,21)
+        thumb:SetColorTexture(.38,.91,.76,1)
+        slider:SetThumbTexture(thumb)
+        slider:SetScript("OnValueChanged",function(self,v)
+            local level=math.floor(v/25+.5)*25
+            P.cfg.voiceVolume=level
+            self.caption:SetText(level.."%")
+        end)
+    end
+    c:card(X,340,W,45)
+    c:label(X+16,340,185,45,"Voice volume",14)
+    slider.caption=c:label(X+W-95,340,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
+    slider:SetValue(P.cfg.voiceVolume or 100)
+    slider:Show()
+    c:label(X,399,W,30,"Voice lines by battleground",15)
+    for i,scene in ipairs({"Basin","Frost","Pines","Isles"}) do
+        local x,w=grid((i-1)%2,2)
+        c:button(x,437+math.floor((i-1)/2)*47,w,40,mapNames[scene],function()
+            view.voiceMap,view.voiceNode,view.voicePlayer=scene,1,false
+            offset=0
+            P.refresh()
+        end)
+    end
+end
+
+function G.voiceLines(scene)
+    local names=O.voiceObjectives(scene)
+    local name=names[view.voiceNode]
+    local function refreshLines()
+        offset=0
+        P.refresh()
+    end
+    c:button(X,120,204,32,"Back to audio",function() view.voiceMap=nil; refreshLines() end)
+    c:label(X+220,120,W-220,32,mapNames[scene],16,"gold")
+    for i,title in ipairs(names) do
+        c:button(X,162+(i-1)*28,204,26,title,function()
+            view.voiceNode=i
+            if title=="Flags reset" then view.voicePlayer=false end
+            refreshLines()
+        end,i==view.voiceNode)
+    end
+    local left=X+218
+    local player=view.voicePlayer
+    c:button(left,162,240,32,"Game updates",function() view.voicePlayer=false; refreshLines() end,not player)
+    if name~="Flags reset" then
+        c:button(left+248,162,250,32,"Player calls",function() view.voicePlayer=true; refreshLines() end,player)
+    end
+    local lines
+    if player then
+        lines={"Clear","Help","On my way","Attack","Incoming"}
+        for n=1,10 do lines[#lines+1]=n.." incoming" end
+        lines[#lines+1]="five plus incoming"
+        for n=1,5 do lines[#lines+1]=n.." defenders" end
+        lines[#lines+1]="5+ defenders"
+        lines[#lines+1]="Defenders"
+        if scene=="Pines" then
+            for _,route in ipairs({"Midfield","Ramp","Graveyard","Tunnel"}) do lines[#lines+1]=route end
+        end
+    elseif name=="Flags reset" then lines={"Flags reset"}
+    elseif name:find("flag") then lines={"picked up","returned","dropped","captured"}
+    elseif scene=="Frost" and view.voiceNode<=8 then lines={"under attack","defended","destroyed"}
+    else lines={"under attack","defended","Alliance control","Horde control"} end
+    local enabled=P.cfg[player and "playerVoice" or "gameVoice"]
+    c:label(left,198,496,28,enabled and "Choose which lines to hear." or "Category off. Enable it in Announcement audio to hear these lines.",12,"sub")
+    local labels={Incoming="Incoming • other counts",Defenders="Defenders • other counts",["five plus incoming"]="5+ incoming",["1 defenders"]="1 defender"}
+    list(#lines,230,31,2,function(i,y,col)
+        local line=lines[i]
+        local x=left+col*250
+        local muted=P.lineMuted(scene,name,line)
+        c:card(x,y,244,29)
+        c:label(x+9,y,194,29,labels[line] or line,12)
+        c:label(x+204,y,32,29,muted and "Off" or "On",12,muted and "sub" or "mint","RIGHT")
+        c:hit(x,y,244,29,function()
+            P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
+            P.cfg.mutedVoiceLines[scene.."|"..name.."|"..line]=not muted or nil
+            P.refresh()
+        end,line)
+    end)
+end
+
 local function settings()
     local options={
         {"Gear","Lock position","Keep the gameplay panel from moving when dragged.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
@@ -1642,6 +1737,8 @@ local function settings()
     if view.settings==1 then
         options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8],options[9]}
     elseif view.settings==5 then
+        if view.voiceMap then return G.voiceLines(view.voiceMap) end
+        G.voiceControls()
         options={
             {"Call","Player announcements","Speak recognized calls from battleground instance chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
             {"Maps","Game objective updates","Speak objective assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
@@ -1819,6 +1916,7 @@ function G.sidebar(f)
         heading(title,icon)
         for i,label in ipairs(labels) do
             menuRow(railX,y,204,label,view[key]==i,function()
+                if key=="settings" then view.voiceMap=nil end
                 view[key]=i
                 offset=0
                 P.refresh()
@@ -2122,6 +2220,7 @@ local function profileHeader(f)
 end
 
 function P.refresh()
+    if P.window.voiceSlider then P.window.voiceSlider:Hide() end
     displayed,preview=source(),P.preview
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
@@ -2274,6 +2373,7 @@ function P.setup()
     end)
     local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
+    f.voiceSlider=false
     f.slotMenu=false
     f.classMenu=false
     f.periodMenu=false
