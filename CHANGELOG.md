@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.91
+
+- Track weekly Field of Honor quests and find Wizzik on the Tanaris map.
+- Call Warsong Gulch flag carrier routes with directional wheels and voice alerts.
+- View battleground events and team calls together in Announcements. Choose spoken alerts or a ping and toggle audio from the HUD.
+- Preview layouts in settings, hide or show the addon from the minimap, and Shift-left-click dashboard items to link them in chat.
+
 ## 0.3.90
 
 - All-time battleground counts and win/loss records now include matches played before installation when WoW character statistics are available.
