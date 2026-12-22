@@ -397,8 +397,35 @@ bg=false; P.tick()
 assert(P.d.matches[2].result=="Partial")
 cmd("export")
 assert(P.copy.edit.text:find("Warsong Gulch"))
-assert(P.nav[6] and not P.nav[9] and not P.nav[10] and P.nav[11])
+assert(P.nav[6] and P.nav[9] and not P.nav[10] and P.nav[11])
 assert(not P.nav[3] and not P.nav[4])
+do
+    C_QuestLog={
+        IsQuestFlaggedCompleted=function(id) return id==96912 end,
+        IsOnQuest=function(id) return id==96913 or id==96921 end,
+        ReadyForTurnIn=function(id) return id==96921 end,
+        GetQuestObjectives=function() return {{numRequired=3,numFulfilled=2}} end,
+    }
+    P.nav[9].action()
+    assert(buttons["1 / 10 completed"].visible and buttons["2 / 3"].visible)
+    assert(buttons["Ready to turn in"].visible and buttons["Not in log"].visible)
+    local map,canvas=CreateFrame(),CreateFrame()
+    WorldMapFrame=map
+    map.ScrollContainer={GetCanvas=function() return canvas end}
+    function map:SetMapID(id) self.mapID=id end
+    function map:GetMapID() return self.mapID end
+    canvas.GetWidth,canvas.GetHeight,canvas.GetFrameLevel=Minimap.GetWidth,Minimap.GetHeight,Minimap.GetFrameLevel
+    map:Show()
+    for _,hit in ipairs(P.window.ui.pools.hits) do
+        if hit.visible and hit.x==buttons["Show on map"].x and hit.y==buttons["Show on map"].y then
+            hit.action()
+            break
+        end
+    end
+    assert(map.mapID==1446 and not P.window:IsShown())
+    WorldMapFrame,C_QuestLog=nil,nil
+    P.nav[1].action()
+end
 local function openHistory()
     P.nav[2].action()
     for _,l in ipairs(P.window.ui.pools.text) do
@@ -445,7 +472,7 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     end
     assert(P.window.width==1196 and P.window.body.width==1196 and P.window.characterButton.visible and buttons["Playing now"].visible)
 end
-assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[7].y)==40)
+assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[7].y)==36)
 -- A dropdown opens without cycling, survives periodic refreshes, and
 -- selects any period directly on every filtered page.
 do

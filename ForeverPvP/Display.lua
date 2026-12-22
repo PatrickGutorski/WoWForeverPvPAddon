@@ -700,7 +700,7 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Maps","History","Scoreboard","Players","World PvP","Field log","Gear",false,false,"Settings"}
+local pages={"Overview","Maps","History","Scoreboard","Players","World PvP","Field log","Gear","PvP Quests",false,"Settings"}
 local hints={
     "",
     "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
@@ -710,7 +710,7 @@ local hints={
     "Review open-world encounters and manage your Kill on Sight list.",
     "Review honor gains, duels and deaths without an identified player killer.",
     "Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
-    false,
+    "Track weekly Field of Honor quests and find Wizzik Dustfizz.",
     false,
     "Adjust the small gameplay panel, try a practice view or save a copy of your results."
 }
@@ -2029,7 +2029,123 @@ local function settings()
         end
     end,nil,split and 622 or nil)
 end
-local renderers={overview,mapView,history,detail,players,worldPage,logs,false,false,false,settings}
+-- Field of Honor, quest IDs 96912–96921. Wowhead's Forever PvP overview
+-- lists objectives and rank rewards through week 8. Prefer live counts.
+G.weeks={
+    {"Win 10 duels",500},
+    {"Complete 3 Warsong Gulch battles",500},
+    {"Kill 25 enemy players in Warsong Gulch",500},
+    {"Complete 3 Arathi Basin battles",750},
+    {"Kill 25 enemy players in Arathi Basin",750},
+    {"Complete 3 Darkspear Islands battles",750},
+    {"Kill 25 enemy players on Darkspear Islands",750},
+    {"Kill 25 players in the Gurubashi Arena battle ring",1000},
+    {"Alterac Valley"},
+    {"Gadgetzan"},
+}
+
+function G.questStatus(id)
+    if profile then return "Log in to check","dim" end
+    local q=C_QuestLog or {}
+    local done=read(q.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted,id)
+    if done then return "Completed","mint",nil,true end
+    local index=read(q.GetLogIndexForQuestID or GetQuestLogIndexByID,id)
+    if read(q.IsOnQuest,id) or index and index>0 then
+        local objectives=read(q.GetQuestObjectives,id)
+        local objective=objectives and objectives[1]
+        local description=objective and objective.text
+        if read(q.ReadyForTurnIn,id) or read(q.IsComplete,id) then
+            return "Ready to turn in","mint",description
+        end
+        if objective and objective.numRequired and objective.numRequired>0 and objective.numFulfilled then
+            return fmt("%d / %d",objective.numFulfilled,objective.numRequired),"text",description
+        end
+        if index and index>0 and not description then
+            local text,_,finished=read(GetQuestLogLeaderBoard,1,index)
+            if finished and read(GetNumQuestLeaderBoards,index)==1 then
+                return "Ready to turn in","mint",text
+            end
+            return "In progress","text",text
+        end
+        return "In progress","text",description
+    end
+    if done==nil then return "Unknown","dim" end
+    return "Not in log","sub"
+end
+
+function G.openQuestMap()
+    local mapID=1446 -- Classic Tanaris
+    read(OpenWorldMap,mapID)
+    local map=WorldMapFrame
+    if map and map.SetMapID then
+        if not map:IsShown() then read(ShowUIPanel,map) end
+        read(map.SetMapID,map,mapID)
+        local scroll=map.ScrollContainer
+        local canvas=scroll and read(scroll.GetCanvas,scroll)
+        if canvas and map:IsShown() and read(map.GetMapID,map)==mapID then
+            if not G.questPin then
+                local anchor=CreateFrame("Frame",nil,canvas)
+                anchor:SetSize(1,1)
+                G.questAnchor=anchor
+                local pin=CreateFrame("Frame",nil,anchor)
+                pin:SetPoint("CENTER",anchor,"CENTER")
+                G.questPin=pin
+                pin:SetSize(26,26)
+                pin:SetFrameLevel(canvas:GetFrameLevel()+50)
+                local icon=pin:CreateTexture(nil,"OVERLAY")
+                icon:SetAllPoints()
+                icon:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+                local name=pin:CreateFontString(nil,"OVERLAY","GameFontNormal")
+                name:SetPoint("TOP",pin,"BOTTOM",0,-2)
+                name:SetText("Wizzik Dustfizz")
+                pin:SetScript("OnUpdate",function(self)
+                    if map:GetMapID()~=mapID then self:Hide(); return end
+                    local scale=canvas:GetEffectiveScale()
+                    if scale~=self.lastScale then
+                        self:SetScale(UIParent:GetEffectiveScale()/scale)
+                        self.lastScale=scale
+                    end
+                end)
+                map:HookScript("OnHide",function() pin:Hide() end)
+            end
+            G.questAnchor:ClearAllPoints()
+            G.questAnchor:SetPoint("CENTER",canvas,"TOPLEFT",canvas:GetWidth()*.518,-canvas:GetHeight()*.272)
+            G.questPin:Show()
+            P.window:Hide()
+            return
+        end
+    end
+    print("Forever PvP • Wizzik Dustfizz — Gadgetzan, Tanaris (51.8, 27.2)")
+end
+
+function G.questPage()
+    local completed,unknown=0,false
+    c:label(X,12,550,32,"PvP Quests   •   Field of Honor",20,"text")
+    c:card(X,52,W,72)
+    c:label(X+16,59,700,25,"Wizzik Dustfizz   •   Gadgetzan, Tanaris (51.8, 27.2)",15,"text")
+    c:label(X+16,85,730,26,"At level 60, talk to Wizzik to accept and turn in quests. Missed weeks stay available.",13,"sub")
+    c:button(X+W-166,71,150,34,"Show on map",G.openQuestMap,true)
+    local function row(y,week,objective,status,color,reward,size)
+        c:label(X+16,y,80,38,week,size,color)
+        c:label(X+105,y,500,38,objective,size,color)
+        c:label(X+624,y,166,38,status,size,color)
+        c:label(X+W-142,y,126,38,reward,size,color,"RIGHT")
+    end
+    row(130,"WEEK","OBJECTIVE","PROGRESS","dim","RANK POINTS",12)
+    for i,week in ipairs(G.weeks) do
+        local status,color,description,done=G.questStatus(96911+i)
+        if done then completed=completed+1 end
+        if status=="Unknown" then unknown=true end
+        local y=169+(i-1)*41
+        c:card(X,y,W,38,i%2==1 and "card" or "raised")
+        row(y,tostring(i),description or week[1],status,color,week[2] and "+"..week[2] or "—",14)
+        if description then c:hit(X,y,W,38,nil,description) end
+    end
+    c:label(X+W-320,12,320,32,profile and "Log in to check progress" or unknown and "Progress unavailable" or completed.." / "..#G.weeks.." completed",16,"mint","RIGHT")
+    c:label(X,586,W,26,"New quests unlock weekly. “Not in log” includes weeks that may still be locked.   —   Reward unconfirmed.",13,"sub")
+end
+
+local renderers={overview,mapView,history,detail,players,worldPage,logs,false,G.questPage,false,settings}
 local nav={}
 P.nav=nav
 -- Historical pages are driven by their data. Live equipment and
@@ -2521,10 +2637,10 @@ function P.refresh()
         nav[index]=c:hit(10,y,navWidth,36,action,tip)
     end
     heading(98,"PvP")
-    for row,i in ipairs({1,2,5,6,7,8}) do
-        local icon=i==6 and "Battle" or i==7 and "Field" or pages[i]
+    for row,i in ipairs({1,2,5,6,7,8,9}) do
+        local icon=i==6 and "Battle" or i==7 and "Field" or i==9 and "Ledger" or pages[i]
         local active=page==i or i==2 and (page==3 or page==4)
-        navigation(i,98+(row-1)*40,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
+        navigation(i,98+(row-1)*36,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
     heading(376,"SETTINGS")
     for i,group in ipairs(G.settingsGroups) do
@@ -2542,7 +2658,7 @@ function P.refresh()
         c:label(x+12,34,100,32,periods[period],13)
         c:icon("Right",x+118,43,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
         f.periodButton=c:hit(x,34,145,32,togglePeriod)
-    elseif gear and not gear.detail or not gear and page==11 then
+    elseif gear and not gear.detail or not gear and (page==11 or page==9) then
         X,W=sidebarWidth+24,944
     else
         G.sidebar(f)
@@ -2567,7 +2683,7 @@ function P.render()
     P.world.draw()
     refreshTeams()
     if not P.window:IsShown() then return end
-    local periodic=gear or page==1 or page==8
+    local periodic=gear or page==1 or page==8 or page==9
     if preview~=P.preview or displayed~=source() or periodic and time()-P.last>=4 then P.refresh()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
