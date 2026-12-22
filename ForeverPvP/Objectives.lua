@@ -1116,7 +1116,8 @@ function O.drawAnnouncements(c,m,y,compact)
     if not list or #list==0 then return y end
     local width=compact and O.announcementWidth or O.hudWidth
     local messageX=compact and 116 or 162
-    local barX=width-(compact and 68 or 80)
+    local messageEnd=compact and width-49 or width-80
+    if compact then y=y+12 end
     c:card(12,y,width-24,32+#list*24)
     c:icon("Call",20,y+7,14,"sub")
     c:label(40,y,width-56,28,"Team announcements",12,"white")
@@ -1127,13 +1128,13 @@ function O.drawAnnouncements(c,m,y,compact)
         local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
         c:art("Tile",20,y+4,2,16,r.tint,-1)
         c:label(28,y,messageX-34,24,name,12,"white")
-        c:label(messageX,y,barX-messageX-4,24,r.tag,12,r.tint)
-        c:bar(barX,y+11,width-50-barX,2,remaining/lifetime,r.tint)
+        c:label(messageX,y,messageEnd-messageX-4,24,r.tag,12,r.tint)
+        if not compact then c:bar(width-80,y+11,30,2,remaining/lifetime,r.tint) end
         c:label(width-49,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
         c:hit(12,y,width-24,24,nil,r.tip)
         y=y+24
     end
-    return y+10
+    return y+(compact and 16 or 10)
 end
 
 local function inlineAnnouncements(c,m,y)
