@@ -95,7 +95,7 @@ function W.settings(tab)
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
     switch("nearby","Nearby enemies","Show the nearby enemy panel.")
     switch("worldHealth","Health bars","Show health percentages when available.")
-    switch("worldClick","Click to target","Click names to target. Combat locks assignments.")
+    switch("worldClick","Click to target","Target enemies by name. Targets lock in combat.")
     if W.nameplatesOff() then
         local locked=P.read(InCombatLockdown)
         option("Enemy nameplates off","Enable nameplates for better detection.",
@@ -117,12 +117,12 @@ function W.settings(tab)
     end)
     option("Reset position","Restore the separate panel position.","Reset",function() P.cfg.worldX,P.cfg.worldY=nil,nil end)
     section="Enemy alerts"
-    switch("stealth","Stealth warnings","Show readable stealth abilities for 15 seconds.")
+    switch("stealth","Stealth warnings","Show detected stealth abilities for 15 seconds.")
     switch("infer","Possible stealth","Flag rogues or druids who disappear nearby.")
     switch("prominent","Prominent warning","Show an extra warning for three seconds.")
-    switch("sound_enemy","Nearby enemy sound","Once per 15 seconds.","enemy")
-    switch("sound_kos","Kill on Sight sound","Once per player per minute.","kos")
-    switch("sound_stealth","Stealth sound","Takes priority over other alerts.","stealth")
+    switch("sound_enemy","Nearby enemy sound","Play at most once every 15 seconds.","enemy")
+    switch("sound_kos","Kill on Sight sound","Play at most once per player per minute.","kos")
+    switch("sound_stealth","Stealth sound","Override other sounds when stealth is detected.","stealth")
     return rows
 end
 
@@ -259,7 +259,8 @@ local function row(ui,e,y,w,preview,fixed,active,assignedName)
             icon:SetTexture(texture)
             icon:SetTexCoord(.07,.93,.07,.93)
         end
-        ui:label(40,y+dy,w-56,18,warning.."   "..(15-time()+e.warned).."s",13,"violet")
+        ui:label(40,y+dy,w-100,18,warning,13,"violet")
+        ui:label(w-56,y+dy,38,18,(15-time()+e.warned).."s",12,"violet","RIGHT")
         dy=dy+18
     end
     if hp and dy+18<=h then

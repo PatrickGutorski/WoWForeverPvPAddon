@@ -719,11 +719,11 @@ local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
 G.settingsGroups={
-    {name="Gameplay",icon="Settings",tabs={"Gameplay HUD","Announcements"}},
-    {name="Audio",icon="Call",tabs={"Voice audio","Voice lines"}},
-    {name="World PvP",icon="Field",tabs={"Tracking","Enemy panel","Enemy alerts"}},
-    {name="Equipment",icon="Gear",tabs={"Gear preferences"}},
-    {name="Tools",icon="Ledger",tabs={"Activity & export","HUD debug"}},
+    {name="Gameplay",banner="Basin",icon="Settings",tabs={"Gameplay HUD","Announcements"}},
+    {name="Audio",banner="Watch",icon="Call",tabs={"Voice audio","Voice lines"}},
+    {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy panel","Enemy alerts"}},
+    {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
+    {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export","HUD debug"}},
 }
 local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1],voiceMap="Basin",voiceNode=1}
 function G.settingsTab()
@@ -811,12 +811,12 @@ local function list(n,y,step,columns,draw,empty,bottom)
         draw(offset+j+1,y+math.floor(j/columns)*step,j%columns)
     end
 end
-local function entry(y,icon,title,sub,right,tint,fn,tip,narrow)
+local function entry(y,icon,title,sub,right,tint,fn,tip)
     c:card(X,y,W,49,math.floor(y/55)%2==1 and "card" or "dark")
     c:badge(icon,X+9,y+7,35,tint or "blue")
     c:label(X+58,y+4,W-276,21,title,14)
     c:label(X+58,y+25,W-276,19,sub,12,"sub")
-    c:label(X+W-(narrow and 88 or 210),y+8,narrow and 68 or 190,32,right,14,tint or "mint","RIGHT")
+    c:label(X+W-210,y+8,190,32,right,14,tint or "mint","RIGHT")
     if fn or tip then c:hit(X,y,W,49,fn,tip) end
 end
 local function metric(i,y,count,icon,title,value,tint,target,tip)
@@ -1798,7 +1798,7 @@ function G.voiceLines(scene)
     elseif scene=="Frost" and view.voiceNode<=8 then lines={"under attack","defended","destroyed"}
     else lines={"under attack","defended","Alliance control","Horde control"} end
     local enabled=P.cfg[player and "playerVoice" or "gameVoice"]
-    c:label(left,198,W-218,28,enabled and "Choose which lines to hear." or "Category off. Play previews each line without enabling it.",12,"sub")
+    c:label(left,198,W-218,28,enabled and "Choose which lines to hear." or "Voice is off for this category. You can still play samples.",12,"sub")
     local labels={Incoming="Other incoming counts",Defenders="Other defender counts",["five plus incoming"]="5+ incoming",["1 defenders"]="1 defender"}
     list(#lines,230,31,2,function(i,y,col)
         local line=lines[i]
@@ -1898,15 +1898,20 @@ function G.settingsPreview(tab)
     end
     local left,space=X+474,W-474
     c:card(left,120,space,502,"nav")
-    c:label(left+14,125,200,24,title,14)
+    c:card(left,120,space,34,"card",-4)
+    c:label(left+14,120,190,34,title,14)
     if not height then
         ui:finish()
         c:label(left+10,330,space-20,32,tab=="Announcements" and "Announcements are off" or "Nearby enemies are off",14,"sub","CENTER")
         return
     end
-    -- Fit tall lists in the dashboard without changing the saved HUD scale.
-    local scale=math.min(P.cfg.scale or 1,453/height)
-    c:label(left+216,125,space-230,24,fmt("%s  •  %.0f%%",status,scale*100),13,"mint","RIGHT")
+    -- A fitted sample is smaller than the selected in-game size.
+    local requested=P.cfg.scale or 1
+    local scale=math.min(requested,453/height)
+    local size=scale<requested and "Fit to panel" or fmt("%.0f%%",scale*100)
+    c:label(left+208,120,space-324,34,status,12,"sub","RIGHT")
+    c:art("Strip",left+space-104,130,1,14,"track",-2)
+    c:label(left+space-94,120,80,34,size,12,"mint","RIGHT")
     preview:ClearAllPoints()
     preview:SetScale(scale)
     preview:SetPoint("TOP",(left+space/2-dashboardWidth/2)/scale,-169/scale)
@@ -1918,16 +1923,24 @@ end
 
 local function settings()
     local tab=G.settingsTab()
-    c:art("Dusk",X,14,W,94,"white",-6)
-    c:art("Strip",X,14,W,94,"bg",-5,.42)
-    c:label(X+16,20,W-32,34,"Settings  /  "..view.settings.name,20)
-    for i,title in ipairs(view.settings.tabs) do
-        local button=c:button(X+16+(i-1)*191,62,183,34,title,function()
-            view.settings.selected=title
-            offset=0
-            P.refresh()
-        end,title==tab)
-        button.tip=title
+    local group=view.settings
+    -- Keep the original 4:1 landscape proportions and fade into the tab area.
+    c:card(X,14,W,94,"dark",-7)
+    c:art(group.banner,X+W-376,14,376,94,"white",-6)
+    c:art("MapFade",X+W-376,14,152,94,"dark",-5):SetTexCoord(1,0,0,1)
+    if #group.tabs==1 then
+        c:label(X+16,29,530,32,tab,20)
+        c:label(X+16,62,530,26,group.note,13,"sub")
+    else
+        c:label(X+16,20,530,34,group.name.." settings",20)
+        for i,title in ipairs(group.tabs) do
+            local button=c:button(X+16+(i-1)*176,62,168,34,title,function()
+                group.selected=title
+                offset=0
+                P.refresh()
+            end,title==tab)
+            button.tip=title
+        end
     end
     if tab=="HUD debug" then return G.debugHUD() end
     if tab=="Voice lines" then return G.voiceLines(view.voiceMap) end
@@ -1940,10 +1953,10 @@ local function settings()
         options={
             {"Gear","Lock position","Hide the dotted drag grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
             {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
-            {"Ranks","Battleground reputation","Show progress above time and honor.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
-            {"Settings","Panel size","Cycle through 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
+            {"Ranks","Battleground reputation","Show reputation above the timer and honor.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
+            {"Settings","Panel size","Click to switch between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
                 local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
-            {"Maps","Reset position","Restore HUD and announcement positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
+            {"Maps","Reset position","Reset the HUD and announcement panel.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
             {"Battle","Practice view","Try a battle without saving results.",P.preview and "End preview" or "Preview",function()
                 if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
             {"Scoreboard","Battleground view","Choose the starting layout.",viewNames[P.cfg.bgView] or "Objectives",function()
@@ -1953,7 +1966,7 @@ local function settings()
         }
     elseif tab=="Announcements" then
         options={
-            {"Call","Announcements","Show player and game calls for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+            {"Call","Announcements","Show player calls and game updates for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
                 P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
                 local m=P.preview
                 if m and m.sampleCalls then
@@ -1974,10 +1987,10 @@ local function settings()
     elseif tab=="Voice audio" then
         G.voiceControls()
         options={
-            {"Call","Player announcements","Speak recognized calls from battleground instance chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
-            {"Maps","Game objective updates","Speak objective assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
+            {"Call","Player announcements","Read player calls from battleground chat aloud.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
+            {"Maps","Game objective updates","Announce assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
             {"Players","Voice","Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
-            {"Call","Play sample","Hear the selected voice say Stables under attack.","Play",P.playVoiceSample},
+            {"Call","Play sample","Play a sample call for Stables.","Play",P.playVoiceSample},
         }
     elseif tab=="Gear preferences" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
@@ -1995,19 +2008,19 @@ local function settings()
             width=462
             c:card(X,y,width,65)
             c:badge(o[1],X+9,y+13,38,tint)
-            c:label(X+58,y+10,width-(o[6] and 260 or 224),21,o[2],14)
+            c:label(X+58,y+10,width-(o[6] and 260 or toggle and 166 or 224),21,o[2],14)
             c:label(X+58,y+33,width-70,20,o[3],12,"sub")
             if not toggle then c:label(X+width-165,y+10,149,21,o[4],14,tint,"RIGHT") end
             if action and not o[6] then c:hit(X,y,width,65,action) end
         else
-            entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,not o[6] and action or nil,nil,o[6])
+            entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,action)
         end
         if toggle then
             local on=o[4]=="On"
-            local x=X+width-56
-            c:label(x-42,y+(split and 7 or 0),34,split and 26 or 49,o[4],13,on and "mint" or "sub","RIGHT")
-            c:card(x,y+(split and 11 or 15),38,19,on and "mint" or "track",-3)
-            c:card(x+(on and 22 or 3),y+(split and 14 or 18),13,13,on and "bg" or "sub",-2)
+            local x,top=X+width-56,y+(split and 11 or 15)
+            c:label(x-42,top,34,19,o[4],13,on and "mint" or "sub","RIGHT")
+            c:card(x,top,38,19,on and "mint" or "track",-3)
+            c:card(x+(on and 22 or 3),top+3,13,13,on and "bg" or "sub",-2)
         end
         if o[6] then
             c:hit(X,y,width-200,65,action)

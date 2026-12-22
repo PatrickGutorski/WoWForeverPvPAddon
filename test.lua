@@ -163,6 +163,7 @@ do
     local speak=P.speakPlayer
     P.speakPlayer=function() error("Unexpected sample audio") end
     tab("Announcements")
+    assert(buttons["Fit to panel"].visible and buttons["Below objectives"].visible)
     assert(sampleHas("Announcements") and sampleHas("Arathi Basin") and sampleHas("3 incoming"))
     assert((f.height-f.y)*f.scale<=622)
     press("Announcement placement")
@@ -175,6 +176,7 @@ do
     local pending,alert,preview=w.pending,w.alert,w.preview
     P.nav[13].action()
     assert(sampleHas("72%") and sampleHas("Bloodrage"))
+    assert(sampleHas("Vanish") and sampleHas("15s"))
     press("Health bars")
     assert(not sampleHas("72%"))
     press("Health bars")
@@ -209,6 +211,24 @@ do
     P.place()
     P.nav[11].action()
     assert(f:IsShown())
+end
+-- Every settings group keeps the tabs clear of the artwork.
+do
+    local ui=P.window.ui
+    for i,art in ipairs({"Basin","Watch","Pines","Dusk","Frost"}) do
+        P.nav[10+i].action()
+        local banner
+        for _,t in ipairs(ui.pools.tex) do
+            if t.visible and t.y==-14 and t.texturePath:find(art..".tga",1,true) then banner=t end
+        end
+        assert(banner and banner.width==4*banner.height,art)
+        for _,label in ipairs(ui.pools.text) do
+            if label.visible and label.x>=228 and label.y>=-108 then
+                assert(label.x+label.width<=banner.x,label.text)
+            end
+        end
+    end
+    P.nav[11].action()
 end
 toggleUI()
 assert(not P.window:IsShown())
