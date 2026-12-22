@@ -1893,6 +1893,22 @@ do
         P.render()
         assert(#played==7)
         cmd("live")
+        local wsg={map="Warsong Gulch",team=1}
+        P.d.live=wsg
+        assert(P.objectives.report(wsg,"EFC out our Tun","Scout"))
+        assert(played[8]=="Female\\efcoutourtun")
+        P.cfg.femaleVoice=false
+        assert(P.objectives.report(wsg,"FC up our Ramp","Scout"))
+        assert(played[9]=="Male\\fcupourramp")
+        assert(P.objectives.report(wsg,"EFC from their tunnel","Scout"))
+        assert(played[10]=="Male\\efc" and played[11]=="Male\\from" and played[12]=="Male\\their" and played[13]=="Male\\tunnel")
+        local mute="Pines|Alliance flag|Tunnel"
+        P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
+        P.cfg.mutedVoiceLines[mute]=true
+        assert(P.objectives.report(wsg,"EFC out our Tun","Scout") and #played==13)
+        P.cfg.mutedVoiceLines[mute]=nil
+        P.cfg.femaleVoice=true
+        P.d.live=nil
         P.cfg.playerVoice=false
         press("Game objective updates"); press("Voice")
         local slider=P.window.voiceSlider

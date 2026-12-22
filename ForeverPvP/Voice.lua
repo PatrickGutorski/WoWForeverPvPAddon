@@ -37,19 +37,11 @@ local function playNext()
     C_Timer.After(duration+.04,playNext)
 end
 
-function P.speakCall(m,category,...)
+local function enqueue(m,category,name,action,words)
     if not P.cfg[category] or not PlaySoundFile or not C_Timer or not C_Timer.After or #queue>=8 then return end
     if P.cfg.voiceVolume==0 then return end
     local selected=voice()
-    local words={...}
     local scene=P.objectives.scene(m.map)
-    local name=words[1]
-    local action=words[#words]
-    if action=="Defenders" and #words==3 and tonumber(words[2]) and tonumber(words[2])<=5 then
-        action=words[2].." defenders"
-    elseif action=="Defenders" and words[2]=="5" and words[3]=="or more" then
-        action="5+ defenders"
-    end
     if P.lineMuted(scene,name,action) then return end
     -- Prefer a single recording so the speaker can carry intonation across the call.
     local phrase=table.concat(words," ")
@@ -58,6 +50,28 @@ function P.speakCall(m,category,...)
     end
     queue[#queue+1]={scene=scene,name=name,action=action,match=m,category=category,words=words,index=1,at=time(),voice=selected}
     if not busy then playNext() end
+end
+
+function P.speakCall(m,category,...)
+    local words={...}
+    local name=words[1]
+    local action=words[#words]
+    if action=="Defenders" and #words==3 and tonumber(words[2]) and tonumber(words[2])<=5 then
+        action=words[2].." defenders"
+    elseif action=="Defenders" and words[2]=="5" and words[3]=="or more" then
+        action="5+ defenders"
+    end
+    enqueue(m,category,name,action,words)
+end
+
+local routes={Mid="Midfield",Ramp="Ramp",GY="Graveyard",Tun="Tunnel",FR="Flag room",Roof="Roof"}
+P.routeLines={"Midfield","Ramp","Graveyard","Tunnel","Flag room","Roof"}
+local function routeWords(tag)
+    -- Wheel calls have complete recordings. Compose other recognized chat variants.
+    if P.voiceClips[voice()][tag] then return {tag} end
+    local words={}
+    for token in tag:gmatch("%S+") do words[#words+1]=routes[token] or token end
+    return words
 end
 
 local function audioSetting(key)
@@ -114,6 +128,15 @@ function P.playVoiceSample()
 end
 
 function P.previewVoiceLine(name,line)
+    if line and (name=="Alliance flag" or name=="Horde flag") then
+        local enemy=(name=="Alliance flag")==(P.team==1)
+        local carrier=enemy and "EFC" or "FC"
+        local home=enemy and "our" or "their"
+        local away=enemy and "their" or "our"
+        local examples={Midfield="Mid",Ramp="up "..away.." Ramp",Graveyard="out "..home.." GY",
+            Tunnel="out "..home.." Tun",["Flag room"]=away.." FR",Roof=away.." Roof"}
+        if examples[line] then return previewWords(routeWords(carrier.." "..examples[line])) end
+    end
     if name=="Flags reset" then return previewWords({name}) end
     local count=line:match("^(%d+) defenders$")
     if count then return previewWords({name,count,"Defenders"}) end
@@ -142,7 +165,9 @@ function P.speakPlayer(m,name,tag)
         P.speakCall(m,"playerVoice",unpack(words))
     else
         local lane=tag:match("^E?FC ") and tag:match("(%a+)$")
-        local routes={Mid="Midfield",Ramp="Ramp",GY="Graveyard",Tun="Tunnel"}
-        P.speakCall(m,"playerVoice",name,routes[lane] or tag)
+        if routes[lane] then
+            return enqueue(m,"playerVoice",name,routes[lane],routeWords(tag))
+        end
+        P.speakCall(m,"playerVoice",name,tag)
     end
 end

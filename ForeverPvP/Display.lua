@@ -1791,7 +1791,7 @@ function G.voiceLines(scene)
         lines[#lines+1]="5+ defenders"
         lines[#lines+1]="Defenders"
         if scene=="Pines" then
-            for _,route in ipairs({"Midfield","Ramp","Graveyard","Tunnel"}) do lines[#lines+1]=route end
+            for _,route in ipairs(P.routeLines) do lines[#lines+1]=route end
         end
     elseif name=="Flags reset" then lines={"Flags reset"}
     elseif name:find("flag") then lines={"picked up","returned","dropped","captured"}

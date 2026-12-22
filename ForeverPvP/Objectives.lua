@@ -1284,7 +1284,12 @@ function O.previewAudio(m)
     local scene=O.scene(m.map)
     local target=({Basin="Stables",Frost="Icewing Bunker",Isles="Abandoned Tower",Pines="Alliance flag"})[scene]
     if not target then return end
-    P.speakPlayer(m,target,"3 incoming")
+    if scene=="Pines" then
+        target=(m.team or P.team)==1 and "Alliance flag" or "Horde flag"
+        P.speakPlayer(m,target,"EFC out our Tun")
+    else
+        P.speakPlayer(m,target,"3 incoming")
+    end
     P.speakCall(m,"gameVoice",target,scene=="Pines" and "picked up" or "under attack")
 end
 
