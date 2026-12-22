@@ -1123,7 +1123,7 @@ function O.drawAnnouncements(c,m,y,compact)
     local width=compact and O.announcementWidth or O.hudWidth
     local messageX=compact and 116 or 162
     local messageEnd=compact and width-49 or width-80
-    local inset=compact and 10 or 12
+    local inset=compact and 6 or 12
     if compact then y=y+6 end
     c:card(inset,y,width-2*inset,32+#list*24)
     c:icon("Call",20,y+7,14,"sub")

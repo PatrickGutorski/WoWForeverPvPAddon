@@ -1733,7 +1733,7 @@ do
     assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Team announcements"))
     assert(panel.ui.pools.text[1].text=="Team announcements" and panel.ui.pools.text.used==13)
     local card=panel.ui.pools.tex[1]
-    assert(card.x==10 and card.y==-6 and panel.width-card.width==20 and panel.h-card.height==12)
+    assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
     for _,tex in ipairs(panel.ui.pools.tex) do assert(not (tex.visible and tex.height==2)) end
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==13)
@@ -1762,7 +1762,7 @@ do
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
     assert(panel:IsShown() and panel.h==46 and panel.ui.pools.text.used==1)
-    assert(card.x==10 and card.y==-6 and panel.width-card.width==20 and panel.h-card.height==12)
+    assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
     assert(panel.ui.pools.text[1].text=="Team announcements")
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
