@@ -27,6 +27,7 @@ function widget:SetSize(w,h) self.width=w; self.height=h end
 function widget:SetFont(path,size) self.font=size; self.fontPath=path end
 function widget:SetTexCoord(l,r,t,b) self.uv={l,r,t,b} end
 function widget:SetHeight(h) self.h=h end
+function widget:SetScale(scale) self.scale=scale end
 UIParent=CreateFrame()
 Minimap=CreateFrame()
 GameTooltip=CreateFrame()
@@ -110,6 +111,51 @@ toggleUI()
 assert(P.cfg.hidden and not P.hud:IsShown())
 cmd("hud")
 cmd("settings")
+do
+    local f=P.window.hudSample
+    local cfg=P.cfg
+    local scale,mode,rep,lock=cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock
+    local live,practice,count,activeView=P.d.live,P.preview,#P.d.matches,P.view
+    local function press(title)
+        local label=buttons[title]
+        for _,h in ipairs(P.window.ui.pools.hits) do
+            if h.visible and h.x==label.x-58 and h.y==label.y+10 then h.action(); return end
+        end
+        error("Missing gameplay control: "..title)
+    end
+    local function sampleHas(text)
+        for _,label in ipairs(f.ui.pools.text) do
+            if label.visible and label.text==text then return true end
+        end
+        return false
+    end
+    cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock=1,2,true,false
+    P.refresh()
+    for _,size in ipairs({1.2,.8,1}) do
+        press("Panel size")
+        assert(f.scale==size and P.hud.scale==size)
+        for _,layout in ipairs({1,4,2}) do
+            press("Battleground view")
+            assert(f:IsShown() and cfg.bgView==layout and sampleHas("35.0%"))
+            assert(sampleHas("1240 / 980")==(layout==1))
+            assert(sampleHas("Alliance")==(layout~=1))
+            assert(sampleHas("Stables")==(layout==2))
+            assert(f.width*size<=470 and (f.height-f.y)*size<=622)
+            assert(not f.ui.pools.hits and not P.objectives.callsActive())
+            assert(P.d.live==live and P.preview==practice and #P.d.matches==count and P.view==activeView)
+        end
+    end
+    press("Battleground reputation")
+    assert(not sampleHas("35.0%"))
+    press("Lock position")
+    assert(f.ui.pools.tex[1].y==0)
+    P.nav[12].action()
+    assert(not f:IsShown())
+    cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock=scale,mode,rep,lock
+    P.place()
+    P.nav[11].action()
+    assert(f:IsShown())
+end
 toggleUI()
 assert(not P.window:IsShown())
 toggleUI()
@@ -1280,7 +1326,7 @@ visit(11)
 for _,h in ipairs(P.window.ui.pools.hits) do if h.visible and h.tip=="Gameplay HUD" then h.action(); break end end
 local function toggleRep()
     for _,h in ipairs(P.window.ui.pools.hits) do
-        if h.visible and h.y==buttons["Battleground reputation"].y+4 and h.x==228 then h.scripts.OnClick(h,"LeftButton"); return end
+        if h.visible and h.y==buttons["Battleground reputation"].y+10 and h.x==228 then h.scripts.OnClick(h,"LeftButton"); return end
     end
     error("Missing reputation toggle")
 end
@@ -1878,7 +1924,7 @@ do
     local function toggleCalls(setting)
         for _,label in ipairs(P.window.ui.pools.text) do
             if label.visible and label.text==(setting or "Team announcements") then
-                return click(nil,label.x-58,label.y+4)
+                return click(nil,label.x-58,label.y+(setting=="Battleground view" and 10 or 4))
             end
         end
         error("Missing announcements setting")

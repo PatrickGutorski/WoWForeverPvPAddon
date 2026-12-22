@@ -941,6 +941,7 @@ local function callButton(c,m,node,x,y,w,icon)
         local asset,tint=modeIcon(enemyHeld(m,node))
         c:icon(asset,x+left+(w-left-14)/2,y+(h-14)/2,14,tint)
     end
+    if c.readOnly then return end
     secureCall(m,node,x,y,w,h,icon)
     local prefix=m==P.preview and "Practice only" or "Manual /i draft"
     local action=enemyHeld(m,node) and "Left-click per defender. Right-click for Attack." or "Left-click per attacker. Right-click for Clear."

@@ -1818,6 +1818,66 @@ function G.voiceLines(scene)
     end)
 end
 
+-- Render a separate sample on the settings page. Never enter practice mode
+-- or bind the live HUD's secure call buttons to these objective rows.
+function G.inlineHUD()
+    local f=P.window
+    local preview=f.hudSample
+    if not preview then
+        preview=CreateFrame("Frame",nil,f.body)
+        f.hudSample=preview
+        preview.ui=UI.canvas(preview,true)
+        preview.ui.readOnly=true
+        preview.ui.hit=function() end
+    end
+    local scale=P.cfg.scale or 1
+    local mode=P.cfg.bgView or 2
+    local left,width=X+474,W-474
+    c:card(left,120,width,502,"nav")
+    c:label(left+14,125,200,24,"HUD preview",14)
+    local status=P.cfg.hidden and "Hidden in play" or viewNames[mode]
+    c:label(left+216,125,width-230,24,fmt("%s  •  %.0f%%",status,scale*100),13,"mint","RIGHT")
+    preview:ClearAllPoints()
+    preview:SetScale(scale)
+    preview:SetPoint("TOP",(left+width/2-dashboardWidth/2)/scale,-169/scale)
+    local ui=preview.ui
+    ui:begin()
+    if not P.cfg.lock then
+        ui:card(0,-14,O.hudWidth,14,"raised")
+        for row=0,1 do
+            for col=-2,2 do
+                ui:art("WheelDisc",O.hudWidth/2+col*6-1.5,-11+row*5,3,3,"sub")
+            end
+        end
+    end
+    local m={map="Arathi Basin",bars="1240 / 980",duration=812,honorGained=380}
+    O.preview(m)
+    ui:art("Basin",0,0,O.hudWidth,bannerHeight,"white",-6)
+    ui:label(10,3,282,24,m.map,16)
+    for i,icon in ipairs({mode==2 and "Minus" or "Plus","Battle"}) do
+        local x=306+(i-1)*29
+        ui:card(x,4,23,23,"dark")
+        ui:icon(icon,x+4.5,8.5,14,"text")
+    end
+    local y=stripY
+    if P.cfg.showReputation then
+        ui:icon("Ranks",11,y+3,14,"gold")
+        progressBar(ui,30,y+2,O.hudWidth-41,.35,"4,200 / 12,000")
+        y=y+24
+    end
+    gainStrip(ui,y,m.honorGained,nil,m.duration,true,clock(m.duration),"mint")
+    y=y+stripHeight
+    if mode==1 then
+        ui:label(10,27,175,19,m.bars,12,"gold")
+    else
+        y=O.draw(ui,m,y+6,mode==4)+6
+    end
+    ui:art("Strip",0,0,O.hudWidth,y,"bg",-7)
+    preview:SetSize(O.hudWidth,y)
+    ui:finish()
+    preview:Show()
+end
+
 local function settings()
     local tab=G.settingsTab()
     c:art("Dusk",X,14,W,94,"white",-6)
@@ -1837,16 +1897,17 @@ local function settings()
     if view.settings.name=="World PvP" then
         options=P.world.settings(tab)
     elseif tab=="Gameplay HUD" then
+        G.inlineHUD()
         options={
-            {"Gear","Lock position","Lock the HUD to hide its dotted grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
+            {"Gear","Lock position","Hide the dotted drag grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
             {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
-            {"Ranks","Battleground reputation","Show faction progress above time and honor in all three sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
-            {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
+            {"Ranks","Battleground reputation","Show progress above time and honor.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
+            {"Settings","Panel size","Cycle through 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
                 local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
-            {"Maps","Reset position","Restore the gameplay and announcement panels to their default positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
-            {"Battle","Practice view","Show a sample battle without saving results.",P.preview and "End preview" or "Preview",function()
+            {"Maps","Reset position","Restore HUD and announcement positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
+            {"Battle","Practice view","Try a battle without saving results.",P.preview and "End preview" or "Preview",function()
                 if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
-            {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",viewNames[P.cfg.bgView] or "Objectives",function()
+            {"Scoreboard","Battleground view","Choose the starting layout.",viewNames[P.cfg.bgView] or "Objectives",function()
                 P.cfg.bgView=nextView(P.cfg.bgView)
                 if P.d.live or P.preview then P.view=P.cfg.bgView end
             end},
@@ -1885,15 +1946,26 @@ local function settings()
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
         end
     end
-    list(#options,120,55,1,function(i,y)
+    list(#options,120,tab=="Gameplay HUD" and 71 or 55,1,function(i,y)
         local o=options[i]
         local action=o[5] and function() o[5](); P.refresh(); P.render() end
         local toggle=o[4]=="On" or o[4]=="Off"
         local tint=action and o[4]~="Off" and "mint" or "dim"
-        entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,not o[6] and action or nil,nil,o[6])
+        local width=W
+        if tab=="Gameplay HUD" then
+            width=462
+            c:card(X,y,width,65)
+            c:badge(o[1],X+9,y+13,38,tint)
+            c:label(X+58,y+10,width-198,21,o[2],14)
+            c:label(X+58,y+33,width-156,20,o[3],12,"sub")
+            if not toggle then c:label(X+width-128,y+10,112,21,o[4],14,tint,"RIGHT") end
+            c:hit(X,y,width,65,action)
+        else
+            entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,not o[6] and action or nil,nil,o[6])
+        end
         if toggle then
             local on=o[4]=="On"
-            local x=X+W-56
+            local x=X+width-56
             c:label(x-42,y,34,49,o[4],13,on and "mint" or "sub","RIGHT")
             c:card(x,y+15,38,19,on and "mint" or "track",-3)
             c:card(x+(on and 22 or 3),y+18,13,13,on and "bg" or "sub",-2)
@@ -1903,7 +1975,7 @@ local function settings()
             c:button(X+W-210,y+9,92,31,"Play",function() P.world.play(o[6]) end)
             c:hit(X+W-110,y,110,49,action)
         end
-    end)
+    end,nil,tab=="Gameplay HUD" and 622 or nil)
 end
 local renderers={overview,mapView,history,detail,players,worldPage,logs,false,false,false,settings}
 local nav={}
@@ -2369,6 +2441,7 @@ function P.refresh()
     end
     if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
     if P.window.voiceSlider then P.window.voiceSlider:Hide() end
+    if P.window.hudSample then P.window.hudSample:Hide() end
     displayed,preview=source(),P.preview
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
@@ -2559,6 +2632,7 @@ function P.setup()
     end)
     local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
+    f.hudSample=false
     f.voiceSlider=false
     f.slotMenu=false
     f.classMenu=false
