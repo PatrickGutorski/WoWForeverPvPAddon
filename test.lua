@@ -395,6 +395,17 @@ do
         if page==1 then
             assert(not P.window.sourceRail:IsShown() and onCard("Recent battles") and onCard("Battles / hour"))
             assert(onCard("1,672") and onCard("Lifetime win rate"))
+            assert(onCard("872 / 800"))
+            local function selectPeriod(i)
+                local f=P.window
+                f.periodButton.scripts.OnClick(f.periodButton,"LeftButton")
+                local hit=f.periodMenu.ui.pools.hits[i]
+                hit.scripts.OnClick(hit,"LeftButton")
+            end
+            selectPeriod(1)
+            assert(not onCard("872 / 800"))
+            selectPeriod(5)
+            assert(onCard("872 / 800"))
             local function marks()
                 local counts={}
                 for _,label in ipairs(P.window.profileUI.pools.text) do
@@ -515,6 +526,7 @@ do
                     banner(map)
                     assert(not onCard("Preview HUD"))
                     assert(onCard("Statistics") and onCard(map) and onCard("Personal bests"))
+                    if map=="Warsong Gulch" then assert(onCard("600W   600L")) end
                     press("Match history")
                     assert(not onCard("Rewards") and not onCard("Friendly"))
                     press("Statistics")

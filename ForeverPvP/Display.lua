@@ -801,6 +801,13 @@ local function rate(games,wins)
     return "—"
 end
 
+local function battleRecord(summary,games,wins)
+    if period==5 and games and wins and wins>=0 and wins<=games then
+        return wins,games-wins,rate(games,wins),games
+    end
+    return summary.w,summary.l,summary.rate,summary.n
+end
+
 local G={}
 local mapNames={Frost="Alterac Valley",Pines="Warsong Gulch",Basin="Arathi Basin",Isles="Darkspear Islands"}
 local tierNames={[0]="All rewards",[5]="Friendly",[6]="Honored",[7]="Revered",[8]="Exalted",[9]="Quests"}
@@ -1006,12 +1013,13 @@ local function mapDetail()
         G.matches(a.matches,209)
     else
         local games,wins=mapTotals(scene)
+        local w,l=battleRecord(a,games,wins)
         metric(0,211,3,"Battle","Lifetime games",digits(games),"blue")
         metric(1,211,3,"Ranks","Lifetime win rate",rate(games,wins),"mint")
         metric(2,211,3,"Clock","Average queue",clock(a.q>0 and a.wait/a.q),"sub")
         metric(0,287,3,"Honor","Honor / hour",digits(a.hour),"gold")
         metric(1,287,3,"Ranks","Rank points / hour",digits(a.rpHour),"mint")
-        metric(2,287,3,"History","Wins and losses",a.w.."W   "..a.l.."L","blue")
+        metric(2,287,3,"History","Wins and losses",w.."W   "..l.."L","blue")
         header(X,371,W,"Personal bests")
         local best={}
         for _,m in ipairs(a.matches) do
@@ -1364,6 +1372,7 @@ end
 local function overview()
     local s=A.summary(period,profile)
     local games,wins=mapTotals("All")
+    local won,lost,winRate,battles=battleRecord(s,games,wins)
     local r=profile or P
     local nextRank=r.rank and r.rank+1
     local progress="Rank progress unavailable"
@@ -1382,7 +1391,7 @@ local function overview()
     c:art("Strip",X,12,W,86,"bg",-5,.54)
     c:label(X+16,16,W-206,27,displayName(character(),profileKey or P.key),18,"text","LEFT",true)
     c:label(X+16,43,W-206,22,progress,13,"gold","LEFT",true)
-    c:label(X+16,65,W-206,22,s.n.." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..digits(s.h).." honor   •   "..signed(s.rp).." RP",12,"sub")
+    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..digits(s.h).." honor   •   "..signed(s.rp).." RP",12,"sub")
     c:hit(X,12,W-184,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
     local function panel(x,y,w,h,color,layer,alpha)
         c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
@@ -1396,7 +1405,7 @@ local function overview()
         c:label(x+10,137,w-15,29,value,20,i==2 and "mint" or "text")
         c:hit(x,109,w,64,function() show(target) end,tip)
     end
-    summaryStat(0,"History","Wins / losses",s.w.." / "..s.l,"gold",3,"Completed battles • "..s.rate.." wins")
+    summaryStat(0,"History","Wins / losses",won.." / "..lost,"gold",3,"Completed battles • "..winRate.." wins")
     summaryStat(1,"Battle","Lifetime games",digits(games),"blue",3,"Battlegrounds played from WoW Statistics.")
     summaryStat(2,"Ranks","Lifetime win rate",rate(games,wins),"mint",2,"Lifetime wins from WoW Statistics.")
     summaryStat(3,"Honor","Honor / hour",digits(s.hour),"gold",2,"Scoreboard honor per hour in battle.")
