@@ -12,6 +12,53 @@ local function box(f,x,y,w,h,r,g,b,a)
     t:SetPoint("TOPLEFT",x,y); t:SetSize(w,h); t:SetColorTexture(r,g,b,a or 1)
     return t
 end
+-- Keep one native slider per window. Redraw only the visible rows while dragging.
+local function scrollBar(frame,x,y,height,count,visible,first,change)
+    local slider=frame.rowSlider
+    if count<=visible then
+        if slider then slider:Hide() end
+        return
+    end
+    if not slider then
+        slider=CreateFrame("Slider",nil,frame)
+        frame.rowSlider=slider
+        slider:SetOrientation("VERTICAL")
+        slider:SetValueStep(1)
+        slider:SetObeyStepOnDrag(true)
+        slider:EnableMouse(true)
+        local track=box(slider,4,0,4,height,.15,.23,.33,1)
+        track:SetPoint("BOTTOMLEFT",4,0)
+        local thumb=slider:CreateTexture(nil,"ARTWORK")
+        thumb:SetColorTexture(.31,.82,.73,1)
+        slider:SetThumbTexture(thumb)
+        slider.handle=thumb
+        slider:SetScript("OnValueChanged",function(self,v)
+            if self.syncing then return end
+            local row=math.max(0,math.min(self.last,math.floor(v+.5)))
+            if row~=self.first then self.change(row) end
+        end)
+    end
+    slider.syncing=true
+    slider.first,slider.last,slider.change=first,count-visible,change
+    if slider.top~=y or slider.left~=x or slider.length~=height then
+        slider:ClearAllPoints()
+        slider:SetPoint("TOPLEFT",x,-y)
+        slider:SetSize(12,height)
+        slider.top,slider.left,slider.length=y,x,height
+    end
+    local size=math.max(24,math.floor(height*visible/count))
+    if slider.thumbSize~=size then
+        slider.handle:SetSize(6,size)
+        slider.thumbSize=size
+    end
+    if slider.rangeEnd~=slider.last then
+        slider:SetMinMaxValues(0,slider.last)
+        slider.rangeEnd=slider.last
+    end
+    if slider:GetValue()~=first then slider:SetValue(first) end
+    slider.syncing=false
+    slider:Show()
+end
 local function label(f,x,y,w,font)
     local s=f:CreateFontString(nil,"OVERLAY",font or "GameFontHighlight")
     s:SetPoint("TOPLEFT",x,y); s:SetWidth(w); s:SetJustifyH("LEFT")
@@ -65,9 +112,9 @@ local function resultColor(r)
     return r=="Win" and "mint" or r=="Loss" and "red" or "sub"
 end
 local function tiles(c,y,items)
-    local w=96
+    local w=112
     for i,t in ipairs(items) do
-        local x=10+(i-1)*102
+        local x=10+(i-1)*118
         c:card(x,y,w,53,"raised")
         c:label(x,y+5,w,22,t[2],17,t[3],"CENTER")
         c:label(x,y+27,w,20,t[1],11,"sub","CENTER")
@@ -81,27 +128,29 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
     local iconY=y+(stripHeight-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
         or " gained this session. Hourly rate includes queues and idle time."
-    local function metric(x,icon,title,gain,tint)
+    local divider=timer and 140 or O.hudWidth/2
+    local function metric(x,right,icon,title,gain,tint)
+        local width=right-x
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
-        c:label(x+20,y,56,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
-        c:label(x+78,y,63,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
-        c:hit(x,y,142,stripHeight,nil,title..hint)
+        c:label(x+21,y,width-101,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
+        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
+        c:hit(x,y,width,stripHeight,nil,title..hint)
     end
-    c:art("Strip",0,y,320,stripHeight,(battle or y==stripY) and "bg" or "card",-4,.87)
-    c:art("Tile",159,iconY,1,14,"track",-2)
+    c:art("Strip",0,y,O.hudWidth,stripHeight,(battle or y==stripY) and "bg" or "card",-4,.87)
+    c:art("Tile",divider,iconY,1,14,"track",-2)
     if timer then
-        c:icon("Clock",10,iconY,14,tint)
-        c:label(30,y,120,stripHeight,timer,timer:find("^AFK") and 11 or 13,tint)
-        if P.inactiveRemaining and tint=="red" and timer:find("^PvP!") then
-            c:hit(10,y,142,stripHeight,nil,"Inactive debuff • Enter PvP combat before it expires.")
+        c:icon("Clock",12,iconY,14,tint)
+        c:label(33,y,divider-39,stripHeight,timer,timer:find("^AFK") and 11 or 13,tint)
+        if tint=="red" and timer:find("^PvP!") then
+            c:hit(12,y,divider-18,stripHeight,nil,"Inactive debuff • Enter PvP combat before it expires.")
         elseif timer:find("^AFK") then
-            c:hit(10,y,142,stripHeight,nil,"Estimated time to auto-AFK based on observed activity. The server may remove you earlier.")
+            c:hit(12,y,divider-18,stripHeight,nil,"Estimated time to auto-AFK based on observed activity. The server may remove you earlier.")
         end
-        metric(169,"Honor","Honor",honor,"gold")
+        metric(divider+12,O.hudWidth-12,"Honor","Honor",honor,"gold")
     else
-        metric(10,"Honor","Honor",honor,"gold")
-        metric(169,"Ranks","Rank points",rp,"mint")
+        metric(12,divider-12,"Honor","Honor",honor,"gold")
+        metric(divider+12,O.hudWidth-12,"Ranks","Rank points",rp,"mint")
     end
 end
 -- Indexed by the character's home faction (0 Horde, 1 Alliance).
@@ -109,10 +158,10 @@ local reputationIDs={
     Frost={[0]=729,730}, Pines={[0]=889,890},
     Basin={[0]=510,509}, Isles={[0]=2798,2799},
 }
-local function progressBar(c,x,y,width,progress,amount)
-    c:bar(x,y,width,16,progress,"84622f",.78)
-    c:label(x+8,y,width-108,16,amount,11,"white","LEFT",true)
-    c:label(x+width-100,y,92,16,fmt("%.1f%%",progress*100),11,"white","RIGHT",true)
+local function progressBar(c,x,y,width,progress,amount,fill)
+    c:bar(x,y,width,16,progress,fill or "84622f",.78)
+    c:label(x+8,y,width-76,16,amount,11,"white","LEFT",true)
+    c:label(x+width-68,y,60,16,fmt("%.1f%%",progress*100),11,"white","RIGHT",true)
 end
 local function reputation(scene)
     local factions=reputationIDs[scene]
@@ -142,8 +191,8 @@ local function reputationBar(c,m,y)
     local name,_,progress,standing,amount=reputation(scenic(m.map))
     if not name then return y end
     c:icon("Ranks",11,y+3,14,"gold")
-    progressBar(c,30,y+2,279,progress,amount or "Maximum standing")
-    c:hit(11,y,298,20,nil,name.." • "..standing)
+    progressBar(c,30,y+2,O.hudWidth-41,progress,amount or "Maximum standing")
+    c:hit(11,y,O.hudWidth-22,20,nil,name.." • "..standing)
     return y+24
 end
 local markIDs={Frost=20560,Basin=20559,Pines=20558,Isles=274895}
@@ -156,29 +205,21 @@ local function rankHeader(c,d)
     local pct=maximum and 1 or fraction(P.step,P.threshold)
     if pct then pct=math.max(0,math.min(1,pct)) end
     c:label(10,3,73,24,"Rank "..val(P.rank),16)
-    local start=P.rank and P.rank>=10 and 87 or 77
-    for i=0,9 do
-        local x=start+i*6
-        c:art("Strip",x,11,4,10,"track",-2)
-        local fill=math.min(1,(pct or 0)*10-i)
-        if fill>0 then c:art("Strip",x,11,4*fill,10,"mint",-1) end
-    end
-    c:label(start+66,3,65,24,pct and fmt("%.1f%%",pct*100):gsub("%.0%%","%%") or "—",12,"mint","LEFT",true)
-    c:hit(10,3,start+118,24,nil,maximum and "Maximum rank" or
+    local start,finish=90,O.hudWidth-144
+    c:bar(start,12,finish-start,8,pct,"mint",1)
+    c:label(finish+9,3,65,24,pct and fmt("%.1f%%",pct*100):gsub("%.0%%","%%") or "—",12,"mint","LEFT",true)
+    c:hit(10,3,finish+64,24,nil,maximum and "Maximum rank" or
         (pct and digits(P.step).." / "..digits(P.threshold).." rank points to next rank" or "Rank progress unavailable"))
-    c:icon("Honor",10,32,14,"gold")
-    local honor=digits(d.honor)
-    local x=76+math.max(0,#honor-5)*9
-    c:label(29,29,x-36,20,honor,12,"gold")
-    c:hit(10,29,x-18,20,nil,"Current honor")
-    c:art("Strip",x-8,32,1,14,"track")
-    for _,scene in ipairs(markOrder) do
+    c:icon("Honor",12,32,14,"gold")
+    c:label(33,29,60,20,digits(d.honor),12,"gold")
+    c:hit(12,29,82,20,nil,"Current honor")
+    c:art("Strip",98,32,1,14,"track")
+    local step=(O.hudWidth-120)/#markOrder
+    for i,scene in ipairs(markOrder) do
+        local x=108+(i-1)*step
         local id=markIDs[scene]
-        local count=digits(markCount(id))
-        local width=math.max(17,#count*8+3)
-        c:item(x-2,30,18,id,nil,false,true)
-        c:label(x+16,29,width,20,count,11,"text","LEFT",true)
-        x=x+16+width
+        c:item(x,29,20,id,nil,false,true)
+        c:label(x+22,29,step-22,20,digits(markCount(id)),11,"text","LEFT",true)
     end
 end
 local show,toggle
@@ -192,61 +233,51 @@ for i,k in ipairs(classes) do classIndex[k]=i end
 local function composition()
     local frame,match,seen,offset,filter
     local names,colors=classNames,classColors
-    local roleNames={"Healers","Tanks","DPS","Unknown"}
-    local roleColors={"mint","gold","sub","dim"}
-    local byClass,folded
+    local folded
     local function byRank(a,b)
         if a.rank~=b.rank then return (a.rank or -1)>(b.rank or -1) end
         return a.name<b.name
     end
     local function group(rows)
         local teams={}
-        local size=byClass and 10 or 4
+        local size=#classes+1
         for s=1,2 do
-            local t={counts={},roles={0,0,0,0},total=0}
+            local t={total=0}
             for j=1,size do t[j]={} end
             teams[s]=t
         end
         for _,p in ipairs(rows) do
             local t=teams[2-p.side]
             local k=classIndex[p.class] or 10
-            local j=byClass and k or p.detected
-            t.roles[p.detected]=t.roles[p.detected]+1
-            if p.estimated then t.estimated=true end
             t.total=t.total+1
-            t.counts[k]=(t.counts[k] or 0)+1
-            t[j][#t[j]+1]=p
+            t[k][#t[k]+1]=p
         end
-        local lines={}
-        for j=1,size do
-            local n=math.max(#teams[1][j],#teams[2][j])
-            if n>0 then
-                local key=byClass and "class"..j or "role"..j
-                lines[#lines+1]={heading=j,key=key}
-                if not folded[key] then
-                    for s=1,2 do table.sort(teams[s][j],byRank) end
-                    for i=1,n do lines[#lines+1]={teams[1][j][i],teams[2][j][i]} end
+        -- Stack each faction independently. Only the scroll range is shared.
+        local lines={{},{}}
+        for side,t in ipairs(teams) do
+            local column=lines[side]
+            for j=1,size do
+                local players=t[j]
+                if #players>0 then
+                    local key="class"..j
+                    column[#column+1]={heading=j,key=key}
+                    if not folded[key] then
+                        table.sort(players,byRank)
+                        for _,player in ipairs(players) do column[#column+1]=player end
+                    end
                 end
             end
         end
+        lines.count=math.max(#lines[1],#lines[2])
         return teams,lines
     end
     local teams,lines
     local function rebuild()
         teams,lines=group(P.teamMatch==match and seen or {})
-        offset=math.max(0,math.min(offset,#lines-20))
+        offset=math.max(0,math.min(offset,lines.count-20))
     end
     local function details(p,k)
         local tip=p.name.."|n"..(names[k] or "Unknown class").." • "..(p.rank and "Rank "..p.rank or "Rank unavailable")
-        tip=tip.."|n"..P.roles.labels[p.detected].." • "..p.confidence.."|n"..p.roleSource
-        if p.damage and p.healing then
-            tip=tip.."|nDamage  "..digits(p.damage).."    Healing  "..digits(p.healing)
-            local total=p.damage+p.healing
-            if total>0 then tip=tip..fmt("|nHealing share  %.1f%%",100*p.healing/total) end
-        end
-        if p.span and p.span>0 then
-            tip=tip.."|nLast "..p.span.."s    "..digits(p.recentD).." damage    "..digits(p.recentH).." healing"
-        end
         return tip
     end
     local function draw()
@@ -256,27 +287,20 @@ local function composition()
         c:art("Strip",0,0,1160,54,"bg",-5,.48)
         c:icon("Battle",17,15,24,"text")
         c:label(52,0,720,54,match.map,20,"text","LEFT",true)
-        local function mode(class)
-            byClass,offset=class,0
-            P.cfg.teamByClass=class
-            rebuild(); draw()
-        end
-        c:label(801,0,88,54,"Group by",13,"sub","RIGHT")
-        c:button(902,11,90,32,"Role",function() mode(false) end,not byClass)
-        c:button(998,11,94,32,"Class",function() mode(true) end,byClass)
         c:card(1112,10,34,34,"card")
         c:icon("Close",1120,18,18,"text")
         c:hit(1112,10,34,34,function() frame:Hide() end,"Close")
-        c:card(12,65,1136,58,"card",-4)
-        c:card(458,134,244,490,"nav",-4)
-        c:label(458,136,244,32,"Class comparison",16,"text","CENTER")
+        c:card(12,65,434,58,"142a44",-4)
+        c:card(714,65,434,58,"321f30",-4)
+        c:card(458,65,244,549,"nav",-4)
+        c:label(458,71,244,32,"Class comparison",16,"text","CENTER")
         for i,k in ipairs(classes) do
-            local y=169+(i-1)*50
+            local y=108+(i-1)*56
             if filter==k then c:card(462,y,236,48,"active",-3) end
             c:label(494,y,172,22,names[i],13,colors[i],"CENTER")
-            local maxCount=math.max(4,teams[1].counts[i] or 0,teams[2].counts[i] or 0)
+            local maxCount=math.max(4,#teams[1][i],#teams[2][i])
             for s=1,2 do
-                local n=teams[s].counts[i] or 0
+                local n=#teams[s][i]
                 local w=84*n/maxCount
                 local x=s==1 and 492 or 584
                 local tint=s==1 and "blue" or "red"
@@ -286,28 +310,21 @@ local function composition()
             end
             c:hit(462,y,236,48,function() filter=filter~=k and k or nil; draw() end,"Toggle "..names[i].." highlight")
         end
-        for j,title in ipairs(roleNames) do
-            local x=180+(j-1)*200
-            if j>1 then c:art("Strip",x,77,1,34,"track",-2) end
-            c:label(x+9,65,44,58,teams[1].roles[j],19,"blue","CENTER")
-            c:label(x+53,65,94,58,title,14,roleColors[j],"CENTER")
-            c:label(x+147,65,44,58,teams[2].roles[j],19,"red","CENTER")
-        end
         for s,t in ipairs(teams) do
             local x=s==1 and 12 or 714
-            local hx=s==1 and 12 or 988
             local tint=s==1 and "blue" or "red"
-            c:label(hx,68,160,28,s==1 and "Alliance" or "Horde",18,tint,"CENTER")
-            c:label(hx,96,160,21,t.total..(t.total==1 and " player" or " players"),12,"sub","CENTER")
+            c:label(x+16,65,180,58,s==1 and "Alliance" or "Horde",18,tint)
+            c:label(x+210,65,208,58,t.total..(t.total==1 and " player" or " players"),15,"text","RIGHT")
+            local first=math.min(offset,math.max(0,#lines[s]-20))
             for i=1,20 do
-                local l=lines[offset+i]
+                local l=lines[s][first+i]
                 if not l then break end
                 local y=134+(i-1)*24
-                local j,p=l.heading,l[s]
+                local j,p=l.heading,l
                 if j then
                     c:card(x,y,434,24,s==1 and "142a44" or "321f30",-3)
-                    local title=byClass and (names[j] or "Unknown class") or roleNames[j]
-                    local tint=byClass and (colors[j] or "dim") or roleColors[j]
+                    local title=names[j] or "Unknown class"
+                    local tint=colors[j] or "dim"
                     local key=l.key
                     c:icon(folded[key] and "Plus" or "Minus",x+7,y+6,12,tint)
                     c:label(x+24,y,220,24,title.."   "..#t[j],12,tint)
@@ -315,7 +332,8 @@ local function composition()
                         folded[key]=not folded[key]
                         rebuild(); draw()
                     end,(folded[key] and "Expand " or "Collapse ")..title)
-                    c:label(x+261,y,90,24,byClass and "Role" or "Class",11,"sub")
+                    local extra=#t[j]-#teams[3-s][j]
+                    if extra>0 then c:label(x+250,y,91,24,"+"..extra,12,s==1 and "blue" or "red","RIGHT") end
                     c:label(x+360,y,60,24,"Rank",11,"sub","RIGHT")
                 elseif p then
                     local k=classIndex[p.class]
@@ -323,26 +341,16 @@ local function composition()
                     local highlight=filter and filter==p.class
                     c:card(x,y,434,24,(highlight or p.own) and "active" or i%2==0 and "dark" or "nav",-3)
                     c:art("Strip",x+12,y+6,3,12,color)
-                    c:label(x+23,y,p.own and 183 or 231,24,p.name,13,highlight and color or "text")
-                    if p.own then c:label(x+211,y,44,24,"YOU",10,"mint") end
-                    local info=byClass and P.roles.labels[p.detected] or names[k] or "—"
-                    c:label(x+261,y,93,24,info..(p.estimated and " *" or ""),12,byClass and roleColors[p.detected] or color)
+                    c:label(x+23,y,p.own and 268 or 334,24,p.name,13,highlight and color or "text")
+                    if p.own then c:label(x+302,y,44,24,"YOU",10,"mint") end
                     if p.rank then c:icon("Ranks",x+371,y+5,14,"gold") end
                     c:label(x+389,y,31,24,val(p.rank),13,p.rank and "gold" or "dim","RIGHT")
                     c:hit(x,y,434,24,nil,details(p,k))
                 end
             end
         end
-        if teams[1].estimated or teams[2].estimated then
-            c:label(458,624,244,24,"* Estimated role",11,"gold","CENTER")
-        end
-        if #lines==0 then c:label(12,180,434,30,"Waiting for roster…",14,"sub","CENTER") end
-        if #lines>20 then
-            local function move(n) offset=math.max(0,math.min(#lines-20,offset+n)); draw() end
-            c:button(12,621,88,24,"Previous",function() move(-16) end)
-            c:label(104,621,215,24,fmt("%d–%d / %d",offset+1,offset+20,#lines),12,"sub","CENTER")
-            c:button(326,621,120,24,"Next",function() move(16) end)
-        end
+        if lines.count==0 then c:label(12,180,434,30,"Waiting for roster…",14,"sub","CENTER") end
+        scrollBar(frame,1148,134,480,lines.count,20,offset,function(row) offset=row; draw() end)
         c:finish()
     end
     local function refresh()
@@ -357,22 +365,22 @@ local function composition()
         if frame and frame:IsShown() then frame:Hide(); return end
         if not P.d.live or P.preview then return end
         if not frame then
-            frame=panel("ForeverPvPTeams",1160,656)
+            frame=panel("ForeverPvPTeams",1160,626)
+            frame.rowSlider=false
             P.teams=frame
             frame.ui=UI.canvas(frame,true)
             frame:SetPoint("CENTER"); frame:SetFrameStrata("DIALOG")
             table.insert(UISpecialFrames,"ForeverPvPTeams")
             frame:EnableMouseWheel(true)
             frame:SetScript("OnMouseWheel",function(_,d)
-                offset=math.max(0,math.min(#lines-20,offset-3*d))
+                offset=math.max(0,math.min(lines.count-20,offset-3*d))
                 draw()
             end)
             frame:SetScript("OnHide",function() match,seen,teams,lines=nil,nil,nil,nil end)
         end
         local w,h=UIParent:GetWidth(),UIParent:GetHeight()
-        if w and h then frame:SetScale(math.min(1,(w-20)/1160,(h-20)/656)) end
+        if w and h then frame:SetScale(math.min(1,(w-20)/1160,(h-20)/626)) end
         match,offset,filter,lines=P.d.live,0,nil,nil
-        byClass=P.cfg.teamByClass
         P.cfg.teamFolded=P.cfg.teamFolded or {}
         folded=P.cfg.teamFolded
         frame:Show()
@@ -381,6 +389,12 @@ local function composition()
     return open,refresh
 end
 local openTeams,refreshTeams=composition()
+local function endPreview()
+    P.preview=nil
+    P.summary=nil
+    if not P.d.live then P.view=3 end
+    P.render()
+end
 local function hud()
     local f,d=P.hud,P.d
     O.beginCalls()
@@ -400,18 +414,20 @@ local function hud()
     -- Folding only changes the content below the banner.
     local valley=live and scenic(title)=="Frost"
     local titleTop=(not live or bars or valley) and 3 or 9
-    local banner=c:art(scenic(title),0,0,320,bannerHeight,"white",-6)
+    c:art(scenic(title),0,0,O.hudWidth,bannerHeight,"white",-6)
     local idle=not (m or P.duel or P.encounter)
     if idle then rankHeader(c,d)
-    else c:label(10,titleTop,P.preview and 206 or 234,24,(P.preview and "Test • " or "")..title,16) end
+    else c:label(10,titleTop,P.preview and 254 or 282,24,(P.preview and "Test • " or "")..title,16) end
     if m then
         local x,top=10,27
-        local remaining=m==d.live and m.startsAt and math.ceil(m.startsAt-time())
+        local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())
         local countdown=remaining and remaining>0
-        local waiting=m==d.live and m.waiting and not m.startsAt
+        local waiting=m.waiting and not m.startsAt
         tint=countdown and (remaining<=10 and "red" or "gold") or waiting and "gold" or "mint"
         timer=countdown and (m.estimatedStart and "Est. " or "")..clock(remaining) or waiting and "Waiting" or clock(m.duration)
-        if live and m==d.live and not countdown and not waiting then
+        if m==P.preview and m.warning then
+            timer,tint=m.warning,"red"
+        elseif live and m==d.live and not countdown and not waiting then
             if P.inactiveRemaining then
                 timer,tint="PvP! "..clock(P.inactiveRemaining),"red"
             elseif P.afkRemaining then
@@ -436,7 +452,7 @@ local function hud()
         c:hit(x,top,size,size,fn,tip)
     end
     if P.preview then
-        tool(229,"Close",function() run("live") end,"End practice view")
+        tool(277,"Close",endPreview,"End practice view")
     end
     local function switch()
         if live then
@@ -448,15 +464,15 @@ local function hud()
         hud()
     end
     local tip=live and (small and "Show objectives" or "Collapse to Small") or "Expand or collapse"
-    tool(258,small and "Plus" or "Minus",switch,tip)
-    if live and not P.preview then tool(287,"Battle",openTeams,"Team composition")
-    else tool(287,"Overview",toggle,"Open journal") end
+    tool(306,small and "Plus" or "Minus",switch,tip)
+    if live and not P.preview then tool(335,"Battle",openTeams,"Team composition")
+    else tool(335,"Overview",toggle,"Open journal") end
     local y=bannerHeight+6
     local function row(a,b,color,icon)
         local x=12
         if icon then c:icon(icon,12,y+3,16,color); x=34 end
-        c:label(x,y,(b and 174 or 309)-x,22,a,12,color or "sub")
-        if b then c:label(178,y,130,22,b,12,"text","RIGHT") end
+        c:label(x,y,(b and 198 or 357)-x,22,a,12,color or "sub")
+        if b then c:label(202,y,154,22,b,12,"text","RIGHT") end
         y=y+22
     end
     if m then
@@ -472,7 +488,6 @@ local function hud()
         local elapsed=m.at and (m.ended or time())-m.at or m.duration
         local timeY=P.cfg.showReputation and reputationBar(c,m,stripY) or stripY
         if timeY>stripY then
-            banner:SetSize(320,timeY+stripHeight)
             y=timeY+stripHeight+6
         end
         gainStrip(c,timeY,honor,rp,elapsed,true,timer,tint)
@@ -483,7 +498,7 @@ local function hud()
         end
         local hasPanel=live and not small and scenic(title)~="Dusk"
         if hasPanel then y=O.draw(c,m,y) end
-        if view==3 or (medium and not hasPanel) then
+        if medium and not hasPanel then
             local hint,objective=advice(m.map)
             if m.alliance or m.horde then row("Alliance / Horde",val(m.alliance).."  /  "..val(m.horde),"blue","Players") end
             if not hasPanel then row(objective,nil,"gold","Maps") end
@@ -496,7 +511,7 @@ local function hud()
                 for j=#m.events,math.max(1,#m.events-2),-1 do
                     local e=m.events[j]
                     row(clock(time()-e.at).."  "..e.text,nil,"mint")
-                    c:hit(12,y-22,295,22,nil,e.text)
+                    c:hit(12,y-22,343,22,nil,e.text)
                 end
             end
         end
@@ -505,44 +520,29 @@ local function hud()
             y=tiles(c,y+5,{{"Final blows",value(m.killingBlows,"killingBlows"),"gold"},{"Honor kills",value(m.honorableKills,"honorableKills"),"mint","Honorable kills include shared credit."},{"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),"red"}})
             row("Damage",digits(value(m.damageDone,"damageDone")),nil,"Battle")
             row("Healing",digits(value(m.healingDone,"healingDone")),nil,"Plus")
-            for n=1,10 do
-                local v=m.stats and m.stats[n]
-                if v and v~=0 then row("Objective "..n,val(v)) end
-            end
-            if m.result then
-                row("Match honor",digits(honor),"gold","Honor")
-                row("Net honor / RP",signed(m.net).." / "..signed(m.rp))
-            end
-            row("On this map",record(A.summary(5).byMap[m.map] or A.empty))
         end
     else
         if P.duel or P.encounter then row(GetRealZoneText(),clock(time()-(P.duel or P.encounter))) end
         for _,q in ipairs(P.queues) do
-            c:card(10,y,300,30,q.ready and "active" or "card")
+            c:card(10,y,348,30,q.ready and "active" or "card")
             c:icon("Clock",18,y+7,16,"mint")
-            c:label(41,y,152,30,q.map,12,"text")
-            c:label(194,y,106,30,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),12,"mint","RIGHT")
+            c:label(41,y,200,30,q.map,12,"text")
+            c:label(242,y,106,30,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),12,"mint","RIGHT")
             y=y+34
         end
     end
-    if view==3 then
-        if not live and P.threshold and P.threshold>0 and P.step and (not P.rank or P.rank<14) then
+    if view==3 and not m then
+        if P.threshold and P.threshold>0 and P.step and (not P.rank or P.rank<14) then
             local pct=math.min(1,P.step/P.threshold)
             local target=P.rank and "To rank "..(P.rank+1) or "Next rank"
             row(target..fmt("   %.1f%%",100*pct),digits(P.step).." / "..digits(P.threshold),"mint","Ranks")
-            c:bar(12,y+2,296,5,pct,"mint")
-            c:hit(12,y-22,296,30,nil,fmt("%.1f%% complete. %s rank points to go.",100*pct,digits(math.max(0,P.threshold-P.step))))
+            c:bar(12,y+2,344,5,pct,"mint")
+            c:hit(12,y-22,344,30,nil,fmt("%.1f%% complete. %s rank points to go.",100*pct,digits(math.max(0,P.threshold-P.step))))
             y=y+14
         end
-        if not live and P.cap and P.cap>0 then row("Weekly rank points",val(P.week).." / "..P.cap) end
+        if P.cap and P.cap>0 then row("Weekly rank points",val(P.week).." / "..P.cap) end
         local s=A.summary(1)
         row("Session  "..clock(time()-P.start),s.w+s.l>0 and record(s) or nil,"sub","Clock")
-        if live then
-            row("Session honor",P.earned and "+"..digits(P.earned) or "—","gold","Honor")
-        elseif m then
-            gainStrip(c,y+3,P.earned,P.earnedRP,time()-P.start,false)
-            y=y+stripHeight+4
-        end
     end
     c:finish()
     O.endCalls()
@@ -566,6 +566,9 @@ function P.saveProfile()
     local d=P.d
     d.rank,d.step,d.threshold=P.rank,P.step,P.threshold
     d.sessionStart=P.start
+    d.level,d.money=read(UnitLevel,"player"),read(GetMoney)
+    d.equipped={}
+    for i=1,18 do d.equipped[i]=read(GetInventoryItemLink,"player",i) or read(GetInventoryItemID,"player",i) end
     d.mapStats=d.mapStats or {}
     for _,scene in ipairs({"All","Frost","Basin","Pines","Isles"}) do
         local stats=d.mapStats[scene] or {}
@@ -579,24 +582,27 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Maps","History","Scoreboard","Players",false,"Field log","Ranks","Gear","Season","Settings"}
+local pages={"Overview","Maps","History","Scoreboard","Players",false,"Field log","Gear",false,false,"Settings"}
 local hints={
     "",
     "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
     "Choose a battle to see both teams, your equipment and key moments from the match.",
-    "Click a column to sort the teams. Hover over a player for damage and healing per minute.",
+    "Choose a battle and team in the sidebar. Hover over a player for damage and healing per minute.",
     "See who you keep meeting. Same names are grouped together, including your own.",
     false,
     "Review where you fought. A nearby opponent may have had nothing to do with your death.",
     "Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
-    "Hover over an item for stats. Enter its price and drag an item from your bag into the field.",
-    "Make a personal checklist from your season objectives. Mark tasks as you finish them.",
+    false,
+    false,
     "Adjust the small gameplay panel, try a practice view or save a copy of your results."
 }
 local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
-local mapFilter,sortColumn,ascending,gear
-local X,W=208,760
+local mapFilter,gear
+local view={result=1,team=1,relation=1,event=1,settings=1}
+local X,W=208,944
+local dashboardWidth=X+W+24
+local profileHeight=72
 -- Round the edges rather than each card so every grid ends at the same margin.
 local function grid(index,count)
     local step=(W+10)/count
@@ -606,26 +612,22 @@ end
 local c
 local function stamp(t) return date("%d %b  %H:%M",t) end
 local historyReturn
-show=function(n,state)
+show=function(n,state,back)
     if P.window.classMenu then P.window.classMenu:Hide() end
-    if P.window.specMenu then P.window.specMenu:Hide() end
     if P.window.slotMenu then P.window.slotMenu:Hide() end
-    historyReturn=nil
+    historyReturn=back
     gear=state
-    if not gear and (n==8 or n==9) then
-        gear={scene="Basin",tier=10,open=n==8 and "ranks" or "maps"}
-        if n==8 then gear.rank=math.max(1,math.min(14,(profile or P).rank or 1)) end
+    if not gear and n==8 then
+        gear={scope="ranks",open="ranks"}
     end
-    if P.window.search then P.window.search:SetText(""); P.window.search:ClearFocus() end
     if P.window.characterMenu then P.window.characterMenu:Hide() end
     if P.window.periodMenu then P.window.periodMenu:Hide() end
     if n~=3 and n~=4 then mapFilter=nil end
     page=n; offset=0; P.window:Show(); P.refresh()
 end
 local function openMatch(m)
-    local back=gear and gear.detail and {state=gear,page=page,offset=offset}
-    selected=m; sortColumn=nil; show(4)
-    historyReturn=back
+    local back={state=gear,page=page,offset=offset,map=mapFilter}
+    selected=m; view.team=1; show(4,nil,back)
 end
 local function run(txt) SlashCmdList.FOREVERPVPCONTROL(txt) end
 local function header(x,y,w,title,more,action)
@@ -637,6 +639,8 @@ local function header(x,y,w,title,more,action)
 end
 local function battle(m,x,y,w)
     local tint=resultColor(m.result)
+    c:art(scenic(m.map),x-12,y-4,212,55,"white",-4,.45)
+    c:art("MapFade",x+124,y-4,76,55,"card",-3)
     c:badge("Battle",x,y+5,36,tint)
     c:label(x+48,y+1,w-142,22,m.map,14)
     c:label(x+48,y+23,w-142,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
@@ -645,63 +649,41 @@ local function battle(m,x,y,w)
     c:hit(x,y,w,46,function() openMatch(m) end,"Open the full scoreboard and equipment")
 end
 local ranks={"Tabard","PvP trinket","Cloak","Necklace","Combat potions","Tabard","Battle standard","Epic wrists and belt","Epic boots","Epic gloves","Mounts","Epic legs and shoulders","Epic chest and helm","Epic weapons"}
-local function rankBanner(y)
-    local rankData=profile or P
-    if page==1 then
-        c:art("Dusk",X,y,W,94,"white",-6):SetTexCoord(0,1,.15,.85)
-        c:label(X+16,y+7,380,20,displayName(character(),profileKey or P.key),12,"gold")
-        local item=rankData.rank and ranks[rankData.rank+1]
-        c:label(X+16,y+27,item and 110 or 290,34,rankData.rank and ("Rank "..rankData.rank) or "Your PvP journey",23)
-        if item then c:label(X+130,y+34,304,22,"Next unlock   •   "..item,12,"sub") end
-        local pct=fraction(rankData.step,rankData.threshold)
-        if pct then
-            progressBar(c,X+16,y+65,356,pct,digits(rankData.step).." / "..digits(rankData.threshold))
-        else c:label(X+16,y+61,280,22,digits(character().rp).." rank points",13,"mint") end
-        c:hit(X,y,W,94,function() show(8) end,"Explore all 14 ranks and their rewards")
-        return
-    end
-    c:art("Dusk",X,y,W,134,"white",-6)
-    c:label(X+16,y+12,410,22,displayName(character(),profileKey or P.key),12,"gold")
-    c:label(X+16,y+35,390,34,rankData.rank and ("Rank "..rankData.rank) or "Your PvP journey",23)
-    local nextItem=rankData.rank and ranks[rankData.rank+1]
-    local pct=fraction(rankData.step,rankData.threshold)
-    c:label(X+16,y+72,420,20,nextItem and ("Next unlock   •   "..nextItem) or (rankData.rank==14 and "Highest rank reached" or "Earn rank points in battlegrounds and quests."),13,"sub")
-    if pct then
-        progressBar(c,X+16,y+102,356,pct,digits(rankData.step).." / "..digits(rankData.threshold))
-    else c:label(X+16,y+99,280,22,digits(character().rp).." rank points",13,"mint") end
-end
 local function scroll(n)
     offset=math.max(0,offset+n)
     P.refresh()
 end
 local capacity
+local function tableScroll(n,limit,x,y,height)
+    capacity=limit
+    offset=math.min(offset,math.max(0,n-limit))
+    scrollBar(P.window,x,y+profileHeight,height,n,limit,offset,function(row)
+        offset=row
+        P.refresh()
+    end)
+end
 local function list(n,y,step,columns,draw,empty,bottom)
     columns=columns or 1
     capacity=math.floor(((bottom or 585)-y)/step)*columns
     if bottom and n>capacity then capacity=math.floor((585-y)/step)*columns end
-    offset=math.min(offset,math.max(0,math.ceil((n-capacity)/columns)*columns))
+    tableScroll(n,capacity,X+W+6,y,step*capacity/columns)
     if n==0 then
         c:card(X,y,W,81)
         c:badge("Field",X+17,y+18,44,"blue")
-        c:label(X+78,y+13,660,25,"Nothing to show yet",16)
-        c:label(X+78,y+39,660,24,empty or "Finish a battleground or choose a wider time range.",13,"sub")
+        c:label(X+78,y+13,W-90,25,"Nothing to show yet",16)
+        c:label(X+78,y+39,W-90,24,empty or "Finish a battleground or choose a wider time range.",13,"sub")
         return
     end
     for j=0,math.min(capacity,n-offset)-1 do
         draw(offset+j+1,y+math.floor(j/columns)*step,j%columns)
     end
-    if n>capacity then
-        c:label(X,594,410,30,(offset+1).."–"..math.min(n,offset+capacity).." of "..n.."    •    Scroll for more",12,"sub")
-        if offset>0 then c:button(X+550,594,100,30,"Previous",function() scroll(-capacity) end) end
-        if n>offset+capacity then c:button(X+660,594,100,30,"Next",function() scroll(capacity) end) end
-    end
 end
 local function entry(y,icon,title,sub,right,tint,fn,tip)
-    c:card(X,y,W,49)
+    c:card(X,y,W,49,math.floor(y/55)%2==1 and "card" or "dark")
     c:badge(icon,X+9,y+7,35,tint or "blue")
-    c:label(X+58,y+4,485,21,title,14)
-    c:label(X+58,y+25,485,19,sub,12,"sub")
-    c:label(X+550,y+8,190,32,right,14,tint or "mint","RIGHT")
+    c:label(X+58,y+4,W-276,21,title,14)
+    c:label(X+58,y+25,W-276,19,sub,12,"sub")
+    c:label(X+W-210,y+8,190,32,right,14,tint or "mint","RIGHT")
     if fn or tip then c:hit(X,y,W,49,fn,tip) end
 end
 local function metric(i,y,count,icon,title,value,tint,target,tip)
@@ -716,7 +698,7 @@ end
 
 local G={}
 local mapNames={Frost="Alterac Valley",Pines="Warsong Gulch",Basin="Arathi Basin",Isles="Darkspear Islands"}
-local tierNames={[5]="Friendly",[6]="Honored",[7]="Revered",[8]="Exalted",[9]="Quests",[10]="Honor gear"}
+local tierNames={[0]="All rewards",[5]="Friendly",[6]="Honored",[7]="Revered",[8]="Exalted",[9]="Quests"}
 local function selectedClass()
     if gear.classIndex==0 then return nil end
     return classes[gear.classIndex] or character().classToken
@@ -731,13 +713,16 @@ local function link(x,y,w,title,active,fn)
     if active then c:art("Strip",x+5,y+29,w-10,2,"mint") end
     c:hit(x,y,w,31,fn)
 end
-local function menuRow(x,y,w,title,active,fn,tip)
-    if active then c:card(x,y,w,27,"active") end
-    c:label(x+9,y,w-18,27,title,12,active and "mint" or "sub")
-    c:hit(x,y,w,27,fn,tip or title)
+local function menuRow(x,y,w,title,active,fn,tip,icon)
+    if active then G.selection(x,y,w,30) end
+    if icon then c:icon(icon,x+11,y+8,14,active and "mint" or "dim") end
+    local inset=icon and 35 or 12
+    c:label(x+inset,y,w-inset-6,30,title,13,active and "mint" or "sub")
+    c:hit(x,y,w,30,fn,tip or title)
 end
-local function bag(id)
-    return read((C_Item and C_Item.GetItemCount) or GetItemCount,id,false,false,false,false)
+function G.sidebarHeading(y,title,icon,open)
+    c:icon(icon,208,y+9,15,open and "mint" or "sub")
+    c:label(232,y,160,34,title,13,open and "mint" or "text")
 end
 local function balance(scene)
     if not profile then return markCount(markIDs[scene]) end
@@ -761,102 +746,145 @@ local function favorite(id)
     for i,v in ipairs(d.favorites) do
         if v==id then
             table.remove(d.favorites,i)
-            if gear.focus==id then gear.focus=nil end
             P.refresh()
             return
         end
     end
     table.insert(d.favorites,1,id)
-    gear.focus=id
     P.refresh()
 end
 local function star(x,y,id,saved)
     c:favorite(x,y,saved,function() favorite(id) end)
 end
-local function pager(n,limit,x,w)
-    capacity=limit
-    offset=math.min(offset,math.max(0,n-limit))
-    if n<=limit then return end
-    c:label(x,594,w-190,30,(offset+1).."–"..(offset+limit).." of "..n,12,"sub")
-    if offset>0 then c:button(x+w-184,594,90,30,"Previous",function() scroll(-limit) end) end
-    if offset+limit<n then c:button(x+w-86,594,86,30,"Next",function() scroll(limit) end) end
-end
 local function sourceName(e)
-    return mapNames[e.scene] or ((character().team or P.team)==1 and "Champions' Hall" or "Hall of Legends")
+    return (e.tier and mapNames[e.scene]) or ((character().team or P.team)==1 and "Champions' Hall" or "Hall of Legends")
 end
 local function vendor(e)
     if e.tier then return P.rewards.vendors[reputationIDs[e.scene][character().team or P.team]] end
     return (character().team or P.team)==1 and "Champions' Hall • Stormwind" or "Hall of Legends • Orgrimmar"
 end
-local function currency(x,y,price,balances)
-    if not price then return end
-    if price.honor>0 then
-        local have=character().honor
-        c:label(x,y,62,23,digits(price.honor),13,have and have<price.honor and "red" or "gold","RIGHT")
-    end
-    if price.marks>0 then
-        local have=balances[price.mark]
-        c:item(x+78,y,23,price.mark,nil,false,true)
-        c:label(x+102,y,34,23,price.marks,13,have and have<price.marks and "red" or "text","RIGHT")
-    end
-end
 local function coins(m)
     return fmt("%dg %ds %dc",math.floor(m/10000),math.floor(m/100)%100,m%100)
 end
+local function currency(x,center,price,balances)
+    local honor=character().honor
+    local marks=balances[price.mark]
+    local lowHonor=honor and honor<price.honor
+    local lowMarks=marks and marks<price.marks
+    local money=(price.money or 0)>0
+    local short=P.cfg.showShort~=false and not money and (lowHonor or lowMarks)
+    local hasCost=price.honor>0 or price.marks>0
+    local y=center-((short or money) and 19 or 11)
+    if price.honor>0 then
+        c:label(x-24,y,86,22,digits(price.honor),13,lowHonor and "red" or "gold","RIGHT")
+    end
+    if price.marks>0 then
+        c:item(x+90,y,22,price.mark,nil,false,true)
+        c:label(x+113,y,35,22,price.marks,13,lowMarks and "red" or "text","LEFT")
+    end
+    if money then
+        c:label(x-1,hasCost and y+22 or center-8,137,16,coins(price.money),11,"gold","RIGHT")
+    elseif short then
+        if lowHonor then c:label(x-24,y+22,86,16,digits(price.honor-honor).." short",10,"red","RIGHT") end
+        if lowMarks then c:label(x+90,y+22,58,16,(price.marks-marks).." short",10,"red","LEFT") end
+    end
+end
 local function rows(entries,top,all)
     local d=character()
-    local x=X+192
+    local x=X+224
+    local width=X+W-x
+    local costs=X+W-186
     local saved,balances={},{}
     for _,id in ipairs(d.favorites or {}) do saved[id]=true end
     for _,scene in ipairs(markOrder) do balances[markIDs[scene]]=balance(scene) end
-    local height=all and 62 or 49
-    local limit=math.floor((588-top-26)/height)
-    pager(#entries,limit,x,568)
+    local labels
+    entries,labels=G.group(entries)
+    local height=all and 62 or 50
+    local bottom=622
+    local function rowHeight(group,previous)
+        return (group and group.closed and 0 or height)+(group~=previous and 24 or 0)
+    end
+    -- Count backwards for the last full page. Scrolling moves by items,
+    -- repeating the current section at the top even midway through a group.
+    local remaining,limit,previous=bottom-top-26,0,nil
+    for i=#entries,1,-1 do
+        local title=labels[entries[i]]
+        remaining=remaining-rowHeight(title,previous)
+        if remaining<0 then break end
+        limit=limit+1
+        previous=title
+    end
+    tableScroll(#entries,math.max(1,limit),X+W+6,top+26,bottom-top-26)
     c:label(x+6,top,320,22,"ITEM",11,"dim")
-    c:label(x+382,top,62,22,"HONOR",11,"dim","RIGHT")
-    c:label(x+456,top,62,22,"MARKS",11,"dim","RIGHT")
-    if #entries==0 then c:label(x,top+42,560,26,gear.loading and "Loading item names…" or "No items match these filters.",14,"sub") end
-    for i=1,math.min(limit,#entries-offset) do
+    local slotGroups=gear.scope=="maps" or gear.scope=="honor"
+    if not slotGroups then c:label(costs-129,top,98,22,"SLOT",11,"dim") end
+    c:label(costs-24,top,86,22,"HONOR",11,"dim","RIGHT")
+    c:label(costs+90,top,58,22,"MARKS",11,"dim","LEFT")
+    if #entries==0 then c:label(x,top+42,560,26,"No items match these filters.",14,"sub") end
+    local y=top+26
+    previous=nil
+    for i=1,#entries-offset do
         local e=entries[i+offset]
-        local y=top+26+(i-1)*height
-        local price=P.rewards.cost(d,e)
-        c:art("Strip",x,y,568,1,"track")
-        local name,color,tip=c:item(x,y+(height-38)/2,38,e.id)
-        c:label(x+46,y+4,330,21,name or "Item #"..e.id,13,name and color or "sub")
-        c:hit(x+46,y+4,330,21,nil,tip)
-        local desc=requirement(e)
-        local spec=P.rewards.specialty[e.id] or (e.class and "All specs")
-        if spec then desc="|cff52e6bf"..spec.."|r   •   "..desc end
-        if e.class and (gear.all or not selectedClass()) then desc=desc.."   •   "..(classNames[classIndex[e.class]] or e.class) end
-        if gear.searching then desc=sourceName(e).."   •   "..desc end
-        c:label(x+46,y+25,330,e.base and 16 or 19,desc,11,"sub")
-        if price then
-            currency(x+382,y+5,price,balances)
-            if (price.money or 0)>0 then c:label(x+381,y+27,137,17,coins(price.money),11,"gold","RIGHT") end
-        else
-            c:label(x+380,y+10,138,26,e.quest and "Quest reward" or "Check vendor",12,e.quest and "mint" or "dim","RIGHT")
+        local group=labels[e]
+        if y+rowHeight(group,previous)>bottom then break end
+        if group~=previous then
+            c:art("Strip",x,y,width,24,"active",-4):SetTexCoord(.25,.75,.25,.75)
+            local arrow=c:icon("Right",x+9,y+6,12,"mint")
+            if not group.closed then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
+            c:label(x+29,y,width-39,24,group.title,12,"mint")
+            c:hit(x,y,width,24,function()
+                d.collapsedGear=d.collapsedGear or {}
+                d.collapsedGear[group.id]=not group.closed or nil
+                -- A repeated header may be pinned halfway through a long group.
+                offset=math.min(offset,group.first-1)
+                P.refresh()
+            end,(group.closed and "Expand " or "Collapse ")..group.title)
+            previous=group
+            y=y+24
         end
-        if e.base then
-            c:item(x+46,y+41,20,e.base.id)
-            c:label(x+70,y+41,162,20,"Rare   "..digits(price.base.honor).." honor",11,"blue")
-            c:item(x+236,y+41,20,e.seal[1])
-            c:label(x+259,y+41,130,20,"Seal   "..digits(price.seal.honor).." honor",11,"violet")
+        if not (group and group.closed) then
+            local price=P.rewards.cost(d,e)
+            c:art("Strip",x,y,width,height,"card",-5,i%2==1 and .56 or .24)
+            c:art("Strip",x,y,width,1,"track")
+            local center=y+height/2
+            local upgrade=e.base and gear.scope~="sets"
+            local size=upgrade and 50 or 38
+            local iconTop=center-size/2
+            local textX=x+size+8
+            local textWidth=costs-136-textX
+            local titleHeight=upgrade and 18 or 19
+            local name,color,tip=c:item(x,iconTop,size,e.id)
+            c:label(textX,iconTop,textWidth,titleHeight,name or "Item #"..e.id,13,name and color or "sub")
+            c:hit(textX,iconTop,textWidth,titleHeight,nil,tip)
+            if not slotGroups then c:label(costs-129,center-11,98,22,G.slotLabel(e.id),12,"sub") end
+            local desc=requirement(e)
+            if P.cfg.showGain~=false then
+                local gain=G.gain(e)
+                if gain then desc="|cff60e8c1+"..gain.." ilvl|r   •   "..desc end
+            end
+            local spec=P.rewards.specialty[e.id] or (e.class and "All specs")
+            if spec and gear.scope~="sets" then desc="|cff52e6bf"..spec.."|r   •   "..desc end
+            if e.class and not selectedClass() then desc=desc.."   •   "..(classNames[classIndex[e.class]] or e.class) end
+            if gear.scope=="favorites" or gear.scope=="honor" then desc=sourceName(e).."   •   "..desc end
+            c:label(textX,iconTop+titleHeight,textWidth,upgrade and 14 or 19,desc,11,"sub")
+            if price then
+                currency(costs,center,price,balances)
+            elseif e.quest then
+                c:label(costs-2,center-11,138,22,"Quest reward",12,"mint","RIGHT")
+            end
+            if upgrade then
+                local line=iconTop+32
+                c:item(textX,line,18,e.base.id)
+                c:label(textX+21,line,162,18,"Rare   "..digits(price.base.honor).." honor",11,"blue")
+                c:item(textX+190,line,18,e.seal[1])
+                c:label(textX+211,line,130,18,"Seal   "..digits(price.seal.honor).." honor",11,"violet")
+            end
+            star(X+W-30,center-12,e.id,saved[e.id])
+            y=y+height
         end
-        star(x+538,y+(height-24)/2,e.id,saved[e.id])
     end
 end
-local function tiers(x,y,scene)
-    local unlocked=standing(scene)
-    local function tier(t)
-        menuRow(x,y,166,tierNames[t],gear.tier==t,function() choose("tier",t) end)
-        if t<=8 and unlocked and unlocked>=t then c:icon("Check",x+142,y+6,14,"mint") end
-        y=y+30
-    end
-    for t=5,8 do tier(t) end
-    tier(10)
-    if scene=="Frost" then tier(9) end
-end
-local function mapDetail(book)
+local function mapDetail()
     local scene,map=gear.scene,gear.map
     local name,tier,progress,_,amount=profileRep(scene)
     c:art(scene,X,60,W,92,"white",-6)
@@ -864,32 +892,13 @@ local function mapDetail(book)
     c:label(X+16,65,420,27,map,19,"text","LEFT",true)
     c:label(X+16,93,420,21,(name or "Reputation unavailable")..(tier and "   •   "..tier or ""),13,"gold","LEFT",true)
     if progress then progressBar(c,X+16,121,356,progress,amount or "Maximum standing") end
-    c:icon("Honor",X+543,77,18,"gold")
-    c:label(X+570,72,172,28,digits(character().honor).." honor",15,"gold","LEFT",true)
-    c:item(X+539,105,26,markIDs[scene],nil,false,true)
-    c:label(X+570,105,172,26,digits(balance(scene)).." marks",14,"text","LEFT",true)
-    for i,t in ipairs({"Statistics","Match history","Rewards"}) do
+    for i,t in ipairs({"Statistics","Match history"}) do
         link(X+(i-1)*133,161,124,t,gear.tab==i,function() choose("tab",i) end)
     end
-    if gear.tab~=3 then c:label(X+470,161,284,30,periods[period],12,"sub","RIGHT") end
+    c:label(X+W-290,161,284,30,periods[period],12,"sub","RIGHT")
     local a=A.summary(period,profile).byMap[map] or A.empty
-    if gear.tab==3 then
-        c:card(X,206,176,370,"nav")
-        c:label(X+14,214,150,22,"REWARDS",11,"dim")
-        tiers(X+5,244,scene)
-        G.controls(452)
-        local entries=G.filter(book.maps[scene][gear.tier])
-        c:label(X+192,204,568,27,gear.tier==9 and "Quest rewards" or vendor({scene=scene,tier=gear.tier~=10}),14)
-        rows(entries,235,false)
-    elseif gear.tab==2 then
-        list(a.n,209,61,1,function(i,y)
-            local m=a.matches[i]
-            c:card(X,y,W,55)
-            battle(m,X+12,y+4,404)
-            c:label(X+444,y+5,300,22,combat(m),13)
-            c:label(X+444,y+28,300,20,signed(m.rp).." rank points",12,"sub")
-            c:hit(X+418,y,342,55,function() openMatch(m) end,"Open scoreboard")
-        end,"No matches in this period.")
+    if gear.tab==2 then
+        G.matches(a.matches,209)
     else
         local games,wins=mapTotals(scene)
         metric(0,211,3,"Battle","Lifetime games",digits(games),"blue")
@@ -925,9 +934,48 @@ local function location(id)
     local _,_,_,loc=read(C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant,id)
     return loc and (slotFor[loc:gsub("^INVTYPE_","")] or 16)
 end
-local function itemName(id)
-    return read(C_Item and C_Item.GetItemInfo or GetItemInfo,id)
+-- Keep catalog order within each section. Never reorder the shared catalog.
+function G.group(entries)
+    local mode=gear.scope
+    if mode=="maps" or mode=="honor" then mode="slot" end
+    if mode~="slot" and mode~="ranks" and mode~="sets" then return entries,{} end
+    local d=character()
+    local source=gear.scope
+    if source=="maps" then source=source..":"..gear.scene
+    elseif source=="sets" then source=source..":"..(selectedClass() or d.classToken or "unknown") end
+    local groups,keys,labels={},{},{}
+    for _,e in ipairs(entries) do
+        local key,title
+        if mode=="ranks" then
+            key=e.rank
+            title="Rank "..key.."   •   "..ranks[key]
+        elseif mode=="sets" then
+            key=P.rewards.specialty[e.id] or "All specs"
+            title=key
+        else
+            key=location(e.id) or 16
+            title=slots[key]
+        end
+        if not groups[key] then
+            keys[#keys+1]=key
+            local id=source..":"..key
+            groups[key]={title=title,id=id,closed=d.collapsedGear and d.collapsedGear[id]}
+        end
+        local group=groups[key]
+        group[#group+1]=e
+        labels[e]=group
+    end
+    table.sort(keys)
+    local ordered={}
+    for _,key in ipairs(keys) do
+        local group=groups[key]
+        group.first=#ordered+1
+        -- A closed group retains one scroll position for its header.
+        for i=1,group.closed and 1 or #group do ordered[#ordered+1]=group[i] end
+    end
+    return ordered,labels
 end
+function G.slotLabel(id) return slots[location(id)] or "—" end
 G.specs={PRIEST={"Holy","Shadow"},PALADIN={"Holy","Retribution"},DRUID={"Balance","Feral","Restoration"},SHAMAN={"Elemental","Enhancement","Restoration"}}
 G.armor={WARRIOR=4,PALADIN=4,HUNTER=3,SHAMAN=3,DRUID=2,ROGUE=2,MAGE=1,PRIEST=1,WARLOCK=1}
 -- Weapon subclasses by proficiency, independent of the logged-in class.
@@ -935,7 +983,7 @@ G.weapons={WARRIOR={0,1,2,3,4,5,6,7,8,10,13,15,16,18},PALADIN={0,1,4,5,6,7,8},
  HUNTER={0,1,2,3,6,7,8,10,13,15,16,18},SHAMAN={0,1,4,5,10,13,15},DRUID={4,5,10,13,15},
  ROGUE={0,2,3,4,7,13,15,16,18},MAGE={7,10,15,19},WARLOCK={7,10,15,19},PRIEST={4,10,15,19}}
 function G.allowed(e,class)
-    if gear.all or not class then return true end
+    if not class then return true end
     if e.class and e.class~=class then return false end
     local spec=P.rewards.specialty[e.id]
     if spec and gear.spec and spec~=gear.spec then return false end
@@ -956,37 +1004,81 @@ function G.allowed(e,class)
     end
     return true
 end
+-- Item level is a comparison, not a stat weight. Use the lower equipped ring
+-- or trinket, and never compare an offline character with the live player's gear.
+G.inventory={[2]={1},[3]={3},[4]={15},[5]={5},[6]={9},[7]={10},[8]={6},[9]={7},[10]={8},[11]={2},[12]={11,12},[13]={13,14},[14]={16},[15]={17}}
+function G.itemLevel(id)
+    if not id then return end
+    local level=read(C_Item and C_Item.GetDetailedItemLevelInfo or GetDetailedItemLevelInfo,id)
+    if not level then
+        local _,_,_,base=read(C_Item and C_Item.GetItemInfo or GetItemInfo,id)
+        level=base
+    end
+    if type(level)=="number" and level>0 then return level end
+end
+function G.gain(e)
+    local slot=location(e.id)
+    if not slot or not G.inventory[slot] or (e.class and e.class~=character().classToken) then return end
+    local current=gear.equipped[slot]
+    if current==nil then
+        for _,index in ipairs(G.inventory[slot]) do
+            local item
+            if profile then item=profile.equipped and profile.equipped[index]
+            else item=read(GetInventoryItemLink,"player",index) or read(GetInventoryItemID,"player",index) end
+            local level=G.itemLevel(item)
+            if level then current=math.min(current or level,level) end
+        end
+        gear.equipped[slot]=current or false
+    end
+    if not current then return end
+    local level=G.itemLevel(e.id)
+    if not level then return end
+    if level>current then return level-current end
+end
+function G.affordable(e)
+    local cost=P.rewards.cost(character(),e)
+    if not cost or cost.incomplete or e.quest then return false end
+    return (cost.honor==0 or (character().honor or -1)>=cost.honor)
+        and (cost.marks==0 or (gear.balances[cost.mark] or -1)>=cost.marks)
+        and ((cost.money or 0)==0 or (gear.money or -1)>=cost.money)
+end
+function G.unlocked(e)
+    if e.quest then return false end
+    if e.rank and e.rank>0 and ((profile or P).rank or -1)<e.rank then return false end
+    if e.level and (gear.level or -1)<e.level then return false end
+    if e.tier and e.tier>=5 and e.tier<=8 then
+        if not gear.standings[e.scene] then gear.standings[e.scene]=standing(e.scene) or -1 end
+        return gear.standings[e.scene]>=e.tier
+    end
+    return true
+end
 function G.filter(items)
     local result={}
     local class=selectedClass()
-    local query=gear.query or ""
-    local requested=0
-    gear.loading=false
+    gear.equipped,gear.balances,gear.standings={},{},{}
+    if profile then gear.level,gear.money=profile.level,profile.money
+    else gear.level,gear.money=read(UnitLevel,"player"),read(GetMoney) end
+    if gear.afford then
+        for _,scene in ipairs(markOrder) do gear.balances[markIDs[scene]]=balance(scene) end
+    end
     for _,e in ipairs(items) do
         if G.allowed(e,class) then
             local ok=true
             if gear.slot and gear.slot>1 then ok=location(e.id)==gear.slot end
-            if ok and query~="" and not tostring(e.id):find(query,1,true) then
-                local name=itemName(e.id)
-                if not name then
-                    gear.loading=true
-                    if requested<12 and UI.requestItem(e.id) then requested=requested+1 end
-                end
-                ok=name and name:lower():find(query,1,true)
+            if ok and (not gear.afford or G.affordable(e)) and (not gear.unlocked or G.unlocked(e)) then
+                result[#result+1]=e
             end
-            if ok then result[#result+1]=e end
         end
     end
     return result
 end
-local function resetSearch()
-    gear.searching,gear.query,gear.slot=nil,nil,nil
-    P.window.search:SetText("")
-    P.window.search:ClearFocus()
-end
-local function pickSource(scene,rank)
-    resetSearch()
-    gear.scene,gear.rank,gear.tier=scene,rank,10
+local function pickSource(scope,scene)
+    gear.scope=scope
+    if scope=="maps" then
+        gear.scene,gear.tier=scene,0
+    elseif scope=="favorites" then
+        gear.open=nil
+    end
     offset=0
     P.refresh()
 end
@@ -994,290 +1086,290 @@ function G.selection(x,y,w,h)
     c:card(x,y,w,h,"active")
     c:art("Strip",x,y+5,3,h-10,"mint")
 end
-local function sources()
-    local y=141
-    P.window.sourceRail:Show()
-    c:art("Strip",184,55,200,1,"track")
-    c:art("Strip",383,56,1,586,"track")
-    c:art("Strip",202,586,164,1,"track")
-    G.controls(70,-12)
-    local function section(label,key)
+local function sources(book)
+    local y=170
+    local f=P.window
+    f.sourceRail:Show()
+    c:art("Strip",415,0,1,642,"track")
+    G.dropdownPanel(c,198,68,204,32,"raised")
+    c:label(210,68,160,32,slots[gear.slot or 1],13)
+    c:icon("Right",379,77,14,"sub")
+    f.slotButton=c:hit(198,68,204,32,G.toggleSlots,"Filter equipment slot")
+    G.availability(106)
+    local ids=character().favorites or {}
+    local function section(key,title,icon)
         local open=gear.open==key
-        local line=key=="maps" and 322 or 276
-        c:label(206,y,line-209,29,label:upper(),11,"dim")
-        c:art("Strip",line,y+14,346-line,1,"track")
-        local arrow=c:icon("Right",354,y+8,13,"sub")
+        local color=open and "mint" or "sub"
+        G.sidebarHeading(y,title,icon,open)
+        local arrow=c:icon("Right",379,y+11,13,color)
         if open then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
-        c:hit(194,y,180,29,function() choose("open",not open and key or nil) end,(open and "Collapse " or "Expand ")..label)
-        y=y+32
+        c:hit(198,y,204,34,function()
+            gear.open=not open and key or nil
+            P.refresh()
+        end,title)
+        y=y+36
         return open
     end
-    if section("Battlegrounds","maps") then
-        for _,scene in ipairs({"Frost","Basin","Isles","Pines"}) do
-            local active=not gear.searching and gear.scene==scene and not gear.rank
-            if active then G.selection(194,y,180,36) end
-            c:icon(({Frost="Tower",Basin="Mine",Isles="Maps",Pines="Camp"})[scene],208,y+9,18,active and "mint" or "sub")
-            c:label(238,y,135,36,mapNames[scene],14,active and "text" or "sub")
-            c:hit(194,y,180,36,function() pickSource(scene) end,mapNames[scene])
-            y=y+40
+    if section("ranks","Honor & Ranks","Battle") then
+        for _,v in ipairs({{"ranks","All ranks","Ranks"},{"sets","Epic sets","Gear"},{"honor","Honor gear","Honor"}}) do
+            local key,title,icon=v[1],v[2],v[3]
+            menuRow(210,y,192,title,gear.scope==key,function() pickSource(key) end,nil,icon)
+            y=y+32
         end
     end
-    if section("PvP ranks","ranks") then
-        for i=1,14 do
-            local current=(profile or P).rank
-            local title=({"Tabard","Trinket","Cloak","Necklace","Potions","Tabard","Standard","Wrists & belt","Boots","Gloves","Mounts","Legs & shoulders","Chest & helm","Weapons"})[i]
-            local active=gear.rank==i and not gear.searching
-            if active then G.selection(194,y,180,26) end
-            c:label(204,y,26,26,i,13,active and "mint" or current and current>=i and "sub" or "dim","CENTER")
-            c:label(238,y,135,26,title,13,active and "text" or "sub")
-            c:hit(194,y,180,26,function() pickSource(nil,i) end,"Rank "..i.." • "..ranks[i])
-            y=y+26
+    if section("maps","Battlegrounds","Maps") then
+        for _,scene in ipairs(markOrder) do
+            local active=gear.scope=="maps" and gear.scene==scene
+            c:art(scene,198,y,204,34,"white",-6,active and .8 or .48):SetTexCoord(0,1,.17,.83)
+            if active then c:art("Strip",198,y,3,34,"mint") end
+            c:label(210,y,178,34,mapNames[scene],13,active and "mint" or "text","LEFT",true)
+            c:hit(198,y,204,34,function() pickSource("maps",scene) end,mapNames[scene])
+            y=y+35
+            if active then
+                local choices={0,5,6,7,8}
+                if scene=="Frost" then choices[#choices+1]=9 end
+                for i,t in ipairs(choices) do
+                    local tx=198+(i-1)%2*103
+                    local ty=y+math.floor((i-1)/2)*24
+                    if gear.tier==t then c:card(tx,ty,101,24,"active") end
+                    c:label(tx+7,ty,94,24,tierNames[t],11,gear.tier==t and "mint" or "sub")
+                    c:hit(tx,ty,101,24,function() choose("tier",t) end,tierNames[t])
+                end
+                y=y+math.ceil(#choices/2)*24
+            end
         end
+    end
+    local saved=gear.scope=="favorites"
+    c:art("Strip",198,552,204,1,"track")
+    if saved then G.selection(198,562,204,36) end
+    c:inventoryIcon(205,569,22,"Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+    c:label(232,562,121,36,"Favorites",13,saved and "mint" or "text")
+    c:label(353,562,39,36,digits(#ids),13,"gold","RIGHT")
+    c:hit(198,562,204,36,function() pickSource("favorites") end,"Favorites")
+
+    if gear.scope=="favorites" then
+        local items,seen={},{}
+        for _,id in ipairs(ids) do
+            if book.byID[id] and not seen[id] then
+                items[#items+1]=book.byID[id]
+                seen[id]=true
+            end
+        end
+        return items
+    end
+end
+
+function G.favoriteSummary(x,items)
+    local d=character()
+    local total=P.rewards.favoriteTotals(d,items)
+    local function missing(need,have)
+        if need==0 then return 0 end
+        if have then return math.max(0,need-have) end
+    end
+    local gaps,sum={},0
+    for _,scene in ipairs(markOrder) do
+        local n=missing(total.byMark[markIDs[scene]] or 0,balance(scene))
+        gaps[scene]=n
+        -- A surplus from one battleground cannot cover another's shortage.
+        if sum and n then sum=sum+n else sum=nil end
+    end
+    c:label(x+194,14,W-418,30,total.unknown>0 and (total.unknown.." unpriced • known costs only") or "All starred items",12,total.unknown>0 and "gold" or "sub","RIGHT")
+    c:card(x,47,W-224,93,"nav")
+    c:label(x+12,78,69,25,"Total",13,"text")
+    c:label(x+12,105,69,25,"Missing",13,"sub")
+    local function column(left,w,label,n,gap,scene)
+        local pos=x+left
+        if scene then
+            c:item(pos+5,53,20,markIDs[scene],nil,false,true)
+            c:hit(pos+26,51,w-26,24,nil,mapNames[scene].." marks")
+        end
+        c:label(pos+(scene and 26 or 0),51,w-(scene and 26 or 0),24,label,12,"sub","CENTER")
+        c:label(pos,78,w,25,digits(n),14,"text","CENTER")
+        c:label(pos,105,w,25,digits(gap),14,gap and (gap>0 and "gold" or "mint") or "dim","CENTER")
+    end
+    column(84,98,"Honor",total.honor,missing(total.honor,d.honor))
+    column(182,77,"Marks",total.marks,sum)
+    c:art("Strip",x+261,56,1,73,"track")
+    for i,scene in ipairs(markOrder) do
+        column(267+(i-1)*112,112,({"AV","AB","WSG","DI"})[i],total.byMark[markIDs[scene]] or 0,gaps[scene],scene)
     end
 end
 local function browse(book)
-    sources()
-    local x=X+192
-    local f=P.window
-    c:card(x,64,355,32,"nav")
-    f.search:Show()
-    if f.search:GetText()=="" and not f.search:HasFocus() then
-        c:label(x+9,64,306,32,"Search all gear by name or ID",12,"dim")
-    end
-    c:icon("Close",x+329,73,14,"sub")
-    c:hit(x+323,64,32,32,function() resetSearch(); offset=0; P.refresh() end,"Clear filters")
-    local slot=gear.slot or 1
-    c:card(X+561,64,199,32,"raised")
-    c:label(X+573,64,150,32,slots[slot],13)
-    c:icon("Right",X+733,73,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-    f.slotButton=c:hit(X+561,64,199,32,G.toggleSlots,"Filter equipment slot")
+    local favorites=sources(book)
+    local x=X+224
     local entries,headline,note
-    if gear.searching then
-        headline="All gear"
-        note="Search includes battleground and rank rewards."
-        entries=book.all
-    elseif gear.rank then
-        local current=(profile or P).rank
-        headline="Rank "..gear.rank.."   •   "..ranks[gear.rank]
-        note=(current and (current>=gear.rank and "Unlocked" or "Locked").."   •   Rank "..current or "Rank unavailable")
-        note=note.."   •   "..vendor({})
-        entries=book.ranks[gear.rank]
-        if entries[1] and entries[1].base then note=note.."   •   Rare item + seal" end
+    if favorites then
+        headline="Favorites"
+        entries=favorites
+    elseif gear.scope=="ranks" then
+        headline="All ranks"
+        note="Rank "..val((profile or P).rank).."   •   "..vendor({})
+        entries=book.ranked
+    elseif gear.scope=="sets" then
+        local class=selectedClass() or character().classToken
+        headline="Epic sets   •   "..(classNames[classIndex[class]] or "Class unavailable")
+        note="Epic set pieces by specialization   •   Prices include the rare item and seal"
+        entries=book.sets[class] or {}
+    elseif gear.scope=="honor" then
+        headline="Honor gear"
+        note="No PvP rank required   •   "..vendor({})
+        entries=book.honor
     else
         local scene=gear.scene
         headline=mapNames[scene]
         local groups=book.maps[scene]
         entries=groups[gear.tier]
-        local tabs={10,5,6,7,8}
-        if groups[9] then tabs[#tabs+1]=9 end
-        local w=math.floor(568/#tabs)
-        for i,t in ipairs(tabs) do
-            link(x+(i-1)*w,141,w-2,tierNames[t],gear.tier==t,function() choose("tier",t) end)
+        if gear.tier==0 then
+            entries={}
+            local seen={}
+            for _,t in ipairs({5,6,7,8,9}) do
+                for _,item in ipairs(groups[t] or {}) do
+                    if not seen[item.id] then entries[#entries+1]=item; seen[item.id]=true end
+                end
+            end
         end
-        c:item(x+448,107,25,markIDs[scene],nil,false,true)
-        c:label(x+473,107,94,25,digits(balance(scene)).." marks",13,"gold","RIGHT")
+        note=tierNames[gear.tier].."   •   "..vendor({scene=scene,tier=gear.tier})
     end
-    c:label(x,104,436,30,headline,17)
-    if note then c:label(x,139,560,26,note,12,"sub") end
+    if not favorites then
+        local scene=gear.scope=="maps" and gear.scene or "Dusk"
+        c:card(x,14,W-224,68,"dark",-7)
+        c:art(scene,X+W-344,14,344,68,"white",-6,.86):SetTexCoord(0,1,.17,.83)
+        c:art("MapFade",X+W-344,14,165,68,"dark",-5):SetTexCoord(1,0,0,1)
+    end
+    c:label(x+12,16,favorites and 174 or 436,30,headline,17)
+    if note then c:label(x+12,48,560,26,note,12,"sub") end
     local filtered=G.filter(entries)
-    rows(filtered,179,gear.searching or (entries[1] and entries[1].base))
-    c:icon("Honor",208,599,17,"gold")
-    c:label(238,593,142,30,digits(character().honor).." honor",13,"gold")
-end
-
-local function owned(id)
-    if profile then return false end
-    return (bag(id) or 0)>0 or read(IsEquippedItem,id)==true
-end
-local function planState(e)
-    local d=character()
-    local cost=P.rewards.cost(d,e,owned)
-    local blocked={}
-    local function need(s) blocked[#blocked+1]=s end
-    local rank=(profile or P).rank
-    if e.rank and e.rank>0 and (not rank or rank<e.rank) then need("Reach rank "..e.rank) end
-    if e.tier and e.tier<=8 and (standing(e.scene) or 0)<e.tier then need("Reach "..tierNames[e.tier]) end
-    if e.class and d.classToken and e.class~=d.classToken then need(classNames[classIndex[e.class]].." only") end
-    local level=not profile and read(UnitLevel,"player") or d.level
-    if e.level and e.level>0 and (not level or level<e.level) then need("Level "..e.level.." required") end
-    if cost then
-        if cost.honor>0 then
-            if not d.honor then need("Check honor")
-            elseif d.honor<cost.honor then need(digits(cost.honor-d.honor).." honor needed") end
-        end
-        if cost.marks>0 then
-            local n=balance(e.scene)
-            if not n then need("Check marks")
-            elseif n<cost.marks then need((cost.marks-n).." marks needed") end
-        end
-        if (cost.money or 0)>0 and (profile or (read(GetMoney) or 0)<cost.money) then need("Check gold") end
-        if cost.incomplete then need("Verify vendor costs") end
-    else need(e.quest and "Quest reward" or "Check vendor") end
-    if owned(e.id) then return "Owned",cost,"mint" end
-    if #blocked==0 then return profile and "Check inventory" or "Requirements met",cost,"mint" end
-    return table.concat(blocked,"   •   "),cost,"gold"
-end
-local function plan(book)
-    local d=character()
-    local saved={}
-    for _,id in ipairs(d.favorites or {}) do
-        if book.byID[id] then saved[#saved+1]=book.byID[id] end
-    end
-    c:art("Dusk",X,62,W,79,"white",-6)
-    c:label(X+16,69,365,31,"Your next upgrade",18)
-    c:label(X+16,103,368,23,#saved.." saved   •   "..digits(d.honor).." honor",13,"gold")
-    if not profile then c:button(X+581,84,163,32,"Custom goals",function() show(9,{custom=true}) end) end
-    if #saved==0 then
-        c:label(X,176,W,34,"Star an item in Browse or Map rewards to start your plan.",15,"sub","CENTER")
-        c:button(X+303,232,154,32,"Browse gear",function() choose("plan",false) end,true)
+    c:label(198,610,128,26,#filtered.." / "..#entries.." items",12,"sub")
+    c:label(330,610,72,26,"Reset",12,"mint","RIGHT")
+    c:hit(330,610,72,26,function()
+        gear.slot=nil
+        gear.classIndex,gear.spec=nil,nil
+        gear.afford,gear.unlocked=nil,nil
+        offset=0
+        P.refresh()
+    end,"Reset all filters")
+    if favorites and #favorites==0 then
+        c:label(x,122,W-224,32,"Star items in Gear to save them here.",14,"sub","CENTER")
         return
     end
-    pager(#saved,7,X,308)
-    local selected=saved[offset+1]
-    for i=1,math.min(7,#saved-offset) do
-        local e=saved[i+offset]
-        if e.id==gear.focus then selected=e end
-    end
-    for i=1,math.min(7,#saved-offset) do
-        local e=saved[i+offset]
-        local y=158+(i-1)*60
-        if e==selected then c:card(X,y,308,54,"active") end
-        local name,col=c:item(X+6,y+7,40,e.id)
-        c:label(X+52,y+4,248,23,name or "Item #"..e.id,13,name and col or "text")
-        local status,_,color=planState(e)
-        c:label(X+52,y+28,248,20,status,11,color)
-        c:hit(X+47,y,261,54,function() gear.focus=e.id; P.refresh() end,status)
-    end
-    local e=selected
-    local x=X+325
-    local status,cost,tint=planState(e)
-    c:card(x,158,435,420,"nav")
-    local name,color,tip=c:item(x+10,170,42,e.id)
-    c:label(x+59,167,326,24,name or "Item #"..e.id,14,name and color or "text")
-    c:hit(x+59,167,326,24,nil,tip)
-    c:label(x+59,192,365,21,requirement(e),12,"sub")
-    star(x+395,169,e.id,true)
-    c:label(x+16,225,402,23,status,13,tint)
-    c:hit(x+16,225,402,23,nil,status)
-    c:label(x+16,252,403,23,vendor(e),12,"sub")
-    local y=293
-    if e.base then
-        for _,part in ipairs({{e.base.id,cost.base,cost.haveBase},{e.seal[1],cost.seal,cost.haveSeal}}) do
-            local id,p,have=unpack(part)
-            local title=c:item(x+12,y,30,id)
-            c:label(x+50,y,193,30,title or "Item #"..id,12)
-            if have then c:label(x+253,y,160,30,"Owned",12,"mint","RIGHT")
-            else currency(x+273,y+3,p,{[markIDs[e.scene]]=balance(e.scene)}) end
-            y=y+36
-        end
-    end
-    local function bar(title,have,goal)
-        c:label(x+16,y,186,22,title,12,"sub")
-        c:label(x+204,y,212,22,digits(have).." / "..digits(goal),13,"text","RIGHT")
-        c:bar(x+16,y+25,403,6,fraction(have,goal),have and have>=goal and "mint" or "gold")
-        y=y+44
-    end
-    if cost then
-        if cost.honor>0 then bar("Honor",d.honor,cost.honor) end
-        if cost.marks>0 then bar(sourceName(e).." marks",balance(e.scene),cost.marks) end
-        if (cost.money or 0)>0 then c:label(x+16,y,403,22,coins(cost.money),12,"gold"); y=y+27 end
-    end
-    if e.tier and e.tier<=8 then
-        local faction,tier,pct,_,amount=profileRep(e.scene)
-        c:label(x+16,y,402,24,(faction or sourceName(e)).."   •   "..(tier or "Unknown standing"),13)
-        if pct then progressBar(c,x+16,y+29,402,pct,amount or "Maximum standing") end
-        y=y+64
-    end
-    local action
-    local summary=A.summary(5,profile)
-    if status=="Owned" then action="Already in your bags or equipped."
-    elseif cost and cost.marks>0 and (balance(e.scene) or 0)<cost.marks then action="Play "..sourceName(e).." for marks."
-    elseif e.tier and e.tier<=8 and (standing(e.scene) or 0)<e.tier then action="Play "..sourceName(e).." for reputation."
-    elseif cost and cost.honor>(d.honor or 0) then
-        local best,rate=nil,0
-        for map,a in pairs(summary.byMap) do
-            if a.sec>=300 and (a.hour or 0)>rate then best,rate=map,a.hour end
-        end
-        if best and d.honor then
-            action=fmt("%s • about %d min for honor",best,math.ceil(60*(cost.honor-d.honor)/rate))
-        else action="Play battlegrounds to earn honor." end
-    elseif e.quest then action="Complete the reward quest."
-    elseif not cost then action="Visit the vendor to record the price."
-    elseif profile then action="Log in to check owned components." end
-    if action then
-        c:label(x+16,504,404,24,action,13,"mint")
-        c:hit(x+16,504,404,24,nil,action.."|nHonor estimates use your best historical honor/hour and exclude queues.")
-    end
-    if e.scene then c:button(x+16,535,173,31,"View battleground",function()
-        gear={detail=true,map=mapNames[e.scene],scene=e.scene,tab=1,tier=e.tier or 10,back=offset,parent=gear}; offset=0; P.refresh()
-    end) end
-    c:button(x+218,535,199,31,"Remove from My plan",function() favorite(e.id) end)
+    if favorites then G.favoriteSummary(x,favorites) end
+    rows(filtered,favorites and 149 or 89,gear.scope=="ranks" or gear.scope=="favorites")
 end
 
-local function banners(s)
-    local maps=A.maps(s)
-    list(#maps,271,92,1,function(i,y)
-        local map=maps[i]
-        local scene,a=scenic(map),s.byMap[map]
-        local games,wins=mapTotals(scene)
-        local faction,tier,progress,detail,amount=profileRep(scene)
-        c:card(X,y,W,84)
-        c:art(scene,X,y,282,84,"white",-4)
-        c:art("MapFade",X+218,y,64,84,"card",-3)
-        c:label(X+16,y+2,253,22,map,16)
-        c:label(X+16,y+26,115,33,rate(games,wins),25,"mint")
-        c:label(X+16,y+59,115,17,"Win rate",11,"sub")
-        for j,v in ipairs({{"Lifetime games",games},{"Wins",wins},{"Honor/h",a.hour},{"Rank points/h",a.rpHour}}) do
-            local x=X+294+({0,128,222,344})[j]
-            if j>1 then c:art("Strip",x-15,y+8,1,25,"track") end
-            c:label(x,y+1,j==2 and 76 or 104,20,digits(v[2]),17,j>=3 and "blue" or "text")
-            c:label(x,y+21,j==2 and 76 or 108,17,v[1],11,"sub")
-        end
-        c:art("Strip",X+282,y+42,474,40,"dark",-4)
-        c:icon("Ranks",X+294,y+47,13,progress and "gold" or "dim")
-        c:label(X+314,y+45,292,17,faction or "Reputation unavailable",11,"text")
-        if progress then
-            c:label(X+608,y+45,134,17,tier,11,"gold","RIGHT")
-            progressBar(c,X+294,y+63,448,progress,amount or "Maximum standing")
-        end
-        local mark=page==1 and markIDs[scene]
-        local tip=map.."|nLifetime games and wins from WoW Statistics. A dash means unavailable."
-            .."|nHonor and rank points per hour • "..periods[period]
-        if a.q>0 then tip=tip.."|nAverage queue  "..clock(a.wait/a.q) end
-        if faction then tip=tip.."|n"..faction.." • "..detail end
-        c:hit(X,y,W,84,function()
-            if not markIDs[scene] then mapFilter=map; show(3); return end
-            local start=standing(scene)
-            gear={scene=scene,map=map,tier=start and math.max(5,start) or 5,back=offset,detail=true,tab=1}
-            offset=0
-            P.refresh()
-        end,tip.."|nOpen statistics, match history and rewards")
-        if mark then
-            local count
-            if profile then count=profile.mapStats and profile.mapStats[scene] and profile.mapStats[scene].marks
-            else count=markCount(mark) end
-            local width=count==1 and 76 or 76+#digits(count)*8
-            local x=X+266-width
-            c:card(x,y+48,width,26,"bg",-2)
-            c:item(x+2,y+49,24,mark,nil,false,true)
-            c:label(x+27,y+48,width-30,26,digits(count)..(count==1 and " mark" or " marks"),12,"gold","LEFT")
-        end
-    end,nil,640)
+function G.banner(scene,title,note)
+    c:art(scene or "Dusk",X,14,W,94,"white",-6)
+    c:art("Strip",X,14,W,94,"bg",-5,.42)
+    c:label(X+18,31,W-36,32,title,21,"text","LEFT",true)
+    c:label(X+18,65,W-36,24,note,13,"sub","LEFT",true)
 end
 local function overview()
     local s=A.summary(period,profile)
     local games,wins=mapTotals("All")
-    rankBanner(60)
-    metric(0,166,5,"Honor","Honor balance",digits(character().honor),"gold",6,"Current spendable honor.")
-    metric(1,166,5,"Battle","Lifetime games",digits(games),"blue",3,"Battlegrounds played from WoW Statistics. Open history.")
-    metric(2,166,5,"Ranks","Lifetime win rate",rate(games,wins),"mint",2,"Battlegrounds won divided by games played from WoW Statistics.")
-    metric(3,166,5,"Bolt","Honor / hour",digits(s.hour),"violet",2,"Scoreboard honor per hour in battle for the selected period.")
-    metric(4,166,5,"Ranks","Rank points/h",digits(s.rpHour),"mint",2,"Rank points per hour in completed battles for the selected period. Excludes queue time.")
-    header(X,241,W,"Battlegrounds","Maps  ›",function() show(2) end)
-    banners(s)
+    local r=profile or P
+    local nextRank=r.rank and r.rank+1
+    local progress="Rank progress unavailable"
+    if nextRank and ranks[nextRank] then
+        progress="Next   •   Rank "..nextRank.."   •   "..ranks[nextRank]
+        if r.threshold and r.step then
+            local remaining=math.max(0,r.threshold-r.step)
+            progress=progress.."   •   "..digits(remaining).." RP left"
+            if s.rpHour and s.rpHour>0 then
+                local minutes=math.ceil(60*remaining/s.rpHour)
+                progress=progress..fmt("   •   ~%dh %02dm in battle",math.floor(minutes/60),minutes%60)
+            end
+        end
+    elseif r.rank==14 then progress="Highest rank reached" end
+    c:art("Dusk",X,12,W,86,"white",-6):SetTexCoord(0,1,.12,.88)
+    c:art("Strip",X,12,W,86,"bg",-5,.54)
+    c:label(X+16,16,W-206,27,displayName(character(),profileKey or P.key),18,"text","LEFT",true)
+    c:label(X+16,43,W-206,22,progress,13,"gold","LEFT",true)
+    c:label(X+16,65,W-206,22,s.n.." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..digits(s.h).." honor   •   "..signed(s.rp).." RP",12,"sub")
+    c:hit(X,12,W-184,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
+    local function panel(x,y,w,h,color,layer,alpha)
+        c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
+    end
+    panel(X,109,W,64,"card",-5)
+    local function summaryStat(i,icon,title,value,tint,target,tip)
+        local x,w=grid(i,6)
+        if i>0 then panel(x-5,120,1,42,"track",-3) end
+        c:icon(icon,x+10,121,13,tint)
+        c:label(x+29,117,w-30,20,title,11,"sub")
+        c:label(x+10,137,w-15,29,value,20,i==2 and "mint" or "text")
+        c:hit(x,109,w,64,function() show(target) end,tip)
+    end
+    summaryStat(0,"History","Wins / losses",s.w.." / "..s.l,"gold",3,"Completed battles • "..s.rate.." wins")
+    summaryStat(1,"Battle","Lifetime games",digits(games),"blue",3,"Battlegrounds played from WoW Statistics.")
+    summaryStat(2,"Ranks","Lifetime win rate",rate(games,wins),"mint",2,"Lifetime wins from WoW Statistics.")
+    summaryStat(3,"Honor","Honor / hour",digits(s.hour),"gold",2,"Scoreboard honor per hour in battle.")
+    summaryStat(4,"Ranks","RP / hour",digits(s.rpHour),"mint",2,"Completed battles with known rank gains.")
+    summaryStat(5,"Clock","Battles / hour",s.sec>0 and fmt("%.1f",s.timed*3600/s.sec) or "—","blue",2,"Timed battles per hour of play, excluding queues.")
+    header(X,182,W,"Battlegrounds","Maps  ›",function() show(2) end)
+    local names={}
+    for _,name in ipairs(A.maps(s)) do names[scenic(name)]=name end
+    for i,scene in ipairs(markOrder) do
+        local map=names[scene] or mapNames[scene]
+        local a=s.byMap[map] or A.empty
+        local played,won=mapTotals(scene)
+        local _,tier,rep,detail,amount=profileRep(scene)
+        local x,w=grid(i-1,4)
+        panel(x,212,w,202,"card",-6)
+        c:art(scene,x,212,w,54,"white",-5):SetTexCoord(.03,.97,.14,.86)
+        panel(x,212,w,54,"bg",-4,.38)
+        panel(x,238,w,28,"bg",-3,.50)
+        c:label(x+11,238,w-33,28,map,14,"text","LEFT",true)
+        c:icon("Right",x+w-21,246,11,"sub")
+        if played and played>0 then
+            local col=math.floor((w-12)/3)
+            local function stat(j,label,value,tint)
+                local left=x+6+j*col
+                c:label(left,271,col,17,label,11,"sub","CENTER")
+                c:label(left,288,col,23,value,15,tint,"CENTER")
+            end
+            stat(0,"Games",digits(played),"text")
+            stat(1,"Wins",digits(won),"text")
+            stat(2,"Win rate",rate(played,won),"mint")
+        else
+            c:label(x,271,w,40,played==0 and "No games played" or "No lifetime stats",12,"sub","CENTER")
+        end
+        panel(x+11,315,w-22,1,"track",-3)
+        if a.hour or a.rpHour then
+            c:icon("Honor",x+13,324,13,"gold")
+            c:label(x+32,319,83,23,a.hour and digits(a.hour).."/h" or "—",12,"gold")
+            c:icon("Ranks",x+119,324,13,"mint")
+            c:label(x+138,319,w-143,23,a.rpHour and digits(a.rpHour).." RP/h" or "—",12,"mint")
+        else
+            c:label(x,319,w,23,"No timed battles",11,"dim","CENTER")
+        end
+        panel(x,346,w,68,"nav",-4)
+        if rep then
+            c:label(x+11,360,w-22,18,tier,12,"gold")
+            progressBar(c,x+11,380,w-22,rep,amount or "Maximum standing")
+        else
+            c:label(x,346,w,68,"Reputation unavailable",11,"sub","CENTER")
+        end
+        c:hit(x,212,w,202,function()
+            gear={scene=scene,map=map,back=0,detail=true,tab=1}
+            offset=0
+            P.refresh()
+        end,map.."|nLifetime games and wins • rates for "..periods[period].."|n"..(detail or "Open map statistics"))
+    end
+    header(X,425,W,"Recent battles","History  ›",function() show(3) end)
+    if s.n==0 then c:label(X,460,W,35,"No battles in this time range.",13,"sub") end
+    for i=1,math.min(3,s.n) do
+        local m=s.matches[i]
+        local y=457+(i-1)*58
+        panel(X,y,W,54,"card",-5)
+        battle(m,X+12,y+4,438)
+        c:label(X+475,y,215,54,combat(m),12,"sub")
+        c:label(X+697,y,120,54,signed(m.rp).." RP",13,"mint","RIGHT")
+        c:label(X+825,y,100,54,m.duration and m.duration>0 and m.honorGained and digits(math.floor(m.honorGained*3600/m.duration)).."/h" or "—",12,"gold","RIGHT")
+        c:hit(X+455,y,W-455,54,function() openMatch(m) end,"Open scoreboard • Honor per hour excludes queue time")
+    end
 end
 local function mapView()
     local s=A.summary(period,profile)
+    link(X,14,124,"Statistics",true,function() end)
+    link(X+133,14,124,"Match history",false,function() mapFilter=nil; show(3) end)
     metric(0,82,3,"Clock","Average queue",clock(s.q>0 and s.wait/s.q or nil),"blue",nil,"Average of known queue times.")
     metric(1,82,3,"Battle","Final blows per death",s.d>0 and fmt("%.2f",s.k/s.d) or "—","mint",nil,"Calculated from complete scoreboards.")
     metric(2,82,3,"Honor","Scoreboard honor",s.sec>0 and digits(s.h) or "—","gold",nil,"Timed matches only.")
@@ -1290,39 +1382,73 @@ local function mapView()
         c:label(x+10,202,w-20,25,m and digits(m[k]) or "—",16,"gold")
         if m then c:hit(x,179,w,54,function() openMatch(m) end,m.map.." • "..stamp(m.ended).."   Open battle") end
     end
-    header(X,241,W,"Battlegrounds")
-    banners(s)
+    header(X,241,W,"Battleground comparison   •   "..periods[period])
+    local columns={{"Battleground",12,184},{"Played",201,66},{"Win rate",271,82},{"Queue",361,76},{"Honor/h",445,100},{"Rank points/h",552,154}}
+    for j,col in ipairs(columns) do
+        c:label(X+col[2],273,col[3],22,col[1],11,"dim",j==1 and "LEFT" or "RIGHT")
+    end
+    local maps=A.maps(s)
+    list(#maps,299,65,1,function(i,y)
+        local map=maps[i]
+        local scene,a=scenic(map),s.byMap[map]
+        c:card(X,y,W,58)
+        c:art(scene,X,y,196,58,"white",-4,.58)
+        c:art("MapFade",X+141,y,55,58,"card",-3)
+        local values={map,a.n,a.rate,clock(a.q>0 and a.wait/a.q or nil),digits(a.hour),digits(a.rpHour)}
+        for j,col in ipairs(columns) do
+            c:label(X+col[2],y,col[3],58,values[j],13,j>=5 and "mint" or "text",j==1 and "LEFT" or "RIGHT")
+        end
+        c:hit(X,y,W,58,function()
+            if not markIDs[scene] then mapFilter=map; show(3); return end
+            gear={scene=scene,map=map,back=offset,detail=true,tab=1}
+            offset=0
+            P.refresh()
+        end,map.."|nOpen statistics and match history")
+    end)
 end
 local function history()
     local s=A.summary(period,profile)
     local matches=mapFilter and (s.byMap[mapFilter] or A.empty).matches or s.matches
-    if mapFilter then
-        c:label(X,82,560,32,mapFilter,16,"gold")
-        c:button(X+630,82,130,32,"All maps",function() mapFilter=nil; show(3) end)
+    G.banner(mapFilter and scenic(mapFilter),mapFilter or "All battlegrounds",periods[period].."   •   "..#matches.." battles")
+    link(X,117,124,"Statistics",false,function() show(2) end)
+    link(X+133,117,124,"Match history",true,function() end)
+    G.matches(matches,160)
+end
+function G.matches(matches,top)
+    if view.result>1 then
+        local filtered={}
+        for _,m in ipairs(matches) do
+            if m.result==(view.result==2 and "Win" or "Loss") then filtered[#filtered+1]=m end
+        end
+        matches=filtered
     end
-    list(#matches,mapFilter and 124 or 82,61,1,function(i,y)
+    list(#matches,top,61,1,function(i,y)
         local m=matches[i]
         c:card(X,y,W,55)
-        battle(m,X+12,y+4,404)
-        c:label(X+451,y+6,270,21,combat(m),13)
-        c:label(X+451,y+27,270,19,"Queue "..clock(m.wait).."   •   "..signed(m.rp).." rank points",12,"sub")
-        c:icon("Right",X+721,y+17,21,"mint")
-        c:hit(X+418,y,342,55,function() openMatch(m) end,"KB = killing blows. HK = honorable kills. D = deaths.")
+        battle(m,X+12,y+4,444)
+        c:label(X+461,y+6,210,21,combat(m),13)
+        c:label(X+461,y+27,210,19,"Queue "..clock(m.wait and m.wait>0 and m.wait).."   •   "..signed(m.rp).." rank points",12,"sub")
+        c:icon("Right",X+W-39,y+17,21,"mint")
+        c:hit(X+458,y,W-458,55,function() openMatch(m) end,"KB = killing blows. HK = honorable kills. D = deaths.")
     end)
 end
-local sorted
 local function detail()
     local m=selected or character().matches[#character().matches]
     if not m then list(0,82,55,1,nil,"Finish your first battle to see both teams here."); return end
+    c:label(X,16,W,36,"Maps   ›   Match history   ›   "..m.map,16,"sub")
     c:card(X,82,W,96)
+    c:art(scenic(m.map),X+W-320,82,320,96,"white",-4,.5)
+    c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
     c:badge("Battle",X+14,97,46,resultColor(m.result))
-    c:label(X+74,93,460,26,m.map.."   •   "..m.result,18,resultColor(m.result))
-    c:label(X+74,119,530,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait).." queue     •     Level "..val(m.level),13,"sub")
-    c:label(X+15,145,W-30,24,combat(m).."     •     "..digits(m.damageDone).." damage     •     "..digits(m.healingDone).." healing     •     "..digits(m.honorGained).." honor     •     "..signed(m.rp).." RP",13)
+    c:label(X+74,93,440,26,m.map.."   •   "..m.result,18,resultColor(m.result))
+    c:label(X+74,119,440,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
+    c:label(X+15,145,W-30,24,combat(m).."   •   "..digits(m.damageDone).." damage   •   "..digits(m.healingDone).." healing   •   "..digits(m.honorGained).." honor   •   "..signed(m.rp).." RP",12)
     c:hit(X+14,145,W-28,25,nil,"KB means killing blows, HK includes shared honorable kills, D means deaths and RP means rank points.")
-    c:button(X+614,96,130,32,"Back to history",function()
+    local fromStats=historyReturn and not historyReturn.state and historyReturn.page~=3
+    c:button(X+W-146,96,130,32,fromStats and ("Back to "..pages[historyReturn.page]) or "Back to history",function()
         local back=historyReturn
         if not back then show(3); return end
+        mapFilter=back.map
         show(back.page,back.state)
         offset=back.offset
         P.refresh()
@@ -1340,29 +1466,14 @@ local function detail()
     for _,v in ipairs(m.markers or {}) do extra(v.name,v.state) end
     for _,e in ipairs(m.events or {}) do extra(e.text,stamp(e.at)) end
     local roster=m.rows or {}
-    local fields={"name","killingBlows","honorableKills","deaths","damageDone","healingDone","honorGained"}
-    if sortColumn then
-        if sorted and sorted.rows==m.rows and sorted.column==sortColumn and sorted.asc==ascending then
-            roster=sorted.list
-        else
-            roster={}
-            for i,r in ipairs(m.rows or {}) do roster[i]=r end
-            sorted={rows=m.rows,column=sortColumn,asc=ascending,list=roster}
-            local key=fields[sortColumn]
-            table.sort(roster,function(a,b)
-                local u,v=a[key],b[key]
-                if u==v then return (a.name or "")<(b.name or "") end
-                if u==nil then return false elseif v==nil then return true end
-                if ascending then return u<v end
-                return u>v
-            end)
+    if view.team~=1 then
+        local subset={}
+        for _,r in ipairs(roster) do
+            if r.faction==3-view.team then subset[#subset+1]=r end
         end
+        roster=subset
     end
-    local cols={{"Player",14,184},{"Final blows",208,92},{"HK",305,72},{"Deaths",382,68},{"Damage",454,96},{"Healing",555,96},{"Honor",655,88}}
-    if sortColumn then
-        local col=cols[sortColumn]
-        col[1]=col[1]..(ascending and " +" or " −")
-    end
+    local cols={{"Player",14,150},{"Final blows",168,86},{"HK",258,52},{"Deaths",315,58},{"Damage",378,104},{"Healing",488,104},{"Honor",598,105}}
     local function cells(y,values)
         for j,col in ipairs(cols) do
             c:label(X+col[2],y,col[3],29,values and val(values[j]) or col[1],values and 13 or 12,values and "text" or "sub",j==1 and "LEFT" or "RIGHT")
@@ -1373,11 +1484,7 @@ local function detail()
     local meanings={"Player name. Blue marks Alliance and red marks Horde.","Hits that finished off an opponent.",
         "Honorable kills include shared credit.","How many times the player died.","Total damage dealt.","Total healing done.","Honor reported on the scoreboard."}
     for i,col in ipairs(cols) do
-        local idx=i
-        c:hit(X+col[2],281,col[3],29,function()
-            if sortColumn==idx then ascending=not ascending else ascending=idx==1 end
-            sortColumn=idx; offset=0; P.refresh()
-        end,meanings[i].." Click to sort. Click again to reverse.")
+        c:hit(X+col[2],281,col[3],29,nil,meanings[i])
     end
     list(#roster+#sections,313,34,1,function(i,y)
         local r=roster[i]
@@ -1393,76 +1500,72 @@ local function detail()
             local e=sections[i-#roster]
             local title=e[1]
             if e[3] then title=c:item(X+12,y+1,29,e[3]) or title end
-            c:label(X+50,y,520,30,title,13)
-            c:label(X+580,y,160,30,e[2],13,"sub","RIGHT")
+            c:label(X+50,y,W-240,30,title,13)
+            c:label(X+W-180,y,160,30,e[2],13,"sub","RIGHT")
         end
     end,"The game did not provide a roster, or the stored roster expired.")
 end
 local function players()
-    local all=A.players(A.summary(period,profile))
-    list(#all,82,55,1,function(i,y)
+    local s=A.summary(period,profile)
+    local data=A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
+    local all={}
+    for _,a in ipairs(data) do
+        if view.relation==1 or (view.relation==2 and a.ally>0) or (view.relation==3 and a.enemy>0) then all[#all+1]=a end
+    end
+    G.banner(mapFilter and scenic(mapFilter),mapFilter or "All battlegrounds",periods[period].."   •   "..#all.." players")
+    list(#all,120,55,1,function(i,y)
         local a=all[i]
         entry(y,"Characters",a.name,a.ally.." on your team   •   "..a.enemy.." against you",a.n.." appearances","blue")
     end)
 end
 local function logs()
     local data=character().log
-    list(A.log(period,profile).n,82,55,1,function(i,y)
+    local events={}
+    for i=1,A.log(period,profile).n do
         local e=data[#data-i+1]
+        if (not view.zone or e.zone==view.zone) and (view.event==1 or e.kind==view.kinds[view.event]) then events[#events+1]=e end
+    end
+    G.banner(view.zone and scenic(view.zone) or "Pines",view.zone or "All zones",periods[period].."   •   "..#events.." events")
+    list(#events,120,55,1,function(i,y)
+        local e=events[i]
         entry(y,"Field",e.kind.."   •   "..e.zone,stamp(e.at).."   "..(e.detail or ""),e.x and e.y and fmt("%.1f, %.1f",100*e.x,100*e.y) or "","blue",nil,e.detail)
     end,"World encounters, deaths and duel results will appear here.")
 end
-local function planner()
-    local gear=page==9
-    local goals=gear and P.d.goals or P.d.tasks
-    local cost,done=0,0
-    for _,g in ipairs(goals) do
-        if g.done then done=done+1 else cost=cost+(g.cost or 0) end
-    end
-    c:card(X,82,W,86)
-    if gear then
-        c:label(X+16,90,480,22,"Equipped now",16)
-        c:equipment(X+16,121,W-32,nil,true)
+function G.previewHUD(arg,state)
+    if P.d.live then print("Leave the battleground before previewing."); return end
+    local maps={di={"Darkspear Islands","Battle has begun"},ab={"Arathi Basin","Blacksmith defended", "1240 / 980"},av={"Alterac Valley","Tower Point assaulted"},wsg={"Warsong Gulch","Flag returned","2 / 1"}}
+    local a=maps[arg] or maps.wsg
+    P.preview={map=a[1],events={{text=a[2],at=time()}},duration=812,bars=a[3],killingBlows=8,honorableKills=42,deaths=3,damageDone=124820,healingDone=12460,honorGained=380,rp=90}
+    local m=P.preview
+    if state=="Waiting" or state=="Estimated" or state=="Countdown" or state=="Starting" then
+        m.duration,m.honorGained,m.bars,m.events=0,0,nil,{}
+        m.waiting=state=="Waiting"
+        m.estimatedStart=state=="Estimated"
+        m.previewSeconds=m.estimatedStart and 60 or state=="Countdown" and 45 or state=="Starting" and 8 or nil
     else
-        local reset=read(C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset)
-        c:label(X+16,96,360,24,done.." of "..#goals.." tasks complete",16)
-        if reset then c:label(X+390,96,354,24,"Weekly reset  "..date("%a %d %b %H:%M",time()+reset),13,"gold","RIGHT") end
-        c:bar(X+16,137,W-32,7,fraction(done,#goals))
+        O.preview(m)
+        if state=="AFK" then m.warning="AFK est. 00:45"
+        elseif state=="Inactive" then m.warning="PvP! 00:20"
+        elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
     end
-    c:card(X,180,W,86)
-    c:label(X+16,186,550,22,gear and "Honor price and item link, ID or name. Example: 1500 Boots" or "New task",13,"sub")
-    local box=P.window.input
-    c:card(X+16,214,566,38,"nav",-3)
-    box:Show()
-    c:button(X+595,214,149,38,gear and "Add item" or "Add task",P.submit,true)
-    if gear then
-        c:label(X,275,430,24,"Planned cost    "..digits(cost).." honor",15)
-        c:label(X+445,275,315,24,digits(P.d.honor and math.max(0,cost-P.d.honor)).." still needed",14,"gold","RIGHT")
-        c:bar(X,304,W,6,fraction(P.d.honor,cost),"gold")
-    else
-        c:label(X,275,W,24,"Season tasks can award honor, rank points or Legacy Points.",13,"sub")
-    end
-    list(#goals,325,62,1,function(i,y)
-        local g=goals[i]
-        c:card(X,y,W,55,g.done and "active" or "card")
-        local name,color=g.name,"text"
-        if gear then
-            local n,q=c:item(X+9,y+6,43,g.name:find("|Hitem:") and g.name or g.item or g.name)
-            name=n or g.name
-            color=n and q or "text"
-        else c:badge("Season",X+10,y+8,38,"blue") end
-        c:label(X+65,y+5,455,23,name,14,color)
-        c:label(X+65,y+28,455,20,gear and digits(g.cost).." honor" or g.done and "Complete" or "In progress",12,"sub")
-        local function change(btn)
-            if btn=="RightButton" then table.remove(goals,i) else g.done=not g.done end
-            P.refresh()
-        end
-        c:hit(X+55,y,555,55,change,"Click to update. Right-click to remove.")
-        c:button(X+612,y+11,96,33,g.done and "Undo" or "Complete",change,not g.done)
-        c:icon("Close",X+724,y+19,16,"sub")
-        c:hit(X+710,y,50,55,function() change("RightButton") end,"Remove from list")
-    end,gear and "Try 1500 followed by an item ID or link. Choose your own price." or "Type a weekly goal above, then select Add task.")
+    P.view=m.result and 3 or state=="Small" and 1 or 2
+    if state then P.render() end
 end
+
+function G.debugHUD()
+    local states={"Waiting","Estimated","Countdown","Starting","Small","Objectives","AFK","Inactive","Win","Loss","Partial","Unknown"}
+    for i,state in ipairs(states) do
+        c:label(X+12,153+(i-1)*36,112,32,state,13)
+    end
+    for j,map in ipairs({{"ab","Arathi Basin"},{"av","Alterac Valley"},{"wsg","Warsong Gulch"},{"di","Darkspear Islands"}}) do
+        local x=X+124+(j-1)*149
+        c:label(x,116,145,30,map[2],13,"gold","CENTER")
+        for i,state in ipairs(states) do
+            c:button(x,153+(i-1)*36,145,32,"Preview",function() G.previewHUD(map[1],state) end)
+        end
+    end
+end
+
 local function settings()
     local options={
         {"Gear","Lock position","Keep the gameplay panel from moving when dragged.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
@@ -1472,7 +1575,7 @@ local function settings()
             local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
         {"Maps","Reset position","Move the panel back to the upper right.","Reset",function() P.cfg.x=nil; P.place() end},
         {"Battle","Practice view","Show a sample battle without saving results.",P.preview and "End preview" or "Preview",function()
-            if P.preview then run("live") else run("test ab"); P.window:Hide() end end},
+            if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
         {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",P.cfg.bgView==1 and "Small" or "Objectives",function()
             P.cfg.bgView=P.cfg.bgView==1 and 2 or 1
             if P.d.live or P.preview then P.view=P.cfg.bgView end
@@ -1481,13 +1584,26 @@ local function settings()
         {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
     }
     for _,e in ipairs(P.unavailable) do options[#options+1]={"Field","Unavailable game event",e,"Diagnostic"} end
-    list(#options,82,55,1,function(i,y)
+    G.banner("Dusk",view.categories[view.settings],displayName(character(),profileKey or P.key))
+    if view.settings==4 then return G.debugHUD() end
+    if view.settings==1 then
+        options={options[1],options[2],options[3],options[4],options[5],options[6],options[7]}
+    elseif view.settings==2 then
+        options={}
+        for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
+            local key=v[1]
+            options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
+        end
+    else
+        for i=1,7 do table.remove(options,1) end
+    end
+    list(#options,120,55,1,function(i,y)
         local o=options[i]
         local action=o[5] and function() o[5](); P.refresh(); hud() end
         entry(y,o[1],o[2],o[3],o[4],action and "mint" or "dim",action)
     end)
 end
-local renderers={overview,mapView,history,detail,players,false,logs,false,planner,planner,settings}
+local renderers={overview,mapView,history,detail,players,false,logs,false,false,false,settings}
 local nav={}
 P.nav=nav
 -- Historical pages are driven by their data. Live equipment and
@@ -1497,12 +1613,19 @@ local function source()
     if gear then return A.detailRevision or 0 end
     if page==1 or page==2 or page==3 then return A.summary(period,profile) end
     if page==4 then return A.detailRevision or 0 end
-    if page==5 then return A.players(A.summary(period,profile)) end
+    if page==5 then
+        local s=A.summary(period,profile)
+        return A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
+    end
     if page==7 then return A.log(period,profile) end
     if page==11 then return P.cfg.hidden end
 end
 -- Keep the menu separate from the page canvas so an automatic dashboard
 -- refresh cannot replace a row under the cursor.
+function G.dropdownPanel(ui,x,y,w,h,fill)
+    ui:art("Strip",x,y,w,h,"track",-6):SetTexCoord(.25,.75,.25,.75)
+    ui:art("Strip",x+1,y+1,w-2,h-2,fill or "nav",-5):SetTexCoord(.25,.75,.25,.75)
+end
 local function openDropdown(key,buttonKey,left,width,count,top)
     local f=P.window
     local menu=f[key]
@@ -1513,62 +1636,102 @@ local function openDropdown(key,buttonKey,left,width,count,top)
         menu:SetFrameStrata("FULLSCREEN_DIALOG")
         menu:SetSize(width,8+count*32)
         menu:EnableMouse(true)
-        menu.ui=UI.canvas(menu)
+        menu.ui=UI.canvas(menu,true)
+        menu.submenu=false
         menu:SetScript("OnEvent",function(self)
+            if self.submenu and self.submenu:IsShown() and self.submenu:IsMouseOver() then return end
             if not self:IsMouseOver() and not f[buttonKey]:IsMouseOver() then self:Hide() end
         end)
         menu:SetScript("OnShow",function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
-        menu:SetScript("OnHide",function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
+        menu:SetScript("OnHide",function(self)
+            if self.submenu then self.submenu:Hide() end
+            self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+        end)
     elseif menu:IsShown() then
         menu:Hide()
         return
     end
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT",X+left,-(top or 50))
+    menu:SetPoint("TOPLEFT",X+left,-profileHeight-(top or 50))
     return menu
 end
 local function toggleClass()
     if not gear then return end
-    if P.window.specMenu then P.window.specMenu:Hide() end
-    if P.window.slotMenu then P.window.slotMenu:Hide() end
-    if P.window.characterMenu then P.window.characterMenu:Hide() end
-    local menu=openDropdown("classMenu","classButton",300,152,#classes+1)
+    local f=P.window
+    if f.slotMenu then f.slotMenu:Hide() end
+    if f.characterMenu then f.characterMenu:Hide() end
+    local menu=openDropdown("classMenu","classButton",200,180,#classes+1,14)
     if not menu then return end
+    local current=classIndex[selectedClass()] or 0
+    local sub=menu.submenu
+    if not sub then
+        sub=CreateFrame("Frame",nil,menu)
+        sub:EnableMouse(true)
+        sub.ui=UI.canvas(sub,true)
+        menu.submenu=sub
+    end
+    sub:Hide()
+    local function selectClass(i,spec)
+        sub:Hide()
+        menu:Hide()
+        if not gear then return end
+        gear.classIndex,gear.spec=i,spec
+        offset=0
+        P.refresh()
+    end
+    -- Keep the two frames touching so the pointer can cross without
+    -- leaving the hovered class. Hovering never changes the active filter.
+    local function previewSpecs(i,y)
+        local choices=G.specs[classes[i]]
+        if not choices then sub:Hide(); return end
+        local ui=sub.ui
+        local height=8+32*#choices
+        sub:ClearAllPoints()
+        sub:SetPoint("TOPLEFT",179,4-y)
+        sub:SetSize(174,height)
+        ui:begin()
+        G.dropdownPanel(ui,0,0,174,height)
+        for j,spec in ipairs(choices) do
+            local top=4+(j-1)*32
+            local active=current==i and gear.spec==spec
+            if active then
+                ui:card(4,top,166,32,"active")
+                ui:icon("Check",145,top+9,14,"mint")
+            end
+            ui:label(14,top,128,32,spec,13,active and "mint" or "text")
+            ui:hit(4,top,166,32,function() selectClass(i,spec) end)
+        end
+        ui:finish()
+        sub:Show()
+    end
     local ui=menu.ui
     ui:begin()
-    local height=8+(#classes+1)*32
-    ui:art("Strip",0,0,152,height,"track",-6)
-    ui:art("Strip",1,1,150,height-2,"nav",-5)
-    local current=classIndex[selectedClass()] or 0
+    menu:SetSize(180,36+(#classes+1)*32)
+    G.dropdownPanel(ui,0,0,180,36+(#classes+1)*32)
+    ui:label(16,4,150,28,"CLASS  •  ALL SPECS",11,"dim")
     for i=0,#classes do
-        local y=4+i*32
+        local y=32+i*32
         if current==i then
-            ui:card(4,y,144,32,"active")
-            ui:icon("Check",124,y+9,14,"mint")
+            ui:card(4,y,172,32,"active")
+            ui:icon("Check",131,y+9,14,"mint")
         end
-        ui:label(14,y,106,32,classNames[i] or "All classes",13,classColors[i] or "text")
-        ui:hit(4,y,144,32,function()
-            menu:Hide()
-            if gear and current~=i then
-                gear.classIndex=i
-                gear.spec,gear.all=nil,nil
-                offset=0
-                P.refresh()
-            end
-        end)
+        if G.specs[classes[i]] then ui:icon("Right",155,y+9,14,"sub") end
+        ui:label(14,y,114,32,classNames[i] or "All classes",13,classColors[i] or "text")
+        local row=ui:hit(4,y,175,32,function() selectClass(i,nil) end)
+        row:SetScript("OnEnter",function() previewSpecs(i,y) end)
     end
     ui:finish()
     menu:Show()
 end
 local function togglePeriod()
     if P.window.characterMenu then P.window.characterMenu:Hide() end
-    local menu=openDropdown("periodMenu","periodButton",gear and 300 or 567,145,#periods)
+    local overview=page==1 and not gear
+    local menu=openDropdown("periodMenu","periodButton",overview and W-161 or 198-X,145,#periods,overview and 72 or 76)
     if not menu then return end
     local ui=menu.ui
     ui:begin()
     local height=8+#periods*32
-    ui:art("Strip",0,0,145,height,"track",-6)
-    ui:art("Strip",1,1,143,height-2,"nav",-5)
+    G.dropdownPanel(ui,0,0,145,height)
     for i,name in ipairs(periods) do
         local y=4+(i-1)*32
         if i==period then
@@ -1584,6 +1747,102 @@ local function togglePeriod()
     ui:finish()
     menu:Show()
 end
+function G.sidebar(f)
+    f.sourceRail:Show()
+    c:art("Strip",415,0,1,642,"track")
+    local y=4
+    local function heading(title,icon)
+        G.sidebarHeading(y,title,icon)
+        y=y+36
+    end
+    local function options(title,labels,key,icon,icons)
+        heading(title,icon)
+        for i,label in ipairs(labels) do
+            menuRow(198,y,204,label,view[key]==i,function()
+                view[key]=i
+                offset=0
+                P.refresh()
+            end,nil,icons[i])
+            y=y+32
+        end
+    end
+    if page==11 then
+        view.categories={"Gameplay HUD","Gear preferences","Activity & export","HUD debug"}
+        options("Preferences",view.categories,"settings","Settings",{"Overview","Gear","Ledger","Battle"})
+        return
+    elseif page==4 then
+        options("Team",{"Both teams","Alliance","Horde"},"team","Players",{"Characters","Gear","Battle"})
+        heading("Recent battles","History")
+        local data=character().matches
+        for i=#data,math.max(1,#data-11),-1 do
+            local m=data[i]
+            menuRow(198,y,204,m.map.."   •   "..m.result,m==(selected or data[#data]),function()
+                selected=m
+                offset=0
+                P.refresh()
+            end,stamp(m.ended).."   •   "..m.map)
+            y=y+32
+        end
+        return
+    end
+    heading("Time range","Clock")
+    G.dropdownPanel(c,198,y,204,32,"raised")
+    c:label(210,y,160,32,periods[period],13)
+    c:icon("Right",379,y+9,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
+    f.periodButton=c:hit(198,y,204,32,togglePeriod)
+    y=84
+    if page==7 then
+        view.kinds={"All events","Death","Honor","Hostile target","Duel","Duel result"}
+        options("Event type",view.kinds,"event","Ledger",{"Field","Graveyard","Honor","Call","Battle","Scoreboard"})
+        heading("Recent zones","Camp")
+        local data,seen=character().log,{}
+        local function zone(name)
+            menuRow(198,y,204,name or "All zones",name==view.zone,function()
+                view.zone=name
+                offset=0
+                P.refresh()
+            end)
+            y=y+32
+        end
+        zone(nil)
+        for i=1,A.log(period,profile).n do
+            local name=data[#data-i+1].zone
+            if name and not seen[name] then zone(name); seen[name]=true end
+            if y>610 then break end
+        end
+        return
+    end
+    heading("Battlegrounds","Maps")
+    menuRow(198,y,204,"All battlegrounds",not gear and not mapFilter,function()
+        mapFilter=nil
+        if gear then show(gear.tab==2 and 3 or 2) else offset=0; P.refresh() end
+    end,nil,"Battle")
+    y=y+32
+    local s=A.summary(period,profile)
+    local names={}
+    for _,name in ipairs(A.maps(s)) do names[scenic(name)]=name end
+    for _,scene in ipairs(markOrder) do
+        local map=names[scene] or mapNames[scene]
+        local active=gear and gear.scene==scene or not gear and mapFilter==map
+        c:art(scene,198,y,204,34,"white",-5,active and .86 or .55)
+        if active then c:art("Strip",198,y,3,34,"mint") end
+        c:label(210,y,178,34,map,13,active and "mint" or "text","LEFT",true)
+        c:hit(198,y,204,34,function()
+            offset=0
+            if page<=3 then
+                local tab=page==3 and 2 or gear and gear.tab or 1
+                if page==3 then page=2; mapFilter=nil end
+                gear={detail=true,tab=tab,scene=scene,map=map,back=0}
+            else mapFilter=map end
+            P.refresh()
+        end,map)
+        y=y+35
+    end
+    y=y+8
+    if page==3 or gear and gear.tab==2 then options("Result",{"All results","Victories","Defeats"},"result","Scoreboard",{"History","Ranks","Close"})
+    elseif page==5 then options("Relationship",{"Everyone","Allies","Opponents"},"relation","Players",{"Characters","Gear","Battle"}) end
+end
+
 local function portrait(ui,x,y,d)
     local atlas=d.race and (d.sex==2 or d.sex==3) and "raceicon-"..d.race:lower().."-"..(d.sex==3 and "female" or "male")
     if atlas and read(C_Texture and C_Texture.GetAtlasInfo,atlas) then
@@ -1594,7 +1853,6 @@ end
 local function toggleCharacters()
     local f=P.window
     if f.classMenu then f.classMenu:Hide() end
-    if f.specMenu then f.specMenu:Hide() end
     if f.slotMenu then f.slotMenu:Hide() end
     if f.periodMenu then f.periodMenu:Hide() end
     local menu=f.characterMenu
@@ -1606,7 +1864,7 @@ local function toggleCharacters()
         menu:SetFrameStrata("FULLSCREEN_DIALOG")
         menu:EnableMouse(true)
         menu:EnableMouseWheel(true)
-        menu.ui=UI.canvas(menu)
+        menu.ui=UI.canvas(menu,true)
         menu:SetScript("OnEvent",function(self)
             if not self:IsMouseOver() and not f.characterButton:IsMouseOver() then self:Hide() end
         end)
@@ -1614,7 +1872,7 @@ local function toggleCharacters()
         menu:SetScript("OnHide",function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
     end
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT",X+(gear and 452 or 295),-50)
+    menu:SetPoint("TOPLEFT",10,-130)
     local keys={}
     for key in pairs(P.db.characters) do keys[#keys+1]=key end
     table.sort(keys,function(a,b)
@@ -1638,8 +1896,7 @@ local function toggleCharacters()
         local more=#rows>limit
         local height=8+math.min(#rows,limit)*32+(more and 22 or 0)
         menu:SetSize(260,height)
-        ui:art("Strip",0,0,260,height,"track",-6)
-        ui:art("Strip",1,1,258,height-2,"nav",-5)
+        G.dropdownPanel(ui,0,0,260,height)
         for i=start,math.min(#rows,start+limit-1) do
             local row=rows[i]
             local y=4+(i-start)*32
@@ -1650,14 +1907,21 @@ local function toggleCharacters()
                     ui:icon("Check",232,y+9,14,"mint")
                 end
                 portrait(ui,12,y+5,d)
-                ui:label(41,y,184,32,displayName(d,row.key),13,d==character() and "mint" or "text")
+                ui:label(41,y,184,32,displayName(d,row.key),13,classColors[classIndex[d.classToken]] or "text")
                 ui:hit(4,y,252,32,function()
                     menu:Hide()
                     if d==character() then return end
                     profile,profileKey=nil,nil
                     if d~=P.d then profile,profileKey=d,row.key end
-                    selected,mapFilter,sortColumn=nil,nil,nil
-                    show(page)
+                    selected,mapFilter=nil,nil
+                    local state
+                    if gear and gear.scope=="favorites" then
+                        state={scope="favorites"}
+                    elseif gear and gear.detail then
+                        state={detail=true,scene=gear.scene,map=gear.map,tab=gear.tab,back=0}
+                    end
+                    view.zone=nil
+                    show(page==4 and 3 or page,state)
                 end,row.group.." • "..displayName(d,row.key).."|n"..(d==P.d and "Currently playing" or "Saved character data"))
             else ui:label(14,y,225,32,row.title,12,row.color) end
         end
@@ -1670,56 +1934,26 @@ local function toggleCharacters()
     draw()
     menu:Show()
 end
-function G.controls(y,inset)
-    local left=X+(inset or 0)
-    local f=P.window
-    local choices=G.specs[selectedClass()]
-    local enabled=choices and not gear.all
-    c:card(left+8,y,160,30,"raised")
-    c:label(left+16,y,126,30,enabled and gear.spec or "All specs",13,enabled and "text" or "sub")
-    if enabled then
-        c:icon("Right",left+146,y+9,12,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-        f.specButton=c:hit(left+8,y,160,30,function()
-            if f.slotMenu then f.slotMenu:Hide() end
-            if f.classMenu then f.classMenu:Hide() end
-            local menu=openDropdown("specMenu","specButton",left-X+8,160,#choices+1,y+31)
-            if not menu then return end
-            local h=8+32*(#choices+1)
-            menu:SetSize(160,h)
-            local ui=menu.ui
-            ui:begin()
-            ui:art("Strip",0,0,160,h,"nav",-5)
-            for i=0,#choices do
-                local spec=choices[i]
-                local top=4+i*32
-                if gear.spec==spec then ui:card(4,top,152,32,"active") end
-                ui:label(14,top,136,32,spec or "All specs",13)
-                ui:hit(4,top,152,32,function() menu:Hide(); choose("spec",spec) end)
-            end
-            ui:finish()
-            menu:Show()
-        end,"Filter ranking sets by specialization")
+function G.availability(y)
+    for i,v in ipairs({{"afford","Affordable"},{"unlocked","Unlocked"}}) do
+        local key,title=v[1],v[2]
+        local x,top=211,y+(i-1)*29
+        c:art("Strip",x,top+7,16,16,gear[key] and "mint" or "dim",1)
+        if gear[key] then c:art("Check",x-2,top+5,20,20,"bg",2)
+        else c:art("Strip",x+1,top+8,14,14,"nav",2) end
+        c:label(x+24,top,157,27,title,12,"sub")
+        c:hit(x-3,top,190,27,function() choose(key,not gear[key]) end,title)
     end
-    c:art("Strip",left+13,y+40,16,16,"track")
-    if gear.all or not selectedClass() then c:icon("Check",left+14,y+41,14,"mint") end
-    c:label(left+37,y+33,130,30,"Show all items",12,"sub")
-    c:hit(left+8,y+33,160,30,function()
-        if not selectedClass() then gear.classIndex=classIndex[character().classToken] or 1; gear.all=false
-        else gear.all=not gear.all end
-        offset=0
-        P.refresh()
-    end,"Show all items")
 end
 function G.toggleSlots()
-    if P.window.specMenu then P.window.specMenu:Hide() end
     if not gear then return end
     local f=P.window
     if f.classMenu then f.classMenu:Hide() end
-    local menu=openDropdown("slotMenu","slotButton",561,199,#slots,100)
+    local menu=openDropdown("slotMenu","slotButton",200,199,#slots,68)
     if not menu then return end
     local ui=menu.ui
     ui:begin()
-    ui:art("Strip",0,0,199,8+#slots*32,"nav",-6)
+    G.dropdownPanel(ui,0,0,199,8+#slots*32)
     for i,t in ipairs(slots) do
         local y=4+(i-1)*32
         if i==(gear.slot or 1) then ui:card(4,y,191,32,"active") end
@@ -1728,7 +1962,6 @@ function G.toggleSlots()
             menu:Hide()
             if gear then
                 gear.slot=i
-                gear.searching=i~=1 or (gear.query or "")~=""
                 offset=0
                 P.refresh()
             end
@@ -1737,53 +1970,96 @@ function G.toggleSlots()
     ui:finish()
     menu:Show()
 end
+G.filterKeys={"classIndex","spec","slot","afford","unlocked"}
 function G.render(f)
-    local d=character()
-    local book=P.rewards.browser(d.team or P.team,reputationIDs,markIDs,markOrder)
-    local detail=gear.detail
-    local title=detail and "Maps" or pages[page]
-    f.title=c:label(X,13,90,34,title,25)
-    if detail then
-        c:button(X+561,14,151,32,"Back to "..(gear.parent and "My plan" or pages[page]),function()
+    if gear.detail then
+        c:button(X+W-151,14,151,32,"Back to "..pages[page],function()
             if f.classMenu then f.classMenu:Hide() end
-            offset,gear=gear.back,gear.parent
+            offset,gear=gear.back,nil
             P.refresh()
         end)
-        c:label(X+105,14,178,32,displayName(d,profileKey or P.key),12,"sub")
-        if gear.tab~=3 then
-            c:card(X+300,14,152,32,"raised")
-            c:label(X+314,14,106,32,periods[period],13)
-            c:icon("Right",X+424,23,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-            f.periodButton=c:hit(X+300,14,152,32,togglePeriod)
+        return mapDetail()
+    end
+    if P.cfg.remember~=false then
+        local d=character()
+        d.gearFilters=d.gearFilters or {}
+        if not gear.initialized then
+            d.gearFilters.query=nil
+            for _,key in ipairs(G.filterKeys) do gear[key]=d.gearFilters[key] end
+            gear.initialized=true
+        else
+            for _,key in ipairs(G.filterKeys) do d.gearFilters[key]=gear[key] end
+        end
+    end
+    local d=character()
+    local book=P.rewards.browser(d.team or P.team,reputationIDs,markIDs,markOrder)
+    local k=classIndex[selectedClass()]
+    G.dropdownPanel(c,198,14,204,44,"raised")
+    c:label(210,14,160,k and 21 or 44,classNames[k] or "All classes",13,classColors[k] or "text")
+    if k then c:label(210,36,160,19,gear.spec or "All specs",12,"sub") end
+    c:icon("Right",379,29,14,"sub")
+    f.classButton=c:hit(198,14,204,44,toggleClass,"Filter by class or specialization")
+    browse(book)
+end
+
+local function profileHeader(f)
+    local ui,d,r=f.profileUI,character(),profile or P
+    local name=displayName(d,profileKey or P.key)
+    ui:begin()
+    ui:art("Dusk",184,0,dashboardWidth-184,71,"white",-7):SetTexCoord(.025,.975,.35,.65)
+    ui:art("Strip",184,0,dashboardWidth-184,71,"bg",-6,.72)
+    for _,x in ipairs({562,864,dashboardWidth-48}) do
+        ui:art("Strip",x,14,1,44,"track",-3)
+    end
+    ui:icon("Close",dashboardWidth-33,15,18,"sub")
+    f.closeButton=ui:hit(dashboardWidth-41,7,34,34,function() f:Hide() end,"Close")
+    ui:art("Strip",184,71,dashboardWidth-184,1,"track")
+    ui:art("Strip",183,0,1,72,"track")
+    ui:icon("Battle",21,23,26,"mint")
+    ui:label(57,17,123,38,"Forever PvP",17)
+    G.dropdownPanel(ui,10,74,164,50,"card")
+    portrait(ui,17,88,d)
+    ui:label(45,76,106,23,name,12,classColors[classIndex[d.classToken]] or "text")
+    ui:label(45,99,112,18,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
+    ui:icon("Right",154,93,12,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
+    f.characterButton=ui:hit(10,74,164,50,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
+    local capped=r.rank==14
+    local pct=capped and 1 or fraction(r.step,r.threshold)
+    ui:label(208,11,170,24,"Rank "..val(r.rank),16)
+    local tip="Rank progress unavailable"
+    if pct then
+        local remaining=math.max(0,(r.threshold or 0)-(r.step or 0))
+        local amount=capped and "Maximum" or digits(r.step).." / "..digits(r.threshold)
+        progressBar(ui,208,39,330,math.max(0,math.min(1,pct)),amount,"187363")
+        tip=capped and "Highest rank reached" or digits(remaining).." rank points remaining"
+        if not capped and remaining>0 then
+            local rate=A.summary(5,profile).rpHour
+            if rate and rate>0 then
+                local minutes=math.ceil(60*remaining/rate)
+                tip=tip..fmt("|nEstimated battle time   %dh %02dm",math.floor(minutes/60),minutes%60)
+                    .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
+            end
         end
     else
-        if page==9 then
-            link(X+91,14,85,"Browse",not gear.plan,function() choose("plan",false) end)
-            link(X+182,14,94,"My plan",gear.plan,function() choose("plan",true) end)
-        else
-            local player=profile or P
-            c:label(X+108,9,175,20,"Rank "..val(player.rank),13,"mint")
-            local pct=fraction(player.step,player.threshold)
-            if pct then progressBar(c,X+108,31,175,pct,digits(player.step).." / "..digits(player.threshold)) end
-        end
-        c:card(X+463,14,249,32,"raised")
-        portrait(c,X+472,19,d)
-        c:label(X+501,14,176,32,displayName(d,profileKey or P.key),13)
-        c:icon("Right",X+685,23,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-        f.characterButton=c:hit(X+463,14,249,32,toggleCharacters,"Select character")
+        ui:bar(208,39,330,16,nil,"mint",.78)
+        ui:label(216,39,314,16,"Unavailable",11,"sub")
     end
-    if (detail and gear.tab==3) or (not detail and not gear.plan) then
-        local k=classIndex[selectedClass()]
-        c:card(X+300,14,152,32,"raised")
-        c:label(X+314,14,106,32,classNames[k] or "All classes",13,classColors[k] or "text")
-        c:icon("Right",X+424,23,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-        f.classButton=c:hit(X+300,14,152,32,toggleClass,"Filter gear by class and equipment proficiency.")
+    f.rankInfo=ui:hit(205,4,336,62,nil,tip)
+    for i,v in ipairs({{"Honor","Honor",d.honor,"gold"},{"Ranks","Rank points",d.rp,"mint"}}) do
+        local x=590+(i-1)*144
+        ui:icon(v[1],x,14,13,v[4])
+        ui:label(x+17,10,70,21,v[2],11,"sub")
+        ui:label(x,32,85,27,digits(v[3]),16,v[4])
     end
-    c:icon("Close",X+734,21,18,"sub")
-    c:hit(X+726,13,34,34,function() f:Hide() end,"Close")
-    if detail then mapDetail(book)
-    elseif gear.plan then plan(book)
-    else browse(book) end
+    for i,scene in ipairs(markOrder) do
+        local x=884+(i-1)%2*122
+        local y=10+math.floor((i-1)/2)*30
+        ui:item(x,y,21,markIDs[scene],nil,false,true)
+        ui:label(x+27,y,48,21,digits(balance(scene)),13,"text","LEFT",true)
+        ui:hit(x+22,y,88,21,nil,mapNames[scene].." marks")
+    end
+    ui:finish()
+    f.headerAt=time()
 end
 
 function P.refresh()
@@ -1791,74 +2067,58 @@ function P.refresh()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
     local f=P.window
+    local debugging=page==11 and view.settings==4 and P.preview~=nil
+    if f.debugging~=debugging then
+        f.debugging=debugging
+        f:SetFrameStrata(debugging and "LOW" or "DIALOG")
+    end
     capacity=nil
+    profileHeader(f)
     c:begin()
     f.sourceRail:Hide()
     c:art("Strip",183,0,1,642,"track")
-    c:icon("Battle",21,23,26,"mint")
-    c:label(57,17,123,38,"Forever PvP",17)
-    local sections={[1]="BATTLE",[8]="PROGRESS",[11]="ACCOUNT"}
-    for row,i in ipairs({1,2,3,4,5,7,8,9,10,11}) do
+    local sections={[1]="PvP",[11]="ACCOUNT"}
+    for row,i in ipairs({1,2,5,7,8,11}) do
         local n,name=i,pages[i]
-        local y=98+(row-1)*40+(i>=8 and 36 or 0)+(i>=11 and 36 or 0)
+        local y=98+(row-1)*40+(i>=11 and 36 or 0)
         if sections[i] then
             c:label(22,y-26,84,20,sections[i],11,"dim")
             c:art("Strip",108,y-16,54,1,"track")
         end
-        local active=page==i
+        local active=page==i or i==2 and (page==3 or page==4)
         if active then G.selection(10,y,164,36) end
         c:icon(i==7 and "Field" or name,24,y+9,18,active and "mint" or "sub")
         c:label(54,y,116,36,name,14,active and "text" or "sub")
-        nav[i]=c:hit(10,y,164,36,function() show(n) end)
+        nav[i]=c:hit(10,y,164,36,function() show(n) end,hints[i]~="" and hints[i] or nil)
     end
 
-    if not gear or gear.detail or gear.plan or gear.custom then f.search:Hide() end
-    if gear and not gear.custom then
-        f.input:Hide()
+    if P.preview then c:button(10,424,164,32,"End preview",endPreview,true) end
+    X,W=432,720
+    if not gear and page==1 then
+        X,W=208,944
+        local x=X+W-161
+        G.dropdownPanel(c,x,34,145,32,"raised")
+        c:label(x+12,34,100,32,periods[period],13)
+        c:icon("Right",x+118,43,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
+        f.periodButton=c:hit(x,34,145,32,togglePeriod)
+    elseif gear and not gear.detail then X,W=208,944 else G.sidebar(f) end
+    if gear then
         G.render(f)
+        if not capacity and f.rowSlider then f.rowSlider:Hide() end
         c:finish()
         return
     end
-    if gear and gear.custom then
-        c:button(X+161,14,138,32,"Back to My plan",function() show(9,{plan=true,scene="Basin",tier=10,open="maps"}) end)
-    end
-    f.title=c:label(X,13,(P.preview or gear) and 156 or 275,34,pages[page],25)
-    if page~=1 then c:label(X,47,W,23,hints[page],13,"sub") end
-    if P.preview and not gear then
-        c:button(X+161,14,125,32,"End preview",function() run("live"); P.refresh() end)
-    end
-    if page<=8 then
-        local d=character()
-        c:card(X+295,14,260,32,"raised")
-        portrait(c,X+304,19,d)
-        c:label(X+334,14,188,32,displayName(d,profileKey or P.key),13)
-        c:icon("Right",X+528,23,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-        f.characterButton=c:hit(X+295,14,260,32,toggleCharacters,profile and "Saved profile • live tracking stays on "..P.d.displayName or "Select character")
-    elseif page==9 or page==10 then
-        c:label(X+315,14,397,32,P.d.displayName,13,"sub","RIGHT")
-    end
-    if page<=7 and page~=4 then
-        c:card(X+567,14,145,32,"raised")
-        c:label(X+581,14,100,32,periods[period],13)
-        c:icon("Right",X+684,23,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-        f.periodButton=c:hit(X+567,14,145,32,togglePeriod)
-    end
-    c:icon("Close",X+734,21,18,"sub")
-    c:hit(X+726,13,34,34,function() f:Hide() end,"Close")
-    if f.inputPage~=page then
-        f.input:Hide()
-        f.input:SetText("")
-        f.inputPage=page
-    end
     renderers[page]()
+    if not capacity and f.rowSlider then f.rowSlider:Hide() end
     c:finish()
 end
 function P.render()
     hud()
     refreshTeams()
     if not P.window:IsShown() then return end
-    local periodic=gear or page==1 or page==8 or page==9
-    if preview~=P.preview or displayed~=source() or periodic and time()-P.last>=4 then P.refresh() end
+    local periodic=gear or page==1 or page==8
+    if preview~=P.preview or displayed~=source() or periodic and time()-P.last>=4 then P.refresh()
+    elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
 function P.place()
     local h=P.hud
@@ -1868,7 +2128,7 @@ function P.place()
     else h:SetPoint("TOPRIGHT",UIParent,"TOPRIGHT",-55,-195) end
 end
 toggle=function()
-    if P.window:IsShown() then P.window:Hide() else show(page) end
+    if P.window:IsShown() then P.window:Hide() else show(page==4 and 3 or page) end
 end
 local function minimapButton()
     local b=CreateFrame("Button","ForeverPvPMinimapButton",Minimap)
@@ -1877,21 +2137,34 @@ local function minimapButton()
     b:SetFrameLevel(Minimap:GetFrameLevel()+10)
     b:RegisterForClicks("LeftButtonUp","RightButtonUp")
     b:RegisterForDrag("LeftButton")
-    local icon=b:CreateTexture(nil,"ARTWORK")
-    icon:SetSize(20,20)
-    icon:SetPoint("CENTER")
-    icon:SetTexture("Interface/Icons/Ability_DualWield")
-    local ring=b:CreateTexture(nil,"OVERLAY")
-    ring:SetSize(54,54)
-    ring:SetPoint("TOPLEFT",-1,1)
-    ring:SetTexture("Interface/Minimap/MiniMap-TrackingBorder")
+    b:SetFrameStrata("MEDIUM")
+    local function layer(asset,size,order,r,g,blue)
+        local texture=b:CreateTexture(nil,"ARTWORK",nil,order)
+        texture:SetSize(size,size)
+        texture:SetPoint("CENTER")
+        texture:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..asset..".tga")
+        texture:SetVertexColor(r,g,blue)
+    end
+    layer("WheelDisc",32,-3,.03,.05,.09)
+    layer("WheelDisc",30,-2,1,.76,.32)
+    layer("WheelDisc",26,-1,.06,.10,.18)
+    layer("Battle",22,0,1,.90,.63)
     b:SetHighlightTexture("Interface/Minimap/UI-Minimap-ZoomButton-Highlight")
     local function place(angle)
         b:ClearAllPoints()
         b:SetPoint("CENTER",Minimap,"CENTER",math.cos(angle)*Minimap:GetWidth()/2,
             math.sin(angle)*Minimap:GetHeight()/2)
     end
-    place(P.cfg.minimapAngle or -2.35)
+    local function position()
+        place(P.cfg.minimapAngle or -2.35)
+    end
+    b:SetScript("OnShow",position)
+    position()
+    function P.resetMinimap()
+        P.cfg.minimapAngle=nil
+        position()
+        b:Show()
+    end
     b:SetScript("OnClick",function(_,key)
         if key=="RightButton" then show(11) else toggle() end
     end)
@@ -1917,84 +2190,40 @@ local function minimapButton()
     end)
     b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
 end
-function P.submit()
-    local input=P.window.input
-    local txt=input:GetText():match("^%s*(.-)%s*$")
-    if txt=="" or (page==9 and not txt:match("^%d+%s+.+")) then
-        input:SetFocus()
-        print(page==9 and "Enter a price followed by an item, e.g. 1500 Boots." or "Enter a task first.")
-        return
-    end
-    input:SetText(""); input:ClearFocus()
-    run((page==9 and "gear " or "task ")..txt)
-    local n=page==9 and #P.d.goals or #P.d.tasks
-    scroll(n-4)
-end
 function P.setup()
-    local h=panel("ForeverPvPHUD",320,140)
+    local h=panel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
     h.ui=UI.canvas(h,true)
     P.place()
     h:SetScript("OnMouseUp",function(_,b)
         if b=="RightButton" then show(11) end
     end)
-    local f=panel("ForeverPvPWindow",992,642)
+    local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
-    f.specMenu=false
     f.slotMenu=false
     f.classMenu=false
     f.periodMenu=false
     f.characterMenu=false
     f:SetScript("OnHide",function()
-        if f.specMenu then f.specMenu:Hide() end
         if f.slotMenu then f.slotMenu:Hide() end
         if f.classMenu then f.classMenu:Hide() end
         if f.periodMenu then f.periodMenu:Hide() end
         if f.characterMenu then f.characterMenu:Hide() end
     end)
-    c=UI.canvas(f); f.ui=c
+    local body=CreateFrame("Frame",nil,f)
+    body:SetPoint("TOPLEFT",0,-profileHeight)
+    body:SetSize(dashboardWidth,642)
+    f.body=body
+    f.profileUI=UI.canvas(f,true)
+    c=UI.canvas(body); f.ui=c
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
-    if width and height then f:SetScale(math.min(1,(width-20)/992,(height-20)/642)) end
-    box(f,0,0,184,642,.063,.098,.161,1)
-    f.sourceRail=box(f,184,-56,200,586,.063,.098,.161,1)
+    if width and height then f:SetScale(math.min(1,(width-20)/dashboardWidth,(height-20)/(642+profileHeight))) end
+    box(f,0,0,184,642+profileHeight,.063,.098,.161,1)
+    f.rowSlider=false
+    f.sourceRail=box(body,184,0,232,642,.063,.098,.161,1)
     f.sourceRail:Hide()
     table.insert(UISpecialFrames,"ForeverPvPWindow")
-    local edit=CreateFrame("EditBox",nil,f)
-    f.input=edit
-    edit:SetPoint("TOPLEFT",X+25,-214); edit:SetSize(545,38)
-    edit:SetFontObject(ChatFontNormal); edit:SetAutoFocus(false); edit:EnableMouse(true)
-    edit:SetScript("OnEnterPressed",P.submit)
-    edit:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    edit:SetScript("OnReceiveDrag",function(self)
-        if page~=9 then return end
-        local kind,id=read(GetCursorInfo)
-        if kind=="item" and id then
-            self:SetText((self:GetText():match("^%s*(%d+)") or "0").." "..id)
-            self:HighlightText(0,self:GetText():find(" ")-1)
-            self:SetFocus()
-            ClearCursor()
-        end
-    end)
-    edit:Hide()
-    local search=CreateFrame("EditBox",nil,f)
-    f.search=search
-    search:SetPoint("TOPLEFT",X+201,-64)
-    search:SetSize(309,32)
-    search:SetFontObject(ChatFontNormal)
-    search:SetAutoFocus(false)
-    search:SetMaxLetters(80)
-    search:SetText("")
-    search:SetScript("OnTextChanged",function(self,user)
-        if not user or not gear then return end
-        gear.query=self:GetText():lower():match("^%s*(.-)%s*$")
-        gear.searching=gear.query~="" or (gear.slot or 1)>1
-        offset=0
-        P.refresh()
-    end)
-    search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
-    search:SetScript("OnEscapePressed",function() if gear then resetSearch(); offset=0; P.refresh() end end)
-    search:Hide()
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel",function(_,delta) if capacity then scroll(-delta) end end)
     minimapButton()
@@ -2038,35 +2267,22 @@ local function diagnostics()
         for _,k in ipairs(keys) do values[#values+1]=row[k] or 0 end
         out[#out+1]=table.concat(values,",")
     end
-    copyReport("Forever PvP 0.3.56  •  Performance per minute, newest first",out)
+    copyReport("Forever PvP 0.3.87  •  Performance per minute, newest first",out)
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)
     local cmd,arg=input:match("^(%S*)%s*(.-)%s*$")
     if cmd=="" then toggle()
     elseif cmd=="test" then
-        if P.d.live then print("Leave the battleground before previewing."); return end
-        local maps={di={"Darkspear Islands","Battle has begun"},ab={"Arathi Basin","Blacksmith defended", "1240 / 980"},av={"Alterac Valley","Tower Point assaulted"},wsg={"Warsong Gulch","Flag returned","2 / 1"}}
-        local a=maps[arg] or maps.wsg
-        P.preview={map=a[1],events={{text=a[2],at=time()}},duration=812,bars=a[3],killingBlows=8,honorableKills=42,deaths=3,damageDone=124820,healingDone=12460,honorGained=380,rp=90}
-        O.preview(P.preview)
-        P.view=2
-    elseif cmd=="live" then P.preview=nil; P.summary=nil; if not P.d.live then P.view=3 end
+        G.previewHUD(arg)
+    elseif cmd=="live" then return endPreview()
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
+    elseif cmd=="minimap" then P.resetMinimap()
     elseif cmd=="settings" then show(11)
-    elseif cmd=="roles" then
-        local out={"Time  Map  Player  Class  RawRole  UnitRole  Spec  Dmg  Heal  RecentDmg  RecentHeal  Role  Confidence  Source"}
-        local log=P.d.roleLog or {}
-        for i=#log,1,-1 do out[#out+1]=log[i] end
-        copyReport("Role changes • newest first",out)
     elseif cmd=="debug" then diagnostics()
     elseif cmd=="export" then export()
-    elseif cmd=="task" and arg~="" then table.insert(P.d.tasks,{name=arg}); show(10)
-    elseif cmd=="gear" then
-        local cost,name=arg:match("^(%d+)%s+(.+)$")
-        if cost then table.insert(P.d.goals,{name=name,item=UI.itemID(name),cost=tonumber(cost)}) end
-        show(9,{custom=true})
-    else print("/fpvp  •  hud, settings, test ab/wsg/av/di, live, session, gear <honor> <name>, task <name>, export, debug, roles") end
+    elseif cmd=="gear" then show(8)
+    else print("/fpvp  •  hud, settings, test ab/wsg/av/di, live, session, gear, export, debug") end
     P.render()
 end

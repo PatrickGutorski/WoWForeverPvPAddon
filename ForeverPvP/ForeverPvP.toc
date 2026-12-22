@@ -1,10 +1,9 @@
 ## Interface: 16001
 ## Title: Forever PvP
-## Notes: Adaptive battleground HUD, session analytics and PvP planner
-## Version: 0.3.56
+## Notes: Adaptive battleground HUD, session analytics and gear catalog
+## Version: 0.3.87
 ## SavedVariables: ForeverPvPDB
 Engine.lua
-Roles.lua
 Rewards.lua
 Widgets.lua
 Objectives.lua

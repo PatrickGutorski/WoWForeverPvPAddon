@@ -1,4 +1,4 @@
-# Forever PvP 0.3.56
+# Forever PvP 0.3.87
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
@@ -6,15 +6,17 @@ Use /reload after updating from 0.3.49. Restart WoW when updating from older ver
 
 ## First battle
 
-Use the character dropdown to the left of the time filter to browse saved profiles by faction. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Custom goals, Season, exports and live tracking always use the logged-in character.
+Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
 
-The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Each map shows its Mark of Honor count in your bags, excluding bank storage. Hover over the icon for the item tooltip. **Maps** lets you preview each illustrated battleground before you play it. Practice numbers stay out of your records. Click the X on a preview to return to live tracking.
+The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. **Maps** lets you preview each illustrated battleground before you play it. Practice numbers stay out of your records. Click the X on a preview to return to live tracking.
 
-**Battleground banners** on Overview and Maps show lifetime games, victories and win rate from the English WoW Statistics tab. Missing values appear as dashes. The period selector filters honor per hour, map history and personal bests. Rank points per hour uses battle time from completed matches with known rank points, including zero rewards. The gold bar shows points earned within your current standing and the total needed for the next one. Hover for reputation points and average queue time. Select a banner to see its history or preview the HUD when the selected period is empty and you are outside a match.
+**Overview** shows your last three battles and four battleground cards. Games, wins and win rates on the cards are lifetime statistics. The selected time range controls hourly rates, recent battles and the time estimate for the next rank. Honor per hour and battles per hour use matches with readable honor and positive duration. Rank points per hour includes completed matches with known rank gains, including zero. All three exclude queue time.
 
-Once you have results, choose a map or personal best to open the corresponding history or scoreboard. Select a scoreboard heading to sort, then select it again to reverse the order. Hover over players for damage and healing per minute of the full match. A dash means information is unavailable.
+**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics, match history or HUD preview. Players filters repeat appearances by map and relationship. Field log filters by event type and recent zone.
 
-On **Gear → My plan → Custom goals**, enter the honor price followed by an item ID or link. You can also drag an item from your bag into the field and fill in the price. Names that WoW cannot resolve have a placeholder. Hover over icons for native tooltips. Older match snapshots may show the base item without enchants. Season tasks and prices are entered manually.
+Once you have results, choose a map or personal best to open the corresponding history or scoreboard. Filter the scoreboard by team and use Back to return to the same list. Hover over players for damage and healing per minute of the full match. A dash means information is unavailable.
+
+Hover over item icons for game tooltips. Older match snapshots may show the base item without enchants.
 
 ## Session panel
 
@@ -22,16 +24,20 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 ## Controls
 
-Click the crossed swords on the minimap to open or close the journal. Right-click for settings. Drag the icon around the rim to save its position.
+Click the crossed swords on the minimap to open or close the journal. Right-click for settings. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
-Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid switches between **Small** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Previews open on Objectives and keep the live preference unchanged. Outside battle the two original sizes remain available.
+Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid switches between **Small** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battle the two original sizes remain available.
 
 - **Small** keeps the banner, clock, honor and optional reputation bar.
 - **Objectives** adds objective status, timers and predictions when available.
 
-After a match the expanded result remains for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
+**Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview below Settings or the HUD close button to exit.
+
+After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 
 ### Reading the objective panel
+
+Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Hover over a shortened name for the full objective and report.
 
 In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name.
 
@@ -49,7 +55,7 @@ Solid bars mean control. Filling bars are estimated capture times in minutes and
 
 - **Arathi Basin** tracks the five bases and estimates the race to 2,000. It assumes pending assaults finish uncontested and no new assaults occur. The hold target assumes all five bases are assigned immediately. Close races are flagged. The timer estimate uses the [Forever resource rate table](https://conquestcapped.com/guides/wow-forever/arathi-basin-battleground/). The HUD assumes Alliance on the left and Horde on the right when reading paired resource widgets.
 - **Darkspear Islands** shows the four [named bases](https://playermanual.com/games/world-of-warcraft/forever/pvp/darkspear-islands/) and center flag. The projection needs at least 25 seconds of stable resource observations. Ownership changes, gaps and large jumps restart sampling. Future [flag deliveries](https://worldofwarcraft.blizzard.com/en-us/news/24307308/) can shift the result.
-- **Warsong Gulch** tracks flags, estimated returns and resets. **Alterac Valley** shows the number of Alliance bunkers and Horde towers destroyed out of four per side. A plus means a minimum count, and a dash means unknown. The small score shows your losses first and enemy losses second. The Objectives view shows losses out of four below the banner. Your home objectives are on the left and enemy home objectives on the right. The colored bars show current control or the attacking faction. Snowfall Graveyard is shared. A muted cross marks a destroyed building. These maps do not have a predictable finish time from a resource rate.
+- **Warsong Gulch** tracks flags, estimated returns and resets. **Alterac Valley** shows the number of Alliance bunkers and Horde towers remaining out of four per side. Contested buildings count until destroyed. A plus means a minimum count, and a dash means unknown. The small score shows your remaining buildings first and enemy buildings second. The Objectives view shows remaining buildings out of four below the banner. Your home objectives are on the left and enemy home objectives on the right. The colored bars show current control or the attacking faction. Snowfall Graveyard is shared. A muted cross marks a destroyed building. These maps do not have a predictable finish time from a resource rate.
 
 The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-timers), [Forever BG](https://www.curseforge.com/wow/addons/forever-bg) and the [timer conventions of Forever Simple Battleground Timers](https://www.curseforge.com/wow/addons/forever-simple-battleground-timers). No additional addons are required.
 
@@ -59,15 +65,13 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 | /fpvp test ab | Preview Arathi Basin. Also accepts wsg, av or di. Preview stats aren't saved. |
 | /fpvp live | End preview or dismiss summary |
 | /fpvp hud | Toggle visibility |
-| /fpvp roles | Copy the last 240 role detection changes, including player names |
 | /fpvp settings | Scale, position, visibility, event diagnostics |
 | /fpvp session | Start a new session without clearing records |
-| /fpvp gear 1500 Boots | Add an item and your own estimated honor price |
-| /fpvp task Win three games | Add a manual seasonal goal |
+| /fpvp gear | Open the gear catalog |
 | /fpvp export | Select match CSV for copying |
 | /fpvp debug | Select the recent performance report for copying |
 
-Click a gear or task entry to complete it. Right-click removes it. In History click a match to see its roster. Open the top-right dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.
+In **Maps → Match history**, choose All battlegrounds or a map, then click a match to see its roster. Open the time range dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.
 
 ## Coverage
 
@@ -80,7 +84,7 @@ The client controls access to scores, player names, widgets, currencies and syst
 1. Check the loading message and all four map previews. Try changing scale and locking position.
 2. Queue, accept, check expansion, and compare the objective feed with the default UI.
 3. At match end stay on the scoreboard for six seconds. Compare winner, duration, personal numbers, currency changes and rank against Blizzard's panels.
-4. Leave, then /reload and confirm one History entry. Review Settings for unsupported events.
+4. Leave, then /reload and confirm one entry in Maps → Match history. Review Settings for unsupported events.
 
 Run luajit test.lua from the project root for the simulated checks. They don't validate the live API.
 
@@ -113,26 +117,24 @@ In the debug report, summaries counts historical summary builds and pages counts
 
 ## Team composition
 
-Click the crossed swords in the active battleground HUD. Select Role or Class and click a heading on either team to collapse or expand it on both sides. Each mode remembers its own collapsed groups. The totals always include hidden players.
-
-Hover over a player for the source, confidence and available score changes over the last minute. An asterisk marks estimates. Specializations and assignments take priority. Healing and damage patterns can be misleading, especially for tanks and players who heal themselves. The addon cannot distinguish healing targets from scoreboard totals.
-
-Recent reliable roles from completed matches are kept locally for up to seven days of reuse, capped at 1,000 identities per character. Players are matched by GUID or realm-qualified name and class. For older scoreboards, two strong healing performances with the same full name, class and faction can provide a low-confidence hint. Live evidence takes precedence. A history hint alone cannot renew itself.
-
-The local /fpvp roles report includes player names, available role and specialization fields, score totals and changes, and the decision source. Missing or restricted raw fields appear as nil. Review names before sharing.
+Click the crossed swords in the battleground HUD to compare Alliance and Horde by class. A +2 beside a class means that faction has two more players of that class. Select a class in the center to highlight its players. Click either class heading to collapse or expand both sides. Totals include collapsed groups. Scroll with the mouse wheel or drag the scrollbar to move both teams together.
 
 ## Battleground gear
 
-Select any battleground banner under Overview or Maps to open Statistics, Match history and Rewards. Rewards groups items by reputation and shows which tiers you have unlocked. Honor gear lists items that use the map’s marks. Alterac Valley also has a Quests section.
+Select a battleground card on Overview or a battleground in Maps to open Statistics and Match history. In Gear, Battlegrounds only list reputation and quest rewards. Open Gear → Honor & Ranks → Honor gear for purchases with no rank requirement, or All ranks for rank-gated purchases. Mark costs remain visible in both lists. Alterac Valley also has a Quests section.
 
-Open **Gear → Browse** to switch between battlegrounds and PvP ranks in the collapsible sidebar. Search by name or item ID, or select a slot to search the entire catalog. The class filter checks ranking sets, armor and weapon types. Select a specialization to narrow ranking sets while keeping compatible shared items. Classes with one shared set show All specs. Show all items temporarily bypasses the class and spec filters. Items with unavailable equipment metadata remain visible. Hover over item icons for game tooltips. Red costs exceed your current balance.
+Open **Gear** and expand **Honor & Ranks** or **Battlegrounds**. **All ranks** groups rewards by rank. **Epic sets** groups only rank-required epic pieces for the selected class by specialization. Rare prerequisites are listed in **Honor gear**. Classes with a shared set have one group. Honor gear and battleground rewards are grouped by equipment slot. Items without a known slot appear under Other. Click a rank, specialization or slot header to collapse or expand its items. Each character remembers these choices separately for each gear source.
 
-Item IDs, reputation requirements, seal upgrades and honor costs were checked against [DungeonJournal 3.0.14](https://www.curseforge.com/wow/addons/dungeonjournal/files/10479924). No other addon is required. The client supplies localized item names, icons and tooltips. DungeonJournal does not list prices for all reputation items. Opening a merchant records readable prices for catalog items locally per character. Check vendor means that a price has not been recorded. Recorded prices can vary with discounts and override the built-in reference values.
+Filter by equipment slot. Reset clears the slot, restores the character’s class and clears availability filters. Choosing a class or specialization automatically filters for compatible items. Hover over a class with an arrow to open its specialization menu. Click the class itself for all its specializations, or select **All classes** to clear the class restriction. **Affordable** requires known prices and sufficient balances. **Unlocked** checks known rank, level and reputation requirements. Neither filter assumes quest completion. Missing currencies appear beneath prices. Positive item-level differences are comparisons with equipped items, not recommendations. Offline profiles use equipment saved on logout. Settings → Gear preferences controls filter memory and item comparisons.
+
+Item IDs, reputation requirements, seal upgrades and honor costs were checked against [DungeonJournal 3.0.14](https://www.curseforge.com/wow/addons/dungeonjournal/files/10479924). No other addon is required. The client supplies localized item names, icons and tooltips. DungeonJournal does not list prices for all reputation items. Opening a merchant records readable prices for catalog items locally per character. Unknown prices appear blank. Recorded prices can vary with discounts and override the built-in reference values.
 
 ## Rank gear
 
-Open **Ranks** to start at your current rank. Expand PvP ranks to select any rank from 1 to 14. The selected character sets the faction and default class. Use the class dropdown to preview another class or All classes. Upgrade prices include the rare item and its seal.
+Open **PvP → Gear** to browse all fourteen ranks in one scrolling list. The selected character sets the faction and default class. Use the class dropdown to preview another class or All classes. Upgrade prices include the rare item and its seal.
 
-## My plan
+## Favorites
 
-Star an item in the browser or a map’s Rewards list to save it for the selected character. **Gear → My plan** shows requirements, missing honor and marks, and where to earn them. For the logged-in character, owned upgrade components reduce the remaining cost. Saved profiles cannot verify your inventory. Honor estimates use your best recorded map rate with at least five minutes of battle time and exclude queues. Existing manual goals are under **Custom goals**.
+Star items in Gear. Select **Favorites** above Reset to see the selected character’s full list. Selecting a filled star removes that item.
+
+The summary includes all starred items, even when filters hide some. Total uses full listed prices, including both components of an upgrade. Unpriced items are flagged and excluded. Missing compares those costs with your honor and marks. Each battleground’s marks are counted separately before adding up the shortages.

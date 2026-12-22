@@ -464,17 +464,16 @@ end
 local catalogs={}
 function R.browser(team,factions,markIDs,order)
     if catalogs[team] then return catalogs[team] end
-    local book={maps={},ranks={},all={},byID={}}
+    local book={maps={},ranks={},honor={},byID={}}
     local function add(group,e)
         if not book.byID[e.id] then
             book.byID[e.id]=e
-            book.all[#book.all+1]=e
         end
         group[#group+1]=book.byID[e.id]
     end
     for _,scene in ipairs(order) do
         local faction=factions[scene][team]
-        local groups={[10]={}}
+        local groups={}
         book.maps[scene]=groups
         for t=5,9 do
             local list=R.reputation[faction][t]
@@ -486,9 +485,13 @@ function R.browser(team,factions,markIDs,order)
                 end
             end
         end
+        -- A mark identifies the currency, not the reward source. Ranked
+        -- purchases are added by rankItems below, including seal upgrades.
         for _,r in ipairs(R.honor[faction]) do
-            add(groups[10],{id=r[1],scene=scene,rank=r[4],class=r[5],honor=r[2],
-                marks=r[3],mark=markIDs[scene],level=r[4]==0 and 55 or nil})
+            if r[4]==0 then
+                add(book.honor,{id=r[1],scene=scene,rank=0,class=r[5],honor=r[2],
+                    marks=r[3],mark=markIDs[scene],level=55})
+            end
         end
     end
     for rank=1,14 do
@@ -503,20 +506,29 @@ function R.browser(team,factions,markIDs,order)
             end
         end
     end
+    book.ranked,book.sets={},{}
+    for rank=1,14 do
+        for _,e in ipairs(book.ranks[rank]) do
+            book.ranked[#book.ranked+1]=e
+            if e.base and e.class and e.rank>0 then
+                local set=book.sets[e.class] or {}
+                book.sets[e.class]=set
+                set[#set+1]=e
+            end
+        end
+    end
     catalogs[team]=book
     return book
 end
 
--- Owned components only reduce the plan. Browsing always shows the full cost.
-function R.cost(d,e,owned)
+-- Upgrade totals include the rare item and its seal.
+function R.cost(d,e)
     local prices=d.gearPrices or {}
     local base=e.base or e
     local b=prices[base.id] or (base.honor and {honor=base.honor,mark=base.mark,marks=base.marks or 0})
     if not e.seal then return b end
     local seal=prices[e.seal[1]] or {honor=e.seal[3],marks=0}
-    local haveBase=owned and owned(base.id)
-    local haveSeal=owned and owned(e.seal[1])
-    local total={honor=0,marks=0,money=0,base=b,seal=seal,haveBase=haveBase,haveSeal=haveSeal}
+    local total={honor=0,marks=0,money=0,base=b,seal=seal}
     local function include(cost)
         total.honor=total.honor+cost.honor
         total.money=total.money+(cost.money or 0)
@@ -526,8 +538,8 @@ function R.cost(d,e,owned)
             total.marks=total.marks+cost.marks
         end
     end
-    if not haveBase then include(b) end
-    if not haveSeal then include(seal) end
+    include(b)
+    include(seal)
     return total
 end
 
@@ -557,3 +569,22 @@ family("Enhancement",{274196,274188,274181,274190,274194,274187,274182,274186,27
 family("Enhancement",{272647,272543,272489,272545,272625,272542,272497,272541,272485,272539,273352,272540,272488,272544,272609,272538})
 family("Elemental",{274178,274203,274197,274205,274179,274202,274215,274201,274193,274199,274225,274200,274195,274204,274176,274198})
 family("Elemental",{272486,273341,272648,273343,272487,273340,273353,273339,272617,273337,273372,273338,272636,273342,272484,273336})
+
+-- Sum catalog prices before applying display filters. Upgrades can have two currencies.
+function R.favoriteTotals(d,items)
+    local total={honor=0,marks=0,byMark={},unknown=0}
+    local function add(price)
+        total.honor=total.honor+price.honor
+        if price.marks>0 then
+            total.marks=total.marks+price.marks
+            total.byMark[price.mark]=(total.byMark[price.mark] or 0)+price.marks
+        end
+    end
+    for _,item in ipairs(items) do
+        local price=R.cost(d,item)
+        if price and price.base then add(price.base); add(price.seal)
+        elseif price then add(price)
+        elseif not item.quest then total.unknown=total.unknown+1 end
+    end
+    return total
+end

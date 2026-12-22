@@ -180,7 +180,7 @@ function UI:favorite(x,y,saved,click)
     local star=self:inventoryIcon(x,y,24,"Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
     star:SetDesaturated(not saved)
     star:SetAlpha(saved and 1 or .42)
-    self:hit(x,y,24,24,click,saved and "Remove from My plan" or "Save to My plan")
+    self:hit(x,y,24,24,click,saved and "Remove from Favorites" or "Add to Favorites")
 end
 function UI:item(x,y,size,key,slot,live,borderless)
     local id=UI.itemID(key)

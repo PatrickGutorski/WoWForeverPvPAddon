@@ -826,12 +826,11 @@ local function secureCall(m,node,x,y,w,h)
     s.toggle:ClearAllPoints()
     s.toggle:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",s.x,s.y)
     s.toggle:SetSize(w,h)
-    -- Keep the 26px hover target even with the smaller Valley artwork.
-    local inset=O.scene(m.map)=="Frost" and 2 or 0
+    local inset=2
     s.backing:ClearAllPoints()
     s.backing:SetPoint("CENTER")
     s.backing:SetSize(w-2*inset,h-2*inset)
-    s.glyph:SetSize(inset>0 and 14 or 19,inset>0 and 14 or 19)
+    s.glyph:SetSize(14,14)
     s.glyph:ClearAllPoints()
     s.glyph:SetPoint("CENTER",w>h and 8 or 0,0)
     if not s.symbol then
@@ -911,7 +910,7 @@ local function callButton(c,m,node,x,y,w,icon)
         (active.attempted and GetTime()-active.attempted>=1.5))
     local color=active and (active.confirmed and "mint" or missing and "red" or "gold") or "sub"
     local h=icon and 22 or 26
-    local inset=O.scene(m.map)=="Frost" and 2 or 0
+    local inset=2
     c:card(x+inset,y+inset,w-2*inset,h-2*inset,active and "active" or "raised")
     if icon then c:icon(icon,x+4,y+4,14,colors[node.state] or "dim") end
     local left=icon and 18 or 0
@@ -932,15 +931,20 @@ local function objectiveIcon(c,asset,x,y,tint,contested)
     c:icon(asset,x,y,15,tint)
     if contested then c:icon("Clock",x+11,y-3,9,"gold") end
 end
+O.hudWidth=368
+local innerWidth=O.hudWidth-24
+local columnWidth=(innerWidth-20)/2
+local rightColumn=O.hudWidth-12-columnWidth
+local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
 local function factionScore(c,x,y,side,value,progress,width)
-    width=width or 143
+    width=width or columnWidth
     c:label(x,y,width-60,22,side,13,colors[side])
     c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
     if progress~=nil then c:bar(x,y+24,width,3,progress,colors[side]) end
 end
 local function scoreHeader(c,m,scene,y,a,b)
     for _,side in ipairs({A,H}) do
-        local x=side==A and 12 or 165
+        local x=side==A and 12 or rightColumn
         local points=side==A and a or b
         local tint=colors[side]
         if scene=="Pines" then
@@ -964,10 +968,10 @@ local function scoreHeader(c,m,scene,y,a,b)
                     k=k+1
                 end
             end
-            if k==0 then c:label(x,y+30,143,23,"—",12,"dim") end
+            if k==0 then c:label(x,y+30,columnWidth,23,"—",12,"dim") end
         end
     end
-    c:art("Strip",12,y+57,296,1,"track",-2,.85)
+    c:art("Strip",12,y+57,innerWidth,1,"track",-2,.85)
     return y+65
 end
 local function nodeRow(c,m,n,y,icon)
@@ -988,33 +992,34 @@ local function nodeRow(c,m,n,y,icon)
     elseif n.state=="Carried" then status="Carried"
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
-    local split=169
+    local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
     local report=currentReport(n)
-    local bx=split+105-58-(n.ends and 50 or 0)
+    local bx=right-58-(n.ends and 50 or 0)
     local name=report and #n.name>14 and (shortNames[n.name] or n.name) or n.name
-    c:label(36,y,(report and bx-3 or split)-36,21,name,12)
-    c:label(report and 228 or split,y,report and 46 or 105,21,report and (not n.ends and "" or status=="Confirming" and "…" or status) or status,11,tint,"RIGHT")
-    c:bar(12,y+23,split+93,3,fill,tint)
-    callButton(c,m,n,282,y,26)
-    c:hit(11,y,split+95,28,nil,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
+    c:label(left,y,(report and bx-3 or split)-left,21,name,12,"white")
+    local statusX=report and right-46 or split
+    c:label(statusX,y,right-statusX,21,report and (not n.ends and "" or status=="Confirming" and "…" or status) or status,11,n.ends and "gold" or tint,"RIGHT")
+    c:bar(left,y+barTop,right-left,2,fill,tint)
+    callButton(c,m,n,right+buttonGap,y,buttonSize)
+    c:hit(11,y,right-10,buttonSize,nil,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
         or n.state=="Contested" and "Assault in progress. Start time unknown."
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
         or n.name.." • "..status)
     if report then badge(c,n,bx,y) end
-    return y+32
+    return y+rowStep
 end
 -- Group by home territory, so a change of control never moves a button.
 local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
 local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
     "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
-local function losses(m,side)
+local function remainingForts(m,side)
     local lost,unknown=0,0
     for j=1,4 do
         local state=m.nodes[homeRows[side][j]].state
         if state=="Destroyed" then lost=lost+1 elseif state=="Unknown" then unknown=unknown+1 end
     end
-    if unknown==4 then return "—",0 end
-    return tostring(lost)..(unknown>0 and "+" or ""),lost/4
+    if unknown==4 then return "—" end
+    return tostring(4-lost-unknown)..(unknown>0 and "+" or "")
 end
 local function valleySides(m)
     if (m.team or P.team)==1 then return A,H end
@@ -1023,51 +1028,51 @@ end
 function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
-    c:label(10,27,175,19,losses(m,own).." / "..losses(m,enemy),12,"gold")
-    c:hit(10,27,125,19,nil,"Fortifications destroyed • "..own.." / "..enemy.."|nEach side has four. + means some are unknown.")
+    c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
+    c:hit(10,27,125,19,nil,"Fortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
+-- Keep call targets stationary when a timer or report appears.
 local function avRow(c,m,index,x,y,w)
     local n=m.nodes[index]
     local destroyed=n.state=="Destroyed"
     local contested=n.state=="Contested"
     local tint=colors[n.side or n.state] or "dim"
     local report=not destroyed and currentReport(n)
-    local caption=contested and (n.ends and clock(n.ends-time()) or "Contested")
-    local compact=report or caption
+    local timer=contested and (n.ends and clock(n.ends-time()) or "…")
+    local width=w-buttonSize-buttonGap
+    local timerWidth=timer and 38 or 0
+    local reportWidth=report and 48 or 0
+    local nameWidth=width-timerWidth-reportWidth
     local text=avNames[index]
-    if compact and w<200 and #text>14 then text=shortNames[n.name] or text end
-    local tx=x+1
-    c:label(tx,y,w-28,compact and 13 or 26,text,11,destroyed and "dim" or contested and index~=12 and "gold" or "text")
-    if report then
-        c:label(tx,y+13,52,13,report.tag,10,"gold")
+    if nameWidth<80 then
+        text=({[1]="DB N",[2]="DB S",[7]="E FW",[8]="W FW",[9]="Aid",[15]="Relief"})[index] or shortNames[n.name] or text
     end
-    if caption then
-        c:label(tx+(report and 54 or 0),y+13,report and 56 or 104,13,caption,10,destroyed and "dim" or "gold")
+    c:label(x,y,nameWidth,21,text,11,destroyed and "dim" or "white")
+    if report then c:label(x+nameWidth,y,reportWidth,21,report.tag,10,"gold","CENTER") end
+    if timer then c:label(x+width-timerWidth,y,timerWidth,21,timer,11,"gold","RIGHT") end
+    if contested and n.ends then
+        c:bar(x,y+barTop,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
-    if contested and n.ends then c:bar(x,y+27,w-29,2,1-(n.ends-time())/n.span,tint) end
-    if destroyed then c:icon("Close",x+w-19,y+6,13,"dim")
-    else callButton(c,m,n,x+w-26,y,26) end
-    c:hit(x,y,w-27,28,nil,n.name.." • "..n.state..(n.side and " • "..n.side or "")..(report and "|n"..report.tip or ""))
+    local bx=x+w-buttonSize
+    if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
+    else callButton(c,m,n,bx,y,buttonSize) end
+    c:hit(x,y,width,buttonSize,nil,n.name.." • "..n.state..(n.side and " • "..n.side or "")..(report and "|n"..report.tip or ""))
 end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
-    local width=134
+    local width=columnWidth
+    local first=y+54
+    local snowfall=first+7*rowStep+30
     for col=0,1 do
         local side=col==0 and own or enemy
-        local x=col==0 and 12 or 320-12-width
-        local count=losses(m,side)
+        local x=col==0 and 12 or rightColumn
+        local count=remainingForts(m,side)
         factionScore(c,x,y,side,count=="—" and count or count.."/4",nil,width)
-        c:hit(x,y,width,23,nil,side..(col==0 and " • You" or " • Enemy").."|nFortifications destroyed. + means some are unknown.")
-        for i=1,4 do
-            local node=m.nodes[homeRows[side][i]]
-            local pos=x+2+(i-1)*29
-            local lost=node.state=="Destroyed"
-            objectiveIcon(c,lost and "Close" or "Tower",pos,y+28,colors[node.state] or "dim",node.state=="Contested")
-            c:hit(pos,y+24,22,23,nil,node.name.." • "..node.state)
-        end
-        c:art("Strip",x,y+51,width,1,"track",-2,.85)
+        c:hit(x,y,width,23,nil,side..(col==0 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
+        c:art("Strip",x,y+25,width,1,"track",-2,.85)
+        c:art("Strip",x,first+4*rowStep+1,width,1,"track",-2,.85)
         for j,index in ipairs(homeRows[side]) do
-            local top=y+60+(j-1)*30+(j>4 and 30 or 0)
+            local top=first-22+(j-1)*rowStep+(j>4 and 30 or 0)
             if j==1 or j==5 then
                 c:icon(j==1 and "Tower" or "Graveyard",x,top+3,13,"sub")
                 c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",11,"sub")
@@ -1075,10 +1080,10 @@ local function valley(c,m,y)
             avRow(c,m,index,x,top+22,width)
         end
     end
-    c:art("Strip",160,y+52,1,269,"track",-2,.75)
+    c:art("Strip",O.hudWidth/2,y+26,1,snowfall-(y+26)-1,"track",-2,.75)
     -- Snowfall belongs to neither home column. Use the same plain row.
-    avRow(c,m,12,12,y+322,296)
-    return y+352
+    avRow(c,m,12,12,snowfall,innerWidth)
+    return snowfall+rowStep
 end
 function O.draw(c,m,y)
     local scene=prepare(m)
@@ -1099,21 +1104,21 @@ function O.draw(c,m,y)
         local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
         local tint=result=="Win" and "mint" or result=="Loss" and "red" or "gold"
         if result then text=result.."  "..clock(seconds) end
-        c:card(12,y+3,296,23,"raised")
+        c:card(12,y+3,innerWidth,23,"raised")
         c:icon("Clock",18,y+7,15,tint)
         c:label(40,y+3,80,23,"Estimate",12,"sub")
-        c:label(125,y+3,175,23,text,13,tint,"RIGHT")
-        c:hit(12,y+3,296,23,nil,reason or "A forecast needs both scores and enough information about the battle.")
+        c:label(125,y+3,223,23,text,13,tint,"RIGHT")
+        c:hit(12,y+3,innerWidth,23,nil,reason or "A forecast needs both scores and enough information about the battle.")
         y=y+28
         if needed then
             local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
             local action=own>=needed and "Hold " or "Aim for "
-            c:label(12,y,296,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
-            c:hit(12,y,296,22,nil,"Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target.")
+            c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
+            c:hit(12,y,innerWidth,22,nil,"Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target.")
             y=y+24
         end
     elseif scene=="Pines" and a and b and math.max(a,b)==2 then
-        c:label(12,y,296,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
+        c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
         y=y+24
     end
     return y

@@ -105,17 +105,39 @@ function P.startSession()
     wallet()
 end
 
+local slots,invites={},{}
 local function queue()
-    P.queues={}
+    local now=time()
+    local previous=slots
+    slots,P.queues={},{}
+    for map,q in pairs(invites) do
+        if now-q.at>=120 then invites[map]=nil end
+    end
     for i=1,read(GetMaxBattlefieldID) or 3 do
         local status,name=read(GetBattlefieldStatus,i)
         if status=="queued" or status=="confirm" then
-            local waited=read(GetBattlefieldTimeWaited,i)
+            local ready=status=="confirm"
+            local q=previous[i]
+            if not q or q.map~=name or (q.ready and not ready) then
+                q={map=name or "Queue",started=now}
+            end
+            -- The client can clear the timer at confirmation. Freeze the
+            -- elapsed wait on the first invite, excluding time spent deciding.
+            if not q.ready then
+                local waited=read(GetBattlefieldTimeWaited,i)
+                if waited and waited>0 then
+                    q.started=math.min(q.started,now-waited/1000)
+                end
+                local elapsed=now-q.started
+                q.wait=elapsed>0 and elapsed or nil
+                q.ready=ready
+            end
             local estimate=read(GetBattlefieldEstimatedWaitTime,i)
-            local q={map=name or "Queue",ready=status=="confirm",wait=waited and waited/1000,
-                estimate=estimate and estimate>0 and estimate/1000 or nil}
+            q.estimate=estimate and estimate>0 and estimate/1000 or nil
+            slots[i]=q
             table.insert(P.queues,q)
-            if q.ready then P.invite=q; q.at=time() end
+            if ready then q.at=now; invites[q.map]=q
+            else invites[q.map]=nil end
         end
     end
 end
@@ -195,13 +217,13 @@ end
 local function begin(map,id)
     local d=P.d
     local duration=read(api.GetActiveMatchDuration)
-    local invite=P.invite
+    local invite=invites[map]
     local m={map=map,instance=id,at=time(),gear={},level=UnitLevel("player"),
         group=GetNumGroupMembers(),startRP=d.rp,startHonor=d.honor,startGain=P.earnedRP,startEarned=P.earned,gainSession=P.start,observedDeaths=0,events={},
         entryRank=P.rank,entryStep=P.step,entryLimit=P.threshold,
         opening=duration==0,joinedLate=duration and duration>60 or nil}
     if invite and time()-invite.at<120 and invite.map==map then m.wait=invite.wait end
-    P.invite=nil
+    invites[map]=nil
     m.links={}
     for i=1,19 do
         m.gear[i]=read(GetInventoryItemID,"player",i)
@@ -360,8 +382,7 @@ local function personal(m,final,updated)
                 local rank=(own and P.rank) or field(row,"honorRank") or field(row,"pvpRank")
                 if type(rank)~="number" or rank<1 or rank>14 then rank=nil end
                 roster[#roster+1]={side=side,guid=id,name=n or (own and name) or "—",own=own,
-                    rank=rank,level=level,class=field(row,"classToken"),role=field(row,"roleAssigned"),
-                    spec=field(row,"talentSpec"),damage=field(row,"damageDone"),healing=field(row,"healingDone")}
+                    rank=rank,level=level,class=field(row,"classToken")}
             end
             if own or final then
                 local r={}
@@ -390,7 +411,6 @@ local function personal(m,final,updated)
                 if not p.rank and type(p.level)=="number" and p.level>=1 and p.level<=14 then p.rank=p.level end
             end
         end
-        P.roles.update(m,roster)
         P.teamMatch,P.teamRows=m,roster
     end
     if name then P.d.displayName=fullName(name,player.name) or P.d.displayName end
@@ -512,7 +532,6 @@ local function finish(winner,elapsed,abandoned)
         capture(m)
         P.completed=m
     end
-    P.roles.finish(m,abandoned)
     d.live=nil
     bounded(d.matches,m,2000)
     local older=d.matches[#d.matches-100]
@@ -618,7 +637,7 @@ local function login()
     P.guid=read(UnitGUID,"player")
     P.key=UnitName("player").."-"..GetRealmName()
     local chars=P.db.characters
-    chars[P.key]=chars[P.key] or {matches={},log={},goals={},tasks={}}
+    chars[P.key]=chars[P.key] or {matches={},log={},favorites={}}
     P.d=chars[P.key]
     P.d.displayName=characterName(UnitName("player"),P.d)
     logMinute()

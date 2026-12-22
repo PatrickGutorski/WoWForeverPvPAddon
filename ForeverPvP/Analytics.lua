@@ -22,13 +22,14 @@ local function fresh(cache,now)
     return cache and now>=cache.at and (not cache.expires or now<cache.expires)
 end
 local function totals()
-    return {w=0,l=0,n=0,h=0,sec=0,rp=0,rpSec=0,k=0,hk=0,d=0,played=0,wait=0,q=0,matches={}}
+    return {w=0,l=0,n=0,h=0,sec=0,timed=0,rp=0,rpSec=0,k=0,hk=0,d=0,played=0,wait=0,q=0,matches={}}
 end
 local function add(s,m)
     s.n=s.n+1
     s.matches[s.n]=m
     if m.result=="Win" then s.w=s.w+1 elseif m.result=="Loss" then s.l=s.l+1 end
     if m.honorGained and m.duration and m.duration>0 then
+        s.timed=s.timed+1
         s.h=s.h+m.honorGained; s.sec=s.sec+m.duration
     end
     -- Rank points are awarded on completion. Include zero rewards, but
@@ -37,7 +38,7 @@ local function add(s,m)
         s.rp=s.rp+m.rp
         s.rpSec=s.rpSec+m.duration
     end
-    if m.wait then s.wait=s.wait+m.wait; s.q=s.q+1 end
+    if m.wait and m.wait>0 then s.wait=s.wait+m.wait; s.q=s.q+1 end
     if m.killingBlows and m.honorableKills and m.deaths then
         s.k=s.k+m.killingBlows; s.hk=s.hk+m.honorableKills; s.d=s.d+m.deaths; s.played=s.played+1
     end
@@ -137,7 +138,11 @@ function A.changed(m)
     end
     if changed then summaries={}
     elseif not samePlayers(last.rows,m.rows) then
-        for _,s in pairs(summaries) do s.players=nil end
+        for _,s in pairs(summaries) do
+            s.players=nil
+            local map=s.byMap[m.map]
+            if map then map.players=nil end
+        end
     end
     last.match,last.rows=m,m.rows
     A.detailRevision=(A.detailRevision or 0)+1
