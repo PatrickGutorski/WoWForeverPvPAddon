@@ -1051,8 +1051,7 @@ local function scoreHeader(c,m,scene,y,a,b)
             if k==0 then c:label(x,y+30,columnWidth,23,"—",12,"dim") end
         end
     end
-    c:art("Strip",12,y+57,innerWidth,1,"track",-2,.85)
-    return y+65
+    return y+54
 end
 local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
@@ -1197,6 +1196,8 @@ function O.draw(c,m,y,scoreOnly)
     end
     y=scoreHeader(c,m,scene,y,a,b)
     if scoreOnly then return y end
+    c:art("Strip",12,y+3,innerWidth,1,"track",-2,.85)
+    y=y+11
     if scene=="Frost" then return inlineAnnouncements(c,m,valley(c,m,y)) end
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i),resource)

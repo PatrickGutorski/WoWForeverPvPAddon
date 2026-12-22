@@ -1945,6 +1945,13 @@ do
             end
             assert(centered,"Missing centered HUD divider")
             assert(P.view==(i==5 and 1 or i==6 and 4 or i>=11 and 3 or 2))
+            if i==6 or i==7 then
+                local divider=false
+                for _,t in ipairs(P.hud.ui.pools.tex) do
+                    if t.visible and t.width==O.hudWidth-24 and t.height==1 then divider=true end
+                end
+                assert(divider==(i==7),map.." score divider")
+            end
             if i==6 then
                 assert(shown("Alliance") and shown("Horde") and not shown("Estimate"))
                 assert(not shown(P.preview.nodes[1].name) and not shown("Bunkers") and not shown("Announcements"))
