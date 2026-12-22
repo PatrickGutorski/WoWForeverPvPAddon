@@ -826,6 +826,13 @@ C_MajorFactions={GetMajorFactionData=const(rank)}
 local balance=0
 C_CurrencyInfo.GetCurrencyInfo=function(id) return {quantity=id==1792 and points or balance} end
 GetBattlefieldStatus=function(i) if i==1 then return "confirm","Alterac Valley" end end
+local function announcementCount()
+    local count=0
+    for _,l in ipairs(P.hud.ui.pools.text) do
+        if l.visible and l.x==319 and l.text:match("^%d+s$") then count=count+1 end
+    end
+    return count
+end
 local function shown(text)
     for _,l in ipairs(P.hud.ui.pools.text) do
         if l.visible and l.text==text then return true end
@@ -1355,7 +1362,7 @@ do
     assert(buttons["DB North"].rgb=="839bb9" and buttons["Tower Point"].rgb=="ffffff")
     assert(O.report(game,"TP 2 incoming","Scout"))
     P.render()
-    assert(shown("2 incoming") and shown("TEAM ANNOUNCEMENTS") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
+    assert(shown("2 incoming") and shown("Team announcements") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
     game.team=1; P.render()
     assert(shown("Alliance") and shown("Horde"))
     P.view=1; P.render()
@@ -1545,10 +1552,10 @@ do
     end
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
-        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"TEAM ANNOUNCEMENTS","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
+        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"Team announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
             click(nil,556+(j-1)*149,-153-(i-1)*33)
             assert(P.window:IsShown() and buttons["End preview"].visible)
-            assert((shown("4 active") or false)==(i==6 or i==7),map)
+            assert((announcementCount()==4)==(i==6 or i==7),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
             assert(P.view==(i==5 and 1 or i>=10 and 3 or 2))
             if i>=10 then
@@ -1572,23 +1579,28 @@ do
     end
     P.cfg.showAnnouncements=false
     click(nil,556,-153-6*33)
-    assert(shown("4 active") and not P.cfg.showAnnouncements)
+    assert(announcementCount()==4 and not P.cfg.showAnnouncements)
     local oldTime=GetTime
     local start=GetTime and GetTime() or time()
     GetTime=function() return start+10 end
     P.render()
-    assert(shown("4 active") and shown("10s") and not P.cfg.showAnnouncements)
+    assert(announcementCount()==4 and shown("10s") and not P.cfg.showAnnouncements)
     GetTime=oldTime
     click("Gameplay HUD")
     local function toggleCalls()
-        click(nil,buttons["Team announcements"].x-58,buttons["Team announcements"].y+4)
+        for _,label in ipairs(P.window.ui.pools.text) do
+            if label.visible and label.text=="Team announcements" then
+                return click(nil,label.x-58,label.y+4)
+            end
+        end
+        error("Missing announcements setting")
     end
     toggleCalls()
-    assert(P.cfg.showAnnouncements and shown("4 active"))
+    assert(P.cfg.showAnnouncements and announcementCount()==4)
     toggleCalls()
-    assert(not shown("TEAM ANNOUNCEMENTS"))
+    assert(not shown("Team announcements"))
     toggleCalls()
-    assert(shown("4 active") and not shown("8 active"))
+    assert(announcementCount()==4 and not shown("4 active"))
     cmd("live")
     cmd("settings")
     click("Gameplay HUD")
@@ -1647,19 +1659,21 @@ local function press(name,btn)
 end
 cmd("test ab")
 assert(shown("1240") and shown("980") and shown("Win  07:36"))
-assert(shown("4 active") and shown("10s") and shown("8s") and shown("5s") and shown("2s"))
-assert(shown("Kira") and shown("On my way") and shown("Clear") and shown("Attack"))
+assert(announcementCount()==4 and shown("10s") and shown("8s") and shown("5s") and shown("2s"))
+assert(buttons["Team announcements"].y<buttons["Estimate"].y)
+assert(not shown("4 active") and not shown("Kira") and not shown("Thorn"))
+assert(shown("On my way") and shown("Clear") and shown("Attack"))
 advance(2); P.render()
-assert(shown("3 active") and not shown("Rowan") and shown("8s"))
+assert(announcementCount()==3 and not shown("Rowan") and shown("8s"))
 advance(7); P.render()
-assert(shown("1 active") and shown("1s") and shown("Kira"))
+assert(announcementCount()==1 and shown("1s") and shown("3 incoming"))
 advance(1); P.render()
-assert(not shown("TEAM ANNOUNCEMENTS"))
+assert(not shown("Team announcements"))
 cmd("test ab")
-assert(shown("4 active"))
+assert(announcementCount()==4)
 P.cfg.showAnnouncements=false
 cmd("test ab")
-assert(not shown("TEAM ANNOUNCEMENTS"))
+assert(not shown("Team announcements"))
 P.cfg.showAnnouncements=true
 press("Farm")
 advance(1)
@@ -1810,7 +1824,7 @@ local match=P.d.live
 P.cfg.showAnnouncements=false
 assert(not O.report(match,"Farm 3 incoming","Scout"))
 P.render()
-assert(not shown("TEAM ANNOUNCEMENTS"))
+assert(not shown("Team announcements"))
 P.cfg.showAnnouncements=true
 -- Common addon messages go through the same instance-chat path as typed calls.
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm 3 incoming.","Scout")
@@ -1818,7 +1832,7 @@ advance(.21)
 assert(shown("3 incoming"))
 event("CHAT_MSG_INSTANCE_CHAT_LEADER","BG Defender: On my way to Farm.","Helper")
 advance(.21)
-assert(shown("3 incoming") and shown("On my way") and shown("Helper"))
+assert(shown("3 incoming") and shown("On my way") and not shown("Helper"))
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm is safe.","Scout")
 advance(.21)
 assert(shown("3 incoming") and shown("Clear"))
@@ -1852,9 +1866,9 @@ advance(.21)
 assert(shown("4 incoming") and not shown("7 incoming"))
 assert(shown("10s") and shown("8s") and buttons["4 incoming"].y>buttons["5+ incoming"].y)
 advance(8); P.render()
-assert(shown("1 active") and shown("2s") and not shown("3 incoming"))
+assert(announcementCount()==1 and shown("2s") and not shown("3 incoming"))
 advance(2); P.render()
-assert(not shown("4 incoming") and not shown("TEAM ANNOUNCEMENTS"))
+assert(not shown("4 incoming") and not shown("Team announcements"))
 locked=true
 match.nodes[1].state="Horde"
 P.render()

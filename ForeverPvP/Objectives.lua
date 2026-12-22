@@ -735,7 +735,7 @@ end
 local function announcementsEnabled(m)
     return P.cfg.showAnnouncements~=false or (m==P.preview and m.debugAnnouncements)
 end
-function O.report(m,text,author,sampleAge)
+function O.report(m,text,_,sampleAge)
     if not announcementsEnabled(m) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
@@ -745,9 +745,8 @@ function O.report(m,text,author,sampleAge)
         local now=GetTime and GetTime() or time()
         local list=activeReports(m,now) or {}
         reports[m]=list
-        author=author or "Teammate"
-        list[#list+1]={expires=now+lifetime-(sampleAge or 0),name=node.name,tag=tag,tint=tint or "gold",author=author,
-            tip=node.name.." • "..author.."|n"..text}
+        list[#list+1]={expires=now+lifetime-(sampleAge or 0),name=node.name,tag=tag,tint=tint or "gold",
+            tip=node.name.."|n"..text}
         return true
     end
     if scene=="Pines" then
@@ -1105,17 +1104,15 @@ local function announcements(c,m,y)
     if not list or #list==0 then return y end
     c:card(12,y,innerWidth,32+#list*24)
     c:icon("Call",20,y+7,14,"sub")
-    c:label(40,y,210,28,"TEAM ANNOUNCEMENTS",11,"white")
-    c:label(250,y,98,28,#list.." active",11,"sub","RIGHT")
+    c:label(40,y,300,28,"Team announcements",12,"white")
     y=y+28
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
-        local name=#r.name>12 and shortNames[r.name] or r.name
+        local name=#r.name>17 and shortNames[r.name] or r.name
         c:art("Tile",20,y+4,2,16,r.tint,-1)
-        c:label(28,y,88,24,name,12,"white")
-        c:label(118,y,98,24,r.tag,12,r.tint)
-        c:label(218,y,68,24,r.author,11,"sub")
+        c:label(28,y,128,24,name,12,"white")
+        c:label(162,y,116,24,r.tag,12,r.tint)
         c:bar(288,y+11,30,2,remaining/lifetime,r.tint)
         c:label(319,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
         c:hit(12,y,innerWidth,24,nil,r.tip)
@@ -1138,7 +1135,6 @@ function O.draw(c,m,y)
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i))
     end
-    y=announcements(c,m,y)
     if resource then
         local result,seconds,reason,needed=O.forecast(m,a,b)
         local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
@@ -1161,7 +1157,7 @@ function O.draw(c,m,y)
         c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
         y=y+24
     end
-    return y
+    return announcements(c,m,y)
 end
 
 -- Seed once, oldest first, so practice uses the normal countdown and expiry.
@@ -1175,10 +1171,10 @@ function O.previewAnnouncements(m)
     }
     local calls=samples[O.scene(m.map)]
     if not calls then return end
-    O.report(m,calls[1],"Rowan",8)
-    O.report(m,calls[2],"Luna",5)
-    O.report(m,calls[3],"Thorn",2)
-    O.report(m,calls[4],"Kira",0)
+    O.report(m,calls[1],nil,8)
+    O.report(m,calls[2],nil,5)
+    O.report(m,calls[3],nil,2)
+    O.report(m,calls[4],nil,0)
 end
 
 function O.preview(m)
