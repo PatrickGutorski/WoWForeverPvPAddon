@@ -8,11 +8,11 @@ Use /reload after updating from 0.3.49. Restart WoW when updating from older ver
 
 Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
 
-The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. **Maps** lets you preview each illustrated battleground before you play it. Practice numbers stay out of your records. Click the X on a preview to return to live tracking.
+The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. **Settings → Gameplay HUD → Practice view** opens Arathi Basin. With team announcements enabled, four sample calls count down from 10, 8, 5 and 2 seconds. Restart practice to replay them. Practice numbers stay out of your records. Click the X on a preview to return to live tracking.
 
 **Overview** shows your last three battles and four battleground cards. Games, wins and win rates on the cards are lifetime statistics. The selected time range controls hourly rates, recent battles and the time estimate for the next rank. Honor per hour and battles per hour use matches with readable honor and positive duration. Rank points per hour includes completed matches with known rank gains, including zero. All three exclude queue time.
 
-**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics, match history or HUD preview. Players filters repeat appearances by map and relationship. Field log filters by event type and recent zone.
+**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics or match history. Players filters repeat appearances by map and relationship. Field log filters by event type and recent zone.
 
 Once you have results, choose a map or personal best to open the corresponding history or scoreboard. Filter the scoreboard by team and use Back to return to the same list. Hover over players for damage and healing per minute of the full match. A dash means information is unavailable.
 
@@ -31,7 +31,7 @@ Drag the HUD to move it. Right-click its background for settings or select the g
 - **Small** keeps the banner, clock, honor and optional reputation bar.
 - **Objectives** adds objective status, timers and predictions when available.
 
-**Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview below Settings or the HUD close button to exit.
+**Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Objectives includes sample team announcements. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview below Settings or the HUD close button to exit.
 
 After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 

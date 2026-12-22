@@ -111,6 +111,8 @@ P.cfg.bgView=3
 local height=P.hud.h
 do
     local bar=P.UI.bar
+    local announcements=P.cfg.showAnnouncements
+    P.cfg.showAnnouncements=false
     for _,scene in ipairs({"ab","av","di","wsg"}) do
         local checked,centers=0,{}
         function P.UI:bar(x,y,w,h,...)
@@ -138,6 +140,7 @@ do
         end
     end
     P.UI.bar=bar
+    P.cfg.showAnnouncements=announcements
 end
 for _,c in ipairs({"live","gear","settings",""}) do cmd(c) end
 assert(#P.d.matches==0 and P.d.tasks==nil)
@@ -429,6 +432,7 @@ do
                 nav(page)
                 for _,map in ipairs({"Warsong Gulch","Arathi Basin","Alterac Valley","Darkspear Islands"}) do
                     banner(map)
+                    assert(not onCard("Preview HUD"))
                     assert(onCard("Statistics") and onCard(map) and onCard("Personal bests"))
                     press("Match history")
                     assert(not onCard("Rewards") and not onCard("Friendly"))
@@ -1514,6 +1518,7 @@ do
         for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
             click(nil,556+(j-1)*149,-153-(i-1)*36)
             assert(P.window:IsShown() and buttons["End preview"].visible)
+            assert((shown("4 active") or false)==(i==6),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
             assert(P.view==(i==5 and 1 or i>=9 and 3 or 2))
             if i>=9 then
@@ -1593,6 +1598,20 @@ local function press(name,btn)
 end
 cmd("test ab")
 assert(shown("1240") and shown("980") and shown("Win  07:36"))
+assert(shown("4 active") and shown("10s") and shown("8s") and shown("5s") and shown("2s"))
+assert(shown("Kira") and shown("On my way") and shown("Clear") and shown("Attack"))
+advance(2); P.render()
+assert(shown("3 active") and not shown("Rowan") and shown("8s"))
+advance(7); P.render()
+assert(shown("1 active") and shown("1s") and shown("Kira"))
+advance(1); P.render()
+assert(not shown("TEAM ANNOUNCEMENTS"))
+cmd("test ab")
+assert(shown("4 active"))
+P.cfg.showAnnouncements=false
+cmd("test ab")
+assert(not shown("TEAM ANNOUNCEMENTS"))
+P.cfg.showAnnouncements=true
 press("Farm")
 advance(1)
 assert(#messages==0)
@@ -1600,7 +1619,10 @@ cmd("live")
 bg=true
 local function practice(code)
     P.d.live=nil
+    local announcements=P.cfg.showAnnouncements
+    P.cfg.showAnnouncements=false
     cmd("test "..code)
+    P.cfg.showAnnouncements=announcements
     P.d.live=P.preview; P.preview=nil; P.d.live.instance=select(8,GetInstanceInfo())
     P.render()
 end

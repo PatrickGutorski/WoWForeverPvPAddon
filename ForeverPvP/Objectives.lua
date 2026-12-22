@@ -732,7 +732,7 @@ local function flagReport(m,s)
     local alliance=(carrier=="efc")==(team==1)
     return m.nodes[alliance and 1 or 2],carrier:upper().." "..label
 end
-function O.report(m,text,author)
+function O.report(m,text,author,sampleAge)
     if P.cfg.showAnnouncements==false or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
@@ -743,7 +743,7 @@ function O.report(m,text,author)
         local list=activeReports(m,now) or {}
         reports[m]=list
         author=author or "Teammate"
-        list[#list+1]={expires=now+lifetime,name=node.name,tag=tag,tint=tint or "gold",author=author,
+        list[#list+1]={expires=now+lifetime-(sampleAge or 0),name=node.name,tag=tag,tint=tint or "gold",author=author,
             tip=node.name.." • "..author.."|n"..text}
         return true
     end
@@ -1141,6 +1141,22 @@ function O.draw(c,m,y)
         y=y+24
     end
     return y
+end
+
+-- Seed once, oldest first, so practice uses the normal countdown and expiry.
+function O.previewAnnouncements(m)
+    local samples={
+        Basin={"GM clear","Attack Farm","OMW ST","ST 3 incoming"},
+        Frost={"SPGY clear","Attack TP","OMW IWB","IWB 3 incoming"},
+        Isles={"Camp clear","Attack SC","OMW AT","AT 3 incoming"},
+        Pines={"A flag clear","FC mid","EFC our GY","A flag 3 incoming"},
+    }
+    local calls=samples[O.scene(m.map)]
+    if not calls then return end
+    O.report(m,calls[1],"Rowan",8)
+    O.report(m,calls[2],"Luna",5)
+    O.report(m,calls[3],"Thorn",2)
+    O.report(m,calls[4],"Kira",0)
 end
 
 function O.preview(m)

@@ -918,12 +918,6 @@ local function mapDetail()
             c:label(x+10,408,w-20,21,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
             c:label(x+10,430,w-20,30,digits(best[k]),17,"gold")
         end
-        if not profile and not P.d.live then
-            c:button(X,486,140,32,"Preview HUD",function()
-                run("test "..({Frost="av",Pines="wsg",Basin="ab",Isles="di"})[scene])
-                P.window:Hide()
-            end)
-        end
     end
 end
 local slots={"All slots","Head","Shoulders","Chest","Wrists","Hands","Waist","Legs","Feet","Neck","Back","Rings","Trinkets","Weapons","Off-hand","Other"}
@@ -1544,6 +1538,7 @@ function G.previewHUD(arg,state)
         m.previewSeconds=m.estimatedStart and 60 or state=="Countdown" and 45 or state=="Starting" and 8 or nil
     else
         O.preview(m)
+        if not state or state=="Objectives" then O.previewAnnouncements(m) end
         if state=="AFK" then m.warning="AFK est. 00:45"
         elseif state=="Inactive" then m.warning="PvP! 00:20"
         elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
