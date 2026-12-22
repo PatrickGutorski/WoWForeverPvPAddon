@@ -769,7 +769,7 @@ local function addReport(m,row,age)
         for i=#list,1,-1 do
             local prior=list[i]
             if prior.expires<now+lifetime-2 then break end
-            if prior.game and prior.tag==row.tag then return end
+            if prior.game and prior.tag==row.tag then return false end
         end
     end
     row.expires=now+lifetime-(age or 0)
@@ -777,18 +777,21 @@ local function addReport(m,row,age)
     reports[m]=list
 end
 local function gameReport(m,text,summary,side,age)
-    addReport(m,{game=true,tag=summary or text,tint=colors[side] or "mint",tip="Game|n"..text},age)
+    return addReport(m,{game=true,tag=summary or text,tint=colors[side] or "mint",tip="Game|n"..text},age)
 end
 function O.message(m,event,text,summary)
     local name,action,side=objectiveMessage(m,event,text)
     if name then
-        P.speakCall(m,"gameVoice",name,action)
         local label=#name>14 and shortNames[name] or name
         summary=action and label.." • "..action or name
     elseif not summary and not event:find("CHAT_MSG_BG_SYSTEM",1,true) then
         return
     end
-    gameReport(m,text,summary,side)
+    local duplicate=gameReport(m,text,summary,side)==false
+    if not (duplicate and P.cfg.pingOnly) then
+        if name then P.speakCall(m,"gameVoice",name,action)
+        elseif P.cfg.pingOnly then P.speakCall(m,"gameVoice","Ping") end
+    end
     return true
 end
 function O.report(m,text,_,sampleAge)

@@ -9,6 +9,7 @@ local function clipPath(selected,word)
     local level=P.cfg.voiceVolume or 100
     local folder="Interface\\AddOns\\"..addon.."\\Media\\Voices\\"
     local file=selected.."\\"..word:lower():gsub("[^a-z0-9]","")
+    if word=="Ping" then file="ping" end
     if level==100 then return folder..file..".wav" end
     return folder..level.."\\"..file..".ogg"
 end
@@ -21,7 +22,7 @@ end
 local function playNext()
     local call=queue[1]
     if not call then busy=false; return end
-    if P.cfg.voiceVolume==0 or P.lineMuted(call.scene,call.name,call.action)
+    if P.cfg.pingOnly or P.cfg.voiceVolume==0 or P.lineMuted(call.scene,call.name,call.action)
         or call.match~=(P.preview or P.d.live) or call.match.result or not P.cfg[call.category]
         or (call.index==1 and time()-call.at>=10) then
         table.remove(queue,1)
@@ -42,7 +43,13 @@ local function enqueue(m,category,name,action,words)
     if P.cfg.voiceVolume==0 then return end
     local selected=voice()
     local scene=P.objectives.scene(m.map)
-    if P.lineMuted(scene,name,action) then return end
+    if scene and P.lineMuted(scene,name,action) then return end
+    if P.cfg.pingOnly then
+        if m==(P.preview or P.d.live) and not m.result then
+            PlaySoundFile(clipPath(selected,"Ping"),"SFX")
+        end
+        return
+    end
     -- Prefer a single recording so the speaker can carry intonation across the call.
     local phrase=table.concat(words," ")
     if P.voiceClips[selected][phrase] then
@@ -83,6 +90,7 @@ local previewID,previewHandle=0,nil
 local function previewWords(words)
     previewID=previewID+1
     local id=previewID
+    if P.cfg.pingOnly then words={"Ping"} end
     if previewHandle and StopSound then StopSound(previewHandle) end
     previewHandle=nil
     if audioSetting("Sound_EnableAllSound")==0 then
@@ -98,14 +106,14 @@ local function previewWords(words)
         return
     end
     if P.cfg.voiceVolume==0 then
-        print("Forever PvP • Raise Voice volume to hear the sample.")
+        print("Forever PvP • Raise Announcement volume to hear the sample.")
         return
     end
     local selected=voice()
     local phrase=table.concat(words," ")
     if P.voiceClips[selected][phrase] then words={phrase} end
     local function play(index)
-        if id~=previewID or P.cfg.voiceVolume==0 then return end
+        if id~=previewID or P.cfg.voiceVolume==0 or (P.cfg.pingOnly and words[1]~="Ping") then return end
         local word=words[index]
         local ok,handle
         if PlaySoundFile then ok,handle=PlaySoundFile(clipPath(selected,word),"SFX") end
@@ -114,6 +122,7 @@ local function previewWords(words)
             return
         end
         previewHandle=handle
+        if word=="Ping" then return end
         C_Timer.After(P.voiceClips[selected][word]+.04,function()
             if id~=previewID then return end
             previewHandle=nil

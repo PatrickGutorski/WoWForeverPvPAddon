@@ -1730,7 +1730,7 @@ function G.voiceControls()
         f.voiceSlider=slider
         slider:SetOrientation("HORIZONTAL")
         slider:SetSize(380,24)
-        slider:SetPoint("TOPLEFT",X+225,-350)
+        slider:SetPoint("TOPLEFT",X+225,-405)
         slider:SetMinMaxValues(0,100)
         slider:SetValueStep(25)
         slider:SetObeyStepOnDrag(true)
@@ -1746,9 +1746,9 @@ function G.voiceControls()
             self.caption:SetText(level.."%")
         end)
     end
-    c:card(X,340,W,45)
-    c:label(X+16,340,185,45,"Voice volume",14)
-    slider.caption=c:label(X+W-95,340,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
+    c:card(X,395,W,45)
+    c:label(X+16,395,205,45,"Announcement volume",14)
+    slider.caption=c:label(X+W-95,395,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
     slider:SetValue(P.cfg.voiceVolume or 100)
     slider:Show()
 end
@@ -1987,10 +1987,11 @@ local function settings()
     elseif tab=="Voice audio" then
         G.voiceControls()
         options={
-            {"Call","Player announcements","Read player calls from battleground chat aloud.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
+            {"Call","Player announcements","Play alerts for player calls in battleground chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
             {"Maps","Game objective updates","Announce assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
-            {"Players","Voice","Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
-            {"Call","Play sample","Play a sample call for Stables.","Play",P.playVoiceSample},
+            {"Call","Ping only","Replace speech with a short ping for both enabled categories.",P.cfg.pingOnly and "On" or "Off",function() P.cfg.pingOnly=not P.cfg.pingOnly end},
+            {"Players","Voice",P.cfg.pingOnly and "Used when Ping only is off." or "Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
+            {"Call","Play sample",P.cfg.pingOnly and "Preview the announcement ping." or "Play a sample call for Stables.","Play",P.playVoiceSample},
         }
     elseif tab=="Gear preferences" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do

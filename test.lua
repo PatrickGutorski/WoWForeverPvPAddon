@@ -1933,6 +1933,19 @@ do
         P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
         P.cfg.mutedVoiceLines[mute]=true
         assert(P.objectives.report(wsg,"EFC out our Tun","Scout") and #played==13)
+        press("Ping only")
+        assert(P.cfg.pingOnly)
+        press("Play sample")
+        assert(played[14]=="ping")
+        assert(P.objectives.report(wsg,"EFC out our Tun","Scout") and #played==14)
+        assert(P.objectives.report(wsg,"FC up our Ramp","Scout") and played[15]=="ping")
+        for i=1,2 do P.objectives.message(wsg,"CHAT_MSG_BG_SYSTEM_NEUTRAL","The battle has begun!") end
+        assert(#played==16 and played[16]=="ping")
+        P.cfg.voiceVolume=0
+        assert(P.objectives.report(wsg,"FC mid","Scout") and #played==16)
+        P.cfg.voiceVolume=100
+        press("Ping only")
+        assert(not P.cfg.pingOnly)
         P.cfg.mutedVoiceLines[mute]=nil
         P.cfg.femaleVoice=true
         P.d.live=nil
@@ -1942,6 +1955,10 @@ do
         local path
         PlaySoundFile=function(file) path=file; return true end
         slider.scripts.OnValueChanged(slider,50)
+        press("Ping only")
+        press("Play sample")
+        assert(path:find("50\\ping.ogg",1,true))
+        press("Ping only")
         press("Play sample")
         assert(path:find("50\\Male\\sample.ogg",1,true))
         local function selectButton(title)
