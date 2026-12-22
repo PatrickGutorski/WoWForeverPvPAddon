@@ -942,15 +942,19 @@ local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
 local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
 local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
     "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
-local function remainingForts(m,side)
-    local lost,unknown=0,0
+-- Scores track enemy buildings destroyed, while the list stays in home territory order.
+local function targets(side)
+    return homeRows[side==A and H or A]
+end
+local function destroyedForts(m,side)
+    local destroyed,unknown=0,0
+    local forts=targets(side)
     for j=1,4 do
-        local state=m.nodes[homeRows[side][j]].state
-        if state=="Destroyed" then lost=lost+1 elseif state=="Unknown" then unknown=unknown+1 end
+        local state=m.nodes[forts[j]].state
+        if state=="Destroyed" then destroyed=destroyed+1 elseif state=="Unknown" then unknown=unknown+1 end
     end
-    local remaining=4-lost-unknown
     if unknown==4 then return "—",0 end
-    return tostring(remaining)..(unknown>0 and "+" or ""),remaining/4
+    return tostring(destroyed)..(unknown>0 and "+" or ""),destroyed/4
 end
 local function valleySides(m)
     if (m.team or P.team)==1 then return A,H end
@@ -970,15 +974,15 @@ local function scoreHeader(c,m,scene,y,a,b)
         local points=side==A and a or b
         local tint=colors[side]
         if scene=="Frost" then
-            local count,progress=remainingForts(m,side)
+            local count,progress=destroyedForts(m,side)
             factionScore(c,x,y,side,count=="—" and count or count.."/4",progress)
-            c:hit(x,y,columnWidth,28,nil,side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
+            c:hit(x,y,columnWidth,28,nil,side..(col==1 and " • You" or " • Enemy").."|nEnemy fortifications destroyed. + means some are unknown.")
             for j=1,4 do
-                local node=m.nodes[homeRows[side][j]]
+                local node=m.nodes[targets(side)[j]]
                 local pos=x+(j-1)*26
                 local destroyed=node.state=="Destroyed"
-                local color=(destroyed or node.state=="Unknown") and "dim" or tint
-                objectiveIcon(c,destroyed and "Close" or "Tower",pos,y+35,color,node.state=="Contested")
+                local color=destroyed and tint or "dim"
+                objectiveIcon(c,"Tower",pos,y+35,color,node.state=="Contested")
                 c:hit(pos,y+31,22,23,nil,node.name.." • "..node.state..(node.side and " • "..node.side or ""))
             end
         elseif scene=="Pines" then
@@ -1040,8 +1044,8 @@ end
 function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
-    c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
-    c:hit(10,27,125,19,nil,"Fortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
+    c:label(10,27,175,19,destroyedForts(m,own).." / "..destroyedForts(m,enemy),12,"gold")
+    c:hit(10,27,125,19,nil,"Enemy fortifications destroyed • "..own.." / "..enemy.."|nContested buildings do not count yet. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
 local function avRow(c,m,index,x,y,w)
@@ -1092,7 +1096,7 @@ local function valley(c,m,y)
     avRow(c,m,12,12,snowfall,innerWidth)
     return snowfall+rowStep
 end
-local function announcements(c,m,y)
+function O.drawAnnouncements(c,m,y)
     if not announcementsEnabled(m) then return y end
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now)
@@ -1121,6 +1125,11 @@ local function announcements(c,m,y)
     return y+10
 end
 
+local function inlineAnnouncements(c,m,y)
+    if P.cfg.separateAnnouncements then return y end
+    return O.drawAnnouncements(c,m,y)
+end
+
 function O.draw(c,m,y)
     local scene=prepare(m)
     if not scene then return y end
@@ -1130,7 +1139,7 @@ function O.draw(c,m,y)
         a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
         a,b=tonumber(a),tonumber(b)
     end
-    if scene=="Frost" then return announcements(c,m,valley(c,m,y)) end
+    if scene=="Frost" then return inlineAnnouncements(c,m,valley(c,m,y)) end
     y=scoreHeader(c,m,scene,y,a,b)
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i))
@@ -1157,7 +1166,7 @@ function O.draw(c,m,y)
         c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
         y=y+24
     end
-    return announcements(c,m,y)
+    return inlineAnnouncements(c,m,y)
 end
 
 -- Seed once, oldest first, so practice uses the normal countdown and expiry.

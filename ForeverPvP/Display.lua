@@ -72,11 +72,16 @@ local function panel(name,w,h)
     f:SetScript("OnDragStart",function(self) if self~=P.hud or not P.cfg.lock then self:StartMoving() end end)
     f:SetScript("OnDragStop",function(self)
         self:StopMovingOrSizing()
-        if self==P.hud then
-            local x,y=self:GetCenter()
-            P.cfg.x=x-UIParent:GetWidth()/(2*self:GetScale())
-            P.cfg.y=self:GetTop()-UIParent:GetHeight()/(2*self:GetScale())
-            P.place() -- Restore the top anchor after WoW chooses a drag anchor.
+        if self==P.hud or self==P.announcementPanel then
+            local x=self:GetCenter()-UIParent:GetWidth()/(2*self:GetScale())
+            local y=self:GetTop()-UIParent:GetHeight()/(2*self:GetScale())
+            if self==P.hud then
+                P.cfg.x,P.cfg.y=x,y
+            else
+                P.cfg.callX,P.cfg.callY=x,y
+            end
+            self:ClearAllPoints()
+            self:SetPoint("TOP",UIParent,"CENTER",x,y)
         end
     end)
     local bg=box(f,0,0,w,h,.032,.054,.084,.94); bg:SetAllPoints()
@@ -395,7 +400,29 @@ local function endPreview()
     if not P.d.live then P.view=3 end
     P.render()
 end
+local function detachedAnnouncements()
+    local f=P.announcementPanel
+    if not P.cfg.separateAnnouncements then f:Hide(); return end
+    local placing=P.window.placingCalls==true and P.window:IsShown()
+    if f.placing~=placing then
+        f.placing=placing
+        f:SetFrameStrata(placing and "FULLSCREEN_DIALOG" or "HIGH")
+    end
+    local m=P.preview or P.d.live
+    local ui=f.ui
+    ui:begin()
+    local height=m and not m.result and O.drawAnnouncements(ui,m,0) or 0
+    if height==0 and placing and P.cfg.showAnnouncements~=false then
+        ui:icon("Call",20,10,14,"sub")
+        ui:label(40,0,310,34,"Team announcements  •  Drag to move",12,"white")
+        height=34
+    end
+    if height>0 then f:SetHeight(height) end
+    ui:finish()
+    if height>0 then f:Show() else f:Hide() end
+end
 local function hud()
+    detachedAnnouncements()
     local f,d=P.hud,P.d
     O.beginCalls()
     if P.cfg.hidden and not P.preview then O.endCalls(); f:Hide(); return end
@@ -1553,6 +1580,7 @@ function G.previewHUD(arg,state)
 end
 
 function G.debugHUD()
+    if P.preview then c:button(X+W-145,592,145,32,"End preview",endPreview,true) end
     local states={"Waiting","Estimated","Countdown","Starting","Small","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
     for i,state in ipairs(states) do
         c:label(X+12,153+(i-1)*33,112,30,state,12)
@@ -1573,7 +1601,7 @@ local function settings()
         {"Ranks","Battleground reputation","Show faction progress above time and honor in both sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
         {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
             local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
-        {"Maps","Reset position","Move the panel back to the upper right.","Reset",function() P.cfg.x=nil; P.place() end},
+        {"Maps","Reset position","Restore the gameplay and announcement panels to their default positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
         {"Battle","Practice view","Show a sample battle without saving results.",P.preview and "End preview" or "Preview",function()
             if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
         {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",P.cfg.bgView==1 and "Small" or "Objectives",function()
@@ -1588,6 +1616,9 @@ local function settings()
                 if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
             end
         end},
+        {"Overview","Announcement placement","Drag the separate panel by its heading. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
+            P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
+        end},
         {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
         {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
     }
@@ -1595,7 +1626,7 @@ local function settings()
     G.banner("Dusk",view.categories[view.settings],displayName(character(),profileKey or P.key))
     if view.settings==4 then return G.debugHUD() end
     if view.settings==1 then
-        options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8]}
+        options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8],options[9]}
     elseif view.settings==2 then
         options={}
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
@@ -1603,9 +1634,9 @@ local function settings()
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
         end
     else
-        for i=1,8 do table.remove(options,1) end
+        for i=1,9 do table.remove(options,1) end
     end
-    list(#options,120,55,1,function(i,y)
+    list(#options,120,view.settings==1 and 51 or 55,1,function(i,y)
         local o=options[i]
         local action=o[5] and function() o[5](); P.refresh(); hud() end
         entry(y,o[1],o[2],o[3],o[4],action and "mint" or "dim",action)
@@ -2074,6 +2105,8 @@ function P.refresh()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
     local f=P.window
+    f.placingCalls=page==11 and view.settings==1 and not gear
+    detachedAnnouncements()
     local debugging=page==11 and view.settings==4 and P.preview~=nil
     if f.debugging~=debugging then
         f.debugging=debugging
@@ -2099,7 +2132,6 @@ function P.refresh()
         nav[i]=c:hit(10,y,navWidth,36,function() show(n) end,hints[i]~="" and hints[i] or nil)
     end
 
-    if P.preview then c:button(10,424,navWidth,32,"End preview",endPreview,true) end
     X,W=sidebarWidth+248,720
     if not gear and page==1 then
         X,W=sidebarWidth+24,944
@@ -2128,6 +2160,11 @@ function P.render()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
 function P.place()
+    local calls=P.announcementPanel
+    calls:ClearAllPoints()
+    calls:SetScale(P.cfg.scale or 1)
+    if P.cfg.callX then calls:SetPoint("TOP",UIParent,"CENTER",P.cfg.callX,P.cfg.callY)
+    else calls:SetPoint("TOP",UIParent,"TOP",0,-36) end
     local h=P.hud
     h:ClearAllPoints()
     h:SetScale(P.cfg.scale or 1)
@@ -2201,6 +2238,11 @@ function P.setup()
     local h=panel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
     h.ui=UI.canvas(h,true)
+    local calls=panel("ForeverPvPAnnouncements",O.hudWidth,34)
+    P.announcementPanel=calls
+    calls.ui=UI.canvas(calls,true)
+    calls:SetFrameStrata("HIGH")
+    calls:Hide()
     P.place()
     h:SetScript("OnMouseUp",function(_,b)
         if b=="RightButton" then show(11) end
@@ -2212,6 +2254,8 @@ function P.setup()
     f.periodMenu=false
     f.characterMenu=false
     f:SetScript("OnHide",function()
+        f.placingCalls=false
+        detachedAnnouncements()
         if f.slotMenu then f.slotMenu:Hide() end
         if f.classMenu then f.classMenu:Hide() end
         if f.periodMenu then f.periodMenu:Hide() end

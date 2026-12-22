@@ -77,7 +77,7 @@ do
             if type(f.width)=="number" then
                 -- HUD height is assigned after the canvas finishes.
                 assert(t.x>=0 and t.x+t.width<=f.width and t.y<=0 and
-                    (f==P.hud or -t.y+t.height<=f.height), "Label outside panel: "..t.text)
+                    (f==P.hud or f==P.announcementPanel or -t.y+t.height<=f.height), "Label outside panel: "..t.text)
             end
             for j=1,i-1 do
                 local u=pool[j]
@@ -1147,7 +1147,7 @@ checkBanner(74)
 visit(11)
 local function toggleRep()
     for _,h in ipairs(P.window.ui.pools.hits) do
-        if h.visible and h.y==-230 and h.x==452 then h.scripts.OnClick(h,"LeftButton"); return end
+        if h.visible and h.y==-222 and h.x==452 then h.scripts.OnClick(h,"LeftButton"); return end
     end
     error("Missing reputation toggle")
 end
@@ -1340,7 +1340,7 @@ do
     local preview,view=P.preview,P.view
     P.preview=game
     P.view=1; P.render()
-    assert(shown("4 / 3") and not shown("Destroyed") and not shown("Graveyards"))
+    assert(shown("1 / 0") and not shown("Destroyed") and not shown("Graveyards"))
     local function checkScores(left,right,icons)
         local bar,icon=P.UI.bar,P.UI.icon
         local scores,assets={},{}
@@ -1363,8 +1363,8 @@ do
         assert(scores[12]==left and scores[194]==right)
         assert(table.concat(assets)==icons,table.concat(assets))
     end
-    checkScores(1,.75,"TT*TTXTTT")
-    assert(shown("3/4") and shown("4/4") and not shown("4 / 3") and shown("Snowfall Graveyard"))
+    checkScores(.25,0,"T?????*??")
+    assert(shown("1/4") and shown("0/4") and not shown("1 / 0") and shown("Snowfall Graveyard"))
     assert(shown("Towers") and shown("Bunkers") and shown("05:01"))
     assert(buttons["DB South"].rgb=="83bfff" and buttons["Aid Station"].rgb=="83bfff")
     assert(buttons["West Frostwolf"].rgb=="ff8995" and buttons["Relief Hut"].rgb=="ff8995")
@@ -1375,22 +1375,25 @@ do
     game.team=1; P.render()
     assert(shown("Alliance") and shown("Horde"))
     P.view=1; P.render()
-    assert(shown("3 / 4"))
+    assert(shown("0 / 1"))
     P.view=3; P.render()
-    assert(not shown("3 / 4") and shown("3/4") and shown("4/4"))
+    assert(not shown("0 / 1") and shown("1/4") and shown("0/4"))
     for i=1,6 do game.nodes[i].state="Destroyed" end
-    checkScores(0,.5,"XXXXXXTT")
-    assert(shown("0/4") and shown("2/4") and not shown("4/4"))
+    checkScores(.5,1,"TT??TTTT")
+    assert(shown("4/4") and shown("2/4") and not shown("0/4"))
     P.view=1; P.render()
-    assert(shown("0 / 2"))
+    assert(shown("2 / 4"))
     game.team=0; P.render()
-    assert(shown("2 / 0"))
+    assert(shown("4 / 2"))
     game.nodes[7].state="Unknown"; P.render()
-    assert(shown("1+ / 0"))
-    checkScores(.25,0,"XX?TXXXX")
-    assert(shown("1+/4"))
+    assert(shown("4 / 2+"))
+    checkScores(1,.5,"TTTTTT??")
+    assert(shown("2+/4"))
     for i=5,8 do game.nodes[i].state="Unknown" end
-    checkScores(0,0,"????XXXX")
+    checkScores(1,0,"TTTT????")
+    for i=1,8 do game.nodes[i].state=i<=4 and "Alliance" or "Horde" end
+    checkScores(0,0,"????????")
+    assert(shown("0/4"))
     P.preview,P.view=preview,view
 end
 local di={map="Darkspear Islands",opening=true,team=1}
@@ -1573,7 +1576,7 @@ do
             end
             local function stop(ui,tip)
                 for _,b in ipairs(ui.pools.hits) do
-                    if b.visible and (tip and b.tip==tip or not tip and b.x==10 and b.y==-424) then
+                    if b.visible and (tip and b.tip==tip or not tip and b.x==1027 and b.y==-592) then
                         b.scripts.OnClick(b,"LeftButton")
                         assert(not P.preview and P.window:IsShown() and not P.window.debugging)
                         return
@@ -1596,9 +1599,9 @@ do
     assert(announcementCount()==4 and shown("10s") and not P.cfg.showAnnouncements)
     GetTime=oldTime
     click("Gameplay HUD")
-    local function toggleCalls()
+    local function toggleCalls(setting)
         for _,label in ipairs(P.window.ui.pools.text) do
-            if label.visible and label.text=="Team announcements" then
+            if label.visible and label.text==(setting or "Team announcements") then
                 return click(nil,label.x-58,label.y+4)
             end
         end
@@ -1610,7 +1613,30 @@ do
     assert(not shown("Team announcements"))
     toggleCalls()
     assert(announcementCount()==4 and not shown("4 active"))
+    assert(buttons["End preview"].x>204)
+    toggleCalls("Announcement placement")
+    local panel=P.announcementPanel
+    assert(P.cfg.separateAnnouncements and panel:IsShown() and not shown("Team announcements"))
+    assert(panel.ui.pools.text[1].text=="Team announcements" and panel.ui.pools.text.used==13)
+    P.view=1; P.render()
+    assert(panel:IsShown() and panel.ui.pools.text.used==13)
+    local w,h=UIParent.GetWidth,UIParent.GetHeight
+    UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
+    panel.GetScale,panel.GetCenter,panel.GetTop=const(1),const(660),const(510)
+    panel.scripts.OnDragStop(panel)
+    assert(P.cfg.callX==60 and P.cfg.callY==110)
+    UIParent.GetWidth,UIParent.GetHeight=w,h
+    P.view=2
+    toggleCalls("Announcement placement")
+    assert(not panel:IsShown() and announcementCount()==4)
     cmd("live")
+    toggleCalls("Announcement placement")
+    assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
+    click("HUD debug")
+    assert(not panel:IsShown())
+    click("Gameplay HUD")
+    toggleCalls("Announcement placement")
+    assert(not panel:IsShown())
     cmd("settings")
     click("Gameplay HUD")
 end
