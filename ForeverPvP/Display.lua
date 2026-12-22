@@ -259,16 +259,24 @@ local function markCount(id)
     return read((C_Item and C_Item.GetItemCount) or GetItemCount,id,false,false,false,false)
 end
 local markOrder={"Frost","Basin","Pines","Isles"}
+local function rankProgress(c,x,y,width,r)
+    local capped=r.rank and r.rank>=14
+    local pct=capped and 1 or fraction(r.step,r.threshold)
+    if not pct then
+        c:bar(x,y,width,16,nil,"mint",.78)
+        c:label(x+8,y,width-16,16,"Unavailable",11,"sub")
+        return "Rank progress unavailable"
+    end
+    local amount=capped and "Maximum" or digits(r.step).." / "..digits(r.threshold)
+    progressBar(c,x,y,width,math.max(0,math.min(1,pct)),amount,"187363")
+    if capped then return "Highest rank reached" end
+    local remaining=math.max(0,r.threshold-r.step)
+    return digits(remaining).." rank points remaining",remaining
+end
 local function rankHeader(c,d)
-    local maximum=P.rank and P.rank>=14
-    local pct=maximum and 1 or fraction(P.step,P.threshold)
-    if pct then pct=math.max(0,math.min(1,pct)) end
     c:label(12,3,84,24,"Rank "..val(P.rank),16)
-    local start,finish=98,O.hudWidth-108
-    c:bar(start,12,finish-start,8,pct,"mint",1)
-    c:label(finish+9,3,60,24,pct and fmt("%.1f%%",pct*100):gsub("%.0%%","%%") or "—",13,"mint","LEFT",true)
-    c:hit(10,3,finish+64,24,nil,maximum and "Maximum rank" or
-        (pct and digits(P.step).." / "..digits(P.threshold).." rank points to next rank" or "Rank progress unavailable"))
+    local tip=rankProgress(c,98,7,O.hudWidth-141,P)
+    c:hit(10,3,O.hudWidth-53,24,nil,tip)
     c:art("Strip",0,28,O.hudWidth,26,"card",-5,.48)
     c:icon("Honor",12,33,16,"gold")
     c:label(34,30,66,22,digits(d.honor),13,"gold")
@@ -2279,26 +2287,15 @@ local function profileHeader(f)
     end
     ui:label(62,y+28,navWidth-60,16,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
     f.characterButton=ui:hit(10,y,navWidth,selectorHeight,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
-    local capped=r.rank==14
-    local pct=capped and 1 or fraction(r.step,r.threshold)
     ui:label(sidebarWidth+24,11,170,24,"Rank "..val(r.rank),16)
-    local tip="Rank progress unavailable"
-    if pct then
-        local remaining=math.max(0,(r.threshold or 0)-(r.step or 0))
-        local amount=capped and "Maximum" or digits(r.step).." / "..digits(r.threshold)
-        progressBar(ui,sidebarWidth+24,39,330,math.max(0,math.min(1,pct)),amount,"187363")
-        tip=capped and "Highest rank reached" or digits(remaining).." rank points remaining"
-        if not capped and remaining>0 then
-            local rate=A.summary(5,profile).rpHour
-            if rate and rate>0 then
-                local minutes=math.ceil(60*remaining/rate)
-                tip=tip..fmt("|nEstimated battle time   %dh %02dm",math.floor(minutes/60),minutes%60)
-                    .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
-            end
+    local tip,remaining=rankProgress(ui,sidebarWidth+24,39,330,r)
+    if remaining and remaining>0 then
+        local rate=A.summary(5,profile).rpHour
+        if rate and rate>0 then
+            local minutes=math.ceil(60*remaining/rate)
+            tip=tip..fmt("|nEstimated battle time   %dh %02dm",math.floor(minutes/60),minutes%60)
+                .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
         end
-    else
-        ui:bar(sidebarWidth+24,39,330,16,nil,"mint",.78)
-        ui:label(sidebarWidth+32,39,314,16,"Unavailable",11,"sub")
     end
     f.rankInfo=ui:hit(sidebarWidth+21,4,336,62,nil,tip)
     for i,v in ipairs({{"Honor","Honor",d.honor,"gold"},{"Ranks","Rank points",d.rp,"mint"}}) do

@@ -923,6 +923,21 @@ cmd("session")
 assert(P.earned==0 and P.earnedRP==0)
 cmd("live") -- Dismiss the previous match before checking queue content.
 assert(P.hud.h==74 and shown("13.6%") and not shown("To rank 7   13.6%"))
+do
+    assert(shown("225 / 1,650"))
+    local amount,pct=buttons["225 / 1,650"],buttons["13.6%"]
+    assert(amount.height==16 and pct.height==16 and amount.y==-7 and pct.y==amount.y)
+    assert(amount.x+amount.width==pct.x and pct.x+pct.width<335)
+    local rank,step,threshold=P.rank,P.step,P.threshold
+    P.rank,P.step,P.threshold=14,nil,nil
+    P.render()
+    assert(shown("Maximum") and shown("100.0%"))
+    P.rank=6
+    P.render()
+    assert(shown("Unavailable") and not shown("100.0%"))
+    P.rank,P.step,P.threshold=rank,step,threshold
+    P.render()
+end
 for _,hit in ipairs(P.hud.ui.pools.hits) do
     assert(not hit.visible or hit.tip~="Expand or collapse")
 end
