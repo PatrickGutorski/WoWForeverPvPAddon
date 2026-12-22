@@ -93,12 +93,12 @@ function W.settings(tab)
         option(title,desc,on and "On" or "Off",function() P.cfg[key]=not on end,sample)
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
-    switch("nearby","Nearby enemies","Enable enemy nameplates in WoW for better coverage.")
-    switch("worldHealth","Health bars","Center HP percentage inside each readable health bar.")
-    switch("worldClick","Click to target","Left-click an enemy name. Combat locks existing assignments.")
+    switch("nearby","Nearby enemies","Show the nearby enemy panel.")
+    switch("worldHealth","Health bars","Show health percentages when available.")
+    switch("worldClick","Click to target","Click names to target. Combat locks assignments.")
     if W.nameplatesOff() then
         local locked=P.read(InCombatLockdown)
-        option("Enemy nameplates off","Enable enemy nameplates for more reliable detection.",
+        option("Enemy nameplates off","Enable nameplates for better detection.",
             locked and "After combat" or "Enable",not locked and function()
                 if not P.read(InCombatLockdown) then
                     P.read(C_CVar and C_CVar.SetCVar or SetCVar,"nameplateShowEnemies","1")
@@ -118,7 +118,7 @@ function W.settings(tab)
     option("Reset position","Restore the separate panel position.","Reset",function() P.cfg.worldX,P.cfg.worldY=nil,nil end)
     section="Enemy alerts"
     switch("stealth","Stealth warnings","Show readable stealth abilities for 15 seconds.")
-    switch("infer","Possible stealth","Flag sudden nearby rogue or druid disappearances.")
+    switch("infer","Possible stealth","Flag rogues or druids who disappear nearby.")
     switch("prominent","Prominent warning","Show an extra warning for three seconds.")
     switch("sound_enemy","Nearby enemy sound","Once per 15 seconds.","enemy")
     switch("sound_kos","Kill on Sight sound","Once per player per minute.","kos")
@@ -276,6 +276,46 @@ local function row(ui,e,y,w,preview,fixed,active,assignedName)
     return h
 end
 
+local function sampleRows(now,warned)
+    return {{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=warned,at=now,hp=72,selected=true},
+            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now,hp=100},
+            {name="Bloodrage",class="WARRIOR",level=60,at=now,hp=24,targeting=true}}
+end
+
+local function prominentWarning(ui,alert,y,w,now)
+    if alert and alert.warning and now-alert.warned<3 and P.cfg.prominent~=false then
+        ui:card(6,y,w-12,32,"422f60")
+        ui:label(14,y,w-28,32,alert.warning.."   •   "..alert.name,15,"violet","CENTER")
+        return y+36
+    end
+    return y
+end
+
+-- Static rows only. Never assign targets or change live detection state.
+function W.drawSample(ui)
+    local now,w=time(),P.objectives.hudWidth
+    local rows=sampleRows(now,now)
+    if P.cfg.stealth==false then rows[1].warning=nil end
+    if P.cfg.onlyKos then rows[3]=nil end
+    if P.cfg.stealth~=false and P.cfg.infer~=false then
+        rows[#rows+1]={name="Nightleaf",class="DRUID",level=60,warning="Possible prowl",warned=now-4,at=now-4}
+    end
+    if not P.cfg.onlyKos then
+        for _,name in ipairs({"Ironhide","Sunfire","Farsight","Rime","Ashen","Oakheart","Starfall"}) do
+            rows[#rows+1]={name=name,class="WARRIOR",level=60,at=now-2}
+        end
+    end
+    ui:icon("Battle",14,10,18,"red")
+    ui:label(40,4,w-60,30,"Nearby enemies   •   "..#rows,14)
+    local y,limit=36,math.min(#rows,P.cfg.worldRows or 8)
+    for i=1,limit do y=y+row(ui,rows[i],y,w,true,nil,true)+2 end
+    if #rows>limit then
+        ui:label(12,y,w-24,24,"+"..(#rows-limit).." more enemies",12,"sub")
+        y=y+24
+    end
+    return prominentWarning(ui,rows[1],y,w,now)+4
+end
+
 function W.draw()
     local f=W.panel
     local locked=P.read(InCombatLockdown)
@@ -298,9 +338,7 @@ function W.draw()
     local preview=not pinned and W.preview and now<W.preview and not P.d.live and not P.preview
     local alert=W.alert
     if preview then
-        rows={{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=W.preview-15,at=now,hp=72,selected=true},
-            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now,hp=100},
-            {name="Bloodrage",class="WARRIOR",level=60,at=now,hp=24,targeting=true}}
+        rows=sampleRows(now,W.preview-15)
         alert=rows[1]
         W.menu:Hide()
     end
@@ -350,11 +388,7 @@ function W.draw()
         end
     end
     if extra>0 then ui:label(12,y,w-24,24,"+"..extra.." more enemies",12,"sub"); y=y+24 end
-    if alert and alert.warning and now-alert.warned<3 and P.cfg.prominent~=false then
-        ui:card(6,y,w-12,32,"422f60")
-        ui:label(14,y,w-28,32,alert.warning.."   •   "..alert.name,15,"violet","CENTER")
-        y=y+36
-    end
+    y=prominentWarning(ui,alert,y,w,now)
     if W.nameplatesOff() and not preview then
         ui:label(14,y,w-28,22,"Enemy nameplates off • See World PvP settings",12,"gold","CENTER")
         y=y+22

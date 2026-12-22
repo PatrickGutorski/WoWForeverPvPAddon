@@ -149,6 +149,60 @@ do
     assert(not sampleHas("35.0%"))
     press("Lock position")
     assert(f.ui.pools.tex[1].y==0)
+    local function tab(title)
+        for _,h in ipairs(P.window.ui.pools.hits) do
+            if h.visible and h.tip==title then h.action(); return end
+        end
+        error("Missing settings tab: "..title)
+    end
+    local old=P.cfg
+    cfg=setmetatable({scale=1.2,showAnnouncements=true,separateAnnouncements=false,
+        nearby=true,worldHealth=true,worldRows=8,onlyKos=false,stealth=true,infer=true,
+        prominent=true,worldFree=false,playerVoice=true},{__index=old})
+    P.cfg=cfg
+    local speak=P.speakPlayer
+    P.speakPlayer=function() error("Unexpected sample audio") end
+    tab("Announcements")
+    assert(sampleHas("Team announcements") and sampleHas("Arathi Basin") and sampleHas("3 incoming"))
+    assert((f.height-f.y)*f.scale<=622)
+    press("Announcement placement")
+    assert(f.width==P.objectives.announcementWidth and sampleHas("3 incoming") and not sampleHas("Arathi Basin"))
+    press("Team announcements")
+    assert(not f:IsShown())
+    P.speakPlayer=speak
+    tab("Gameplay HUD")
+    local w=P.world
+    local pending,alert,preview=w.pending,w.alert,w.preview
+    P.nav[13].action()
+    assert(sampleHas("72%") and sampleHas("Bloodrage"))
+    press("Health bars")
+    assert(not sampleHas("72%"))
+    press("Health bars")
+    press("Show players")
+    assert(not sampleHas("Bloodrage") and sampleHas("Shadowfang") and sampleHas("Nightleaf"))
+    press("Show players")
+    press("Nearby enemies")
+    assert(not f:IsShown())
+    press("Nearby enemies")
+    tab("Enemy panel")
+    press("Placement")
+    assert(f.ui.pools.tex[1].y==14)
+    for _,limit in ipairs({4,6,10,8}) do
+        press("Visible rows")
+        assert(sampleHas("+"..(11-limit).." more enemies"))
+        assert((f.height-f.y)*f.scale<=622 and cfg.scale==1.2)
+    end
+    tab("Enemy alerts")
+    assert(sampleHas("Vanish   •   Shadowfang"))
+    press("Prominent warning")
+    assert(not sampleHas("Vanish   •   Shadowfang"))
+    press("Possible stealth")
+    assert(not sampleHas("Nightleaf"))
+    assert(w.pending==pending and w.alert==alert and w.preview==preview and not f.ui.pools.hits)
+    assert(P.d.live==live and P.preview==practice and #P.d.matches==count)
+    tab("Tracking")
+    P.cfg=old
+    cfg=old
     P.nav[12].action()
     assert(not f:IsShown())
     cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock=scale,mode,rep,lock
@@ -346,7 +400,7 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
         assert(P.cfg.showAnnouncements~=false and buttons["Team announcements"].visible)
         for _,enabled in ipairs({false,true}) do
             for _,hit in ipairs(P.window.ui.pools.hits) do
-                if hit.visible and hit.y==buttons["Team announcements"].y+4 then
+                if hit.visible and hit.y==buttons["Team announcements"].y+10 then
                     hit.scripts.OnClick(hit,"LeftButton")
                     break
                 end
@@ -1924,7 +1978,7 @@ do
     local function toggleCalls(setting)
         for _,label in ipairs(P.window.ui.pools.text) do
             if label.visible and label.text==(setting or "Team announcements") then
-                return click(nil,label.x-58,label.y+(setting=="Battleground view" and 10 or 4))
+                return click(nil,label.x-58,label.y+10)
             end
         end
         error("Missing announcements setting")

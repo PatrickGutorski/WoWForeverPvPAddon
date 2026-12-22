@@ -1820,38 +1820,21 @@ end
 
 -- Render a separate sample on the settings page. Never enter practice mode
 -- or bind the live HUD's secure call buttons to these objective rows.
-function G.inlineHUD()
-    local f=P.window
-    local preview=f.hudSample
-    if not preview then
-        preview=CreateFrame("Frame",nil,f.body)
-        f.hudSample=preview
-        preview.ui=UI.canvas(preview,true)
-        preview.ui.readOnly=true
-        preview.ui.hit=function() end
-    end
-    local scale=P.cfg.scale or 1
-    local mode=P.cfg.bgView or 2
-    local left,width=X+474,W-474
-    c:card(left,120,width,502,"nav")
-    c:label(left+14,125,200,24,"HUD preview",14)
-    local status=P.cfg.hidden and "Hidden in play" or viewNames[mode]
-    c:label(left+216,125,width-230,24,fmt("%s  •  %.0f%%",status,scale*100),13,"mint","RIGHT")
-    preview:ClearAllPoints()
-    preview:SetScale(scale)
-    preview:SetPoint("TOP",(left+width/2-dashboardWidth/2)/scale,-169/scale)
-    local ui=preview.ui
-    ui:begin()
-    if not P.cfg.lock then
-        ui:card(0,-14,O.hudWidth,14,"raised")
-        for row=0,1 do
-            for col=-2,2 do
-                ui:art("WheelDisc",O.hudWidth/2+col*6-1.5,-11+row*5,3,3,"sub")
-            end
+function G.sampleGrip(ui,width)
+    ui:card(0,-14,width,14,"raised")
+    for row=0,1 do
+        for col=-2,2 do
+            ui:art("WheelDisc",width/2+col*6-1.5,-11+row*5,3,3,"sub")
         end
     end
+end
+
+function G.inlineHUD(ui,announcements)
+    local mode=announcements and 2 or P.cfg.bgView or 2
+    if not P.cfg.lock then G.sampleGrip(ui,O.hudWidth) end
     local m={map="Arathi Basin",bars="1240 / 980",duration=812,honorGained=380}
     O.preview(m)
+    if announcements then O.previewAnnouncements(m) end
     ui:art("Basin",0,0,O.hudWidth,bannerHeight,"white",-6)
     ui:label(10,3,282,24,m.map,16)
     for i,icon in ipairs({mode==2 and "Minus" or "Plus","Battle"}) do
@@ -1872,8 +1855,63 @@ function G.inlineHUD()
     else
         y=O.draw(ui,m,y+6,mode==4)+6
     end
-    ui:art("Strip",0,0,O.hudWidth,y,"bg",-7)
-    preview:SetSize(O.hudWidth,y)
+    return y
+end
+
+function G.settingsPreview(tab)
+    local f=P.window
+    local preview=f.hudSample
+    if not preview then
+        preview=CreateFrame("Frame",nil,f.body)
+        f.hudSample=preview
+        preview.ui=UI.canvas(preview,true)
+        preview.ui.readOnly=true
+        preview.ui.hit=function() end
+    end
+    local ui=preview.ui
+    ui:begin()
+    local title,status,height
+    local width=O.hudWidth
+    if tab=="Gameplay HUD" then
+        title="HUD preview"
+        status=P.cfg.hidden and "Hidden in play" or viewNames[P.cfg.bgView] or "Objectives"
+        height=G.inlineHUD(ui,false)
+    elseif tab=="Announcements" then
+        title="Announcement preview"
+        status=P.cfg.separateAnnouncements and "Separate panel" or "Below objectives"
+        if P.cfg.showAnnouncements~=false and P.cfg.separateAnnouncements then
+            width=O.announcementWidth
+            G.sampleGrip(ui,width)
+            local m={map="Arathi Basin"}
+            O.previewAnnouncements(m)
+            height=O.drawAnnouncements(ui,m,0,true)
+        elseif P.cfg.showAnnouncements~=false then
+            height=G.inlineHUD(ui,true)
+        end
+    else
+        title="Enemy preview"
+        status=P.cfg.worldFree and "Separate" or "Attached to HUD"
+        if P.cfg.nearby~=false then
+            if P.cfg.worldFree then G.sampleGrip(ui,width) end
+            height=P.world.drawSample(ui)
+        end
+    end
+    local left,space=X+474,W-474
+    c:card(left,120,space,502,"nav")
+    c:label(left+14,125,200,24,title,14)
+    if not height then
+        ui:finish()
+        c:label(left+10,330,space-20,32,tab=="Announcements" and "Team announcements are off" or "Nearby enemies are off",14,"sub","CENTER")
+        return
+    end
+    -- Fit tall lists in the dashboard without changing the saved HUD scale.
+    local scale=math.min(P.cfg.scale or 1,453/height)
+    c:label(left+216,125,space-230,24,fmt("%s  •  %.0f%%",status,scale*100),13,"mint","RIGHT")
+    preview:ClearAllPoints()
+    preview:SetScale(scale)
+    preview:SetPoint("TOP",(left+space/2-dashboardWidth/2)/scale,-169/scale)
+    ui:art("Strip",0,0,width,height,"bg",-7)
+    preview:SetSize(width,height)
     ui:finish()
     preview:Show()
 end
@@ -1894,10 +1932,11 @@ local function settings()
     if tab=="HUD debug" then return G.debugHUD() end
     if tab=="Voice lines" then return G.voiceLines(view.voiceMap) end
     local options={}
+    local split=tab=="Gameplay HUD" or tab=="Announcements" or view.settings.name=="World PvP"
+    if split then G.settingsPreview(tab) end
     if view.settings.name=="World PvP" then
         options=P.world.settings(tab)
     elseif tab=="Gameplay HUD" then
-        G.inlineHUD()
         options={
             {"Gear","Lock position","Hide the dotted drag grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
             {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
@@ -1914,7 +1953,7 @@ local function settings()
         }
     elseif tab=="Announcements" then
         options={
-            {"Call","Team announcements","Show calls for 10 seconds in Objectives. Try HUD debug → Announcements.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+            {"Call","Team announcements","Show team calls for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
                 P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
                 local m=P.preview
                 if m and m.sampleCalls then
@@ -1922,7 +1961,7 @@ local function settings()
                     if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
                 end
             end},
-            {"Overview","Announcement placement","Drag the separate panel by its dotted grip. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
+            {"Overview","Announcement placement","Drag the separate panel by its dotted grip.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
                 P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
             end},
         }
@@ -1946,36 +1985,36 @@ local function settings()
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
         end
     end
-    list(#options,120,tab=="Gameplay HUD" and 71 or 55,1,function(i,y)
+    list(#options,120,split and 71 or 55,1,function(i,y)
         local o=options[i]
         local action=o[5] and function() o[5](); P.refresh(); P.render() end
         local toggle=o[4]=="On" or o[4]=="Off"
         local tint=action and o[4]~="Off" and "mint" or "dim"
         local width=W
-        if tab=="Gameplay HUD" then
+        if split then
             width=462
             c:card(X,y,width,65)
             c:badge(o[1],X+9,y+13,38,tint)
-            c:label(X+58,y+10,width-198,21,o[2],14)
-            c:label(X+58,y+33,width-156,20,o[3],12,"sub")
-            if not toggle then c:label(X+width-128,y+10,112,21,o[4],14,tint,"RIGHT") end
-            c:hit(X,y,width,65,action)
+            c:label(X+58,y+10,width-(o[6] and 260 or 224),21,o[2],14)
+            c:label(X+58,y+33,width-70,20,o[3],12,"sub")
+            if not toggle then c:label(X+width-165,y+10,149,21,o[4],14,tint,"RIGHT") end
+            if action and not o[6] then c:hit(X,y,width,65,action) end
         else
             entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,not o[6] and action or nil,nil,o[6])
         end
         if toggle then
             local on=o[4]=="On"
             local x=X+width-56
-            c:label(x-42,y,34,49,o[4],13,on and "mint" or "sub","RIGHT")
-            c:card(x,y+15,38,19,on and "mint" or "track",-3)
-            c:card(x+(on and 22 or 3),y+18,13,13,on and "bg" or "sub",-2)
+            c:label(x-42,y+(split and 7 or 0),34,split and 26 or 49,o[4],13,on and "mint" or "sub","RIGHT")
+            c:card(x,y+(split and 11 or 15),38,19,on and "mint" or "track",-3)
+            c:card(x+(on and 22 or 3),y+(split and 14 or 18),13,13,on and "bg" or "sub",-2)
         end
         if o[6] then
-            c:hit(X,y,W-220,49,action)
-            c:button(X+W-210,y+9,92,31,"Play",function() P.world.play(o[6]) end)
-            c:hit(X+W-110,y,110,49,action)
+            c:hit(X,y,width-200,65,action)
+            c:button(X+width-194,y+4,84,28,"Play",function() P.world.play(o[6]) end)
+            c:hit(X+width-106,y,106,65,action)
         end
-    end,nil,tab=="Gameplay HUD" and 622 or nil)
+    end,nil,split and 622 or nil)
 end
 local renderers={overview,mapView,history,detail,players,worldPage,logs,false,false,false,settings}
 local nav={}
