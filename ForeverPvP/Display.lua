@@ -409,16 +409,19 @@ local function nextView(current)
 end
 local function detachedAnnouncements()
     local f=P.announcementPanel
-    if not P.cfg.separateAnnouncements then f:Hide(); return end
+    local m=P.preview or P.d.live
+    if not P.cfg.separateAnnouncements or not m or (not P.preview and m.result) then
+        f:Hide()
+        return
+    end
     local placing=P.window.placingCalls==true and P.window:IsShown()
     if f.placing~=placing then
         f.placing=placing
         f:SetFrameStrata(placing and "FULLSCREEN_DIALOG" or "HIGH")
     end
-    local m=P.preview or P.d.live
     local ui=f.ui
     ui:begin()
-    local height=m and not m.result and O.drawAnnouncements(ui,m,0) or 0
+    local height=not m.result and O.drawAnnouncements(ui,m,0) or 0
     if height==0 and P.cfg.showAnnouncements~=false then
         ui:icon("Call",20,10,14,"sub")
         ui:label(40,0,310,34,"Team announcements",12,"white")

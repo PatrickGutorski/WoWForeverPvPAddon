@@ -1650,10 +1650,20 @@ do
     P.cfg.bgView=previous
     cmd("live")
     toggleCalls("Announcement placement")
+    assert(not panel:IsShown())
+    P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
+    P.render()
     assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
     assert(panel.ui.pools.text[1].text=="Team announcements")
+    P.d.live.result="Win"; P.render()
+    assert(not panel:IsShown())
+    P.d.live=nil
     click("HUD debug")
+    assert(not panel:IsShown())
+    click(nil,576,-153)
     assert(panel:IsShown() and panel.h==34)
+    cmd("live")
+    assert(not panel:IsShown())
     click("Gameplay HUD")
     toggleCalls("Announcement placement")
     assert(not panel:IsShown())
