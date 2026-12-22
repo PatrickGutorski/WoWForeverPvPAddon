@@ -2159,6 +2159,7 @@ function P.refresh()
     c:finish()
 end
 function P.render()
+    if P.d.live and not P.minimap:IsShown() then P.minimap:Show() end
     hud()
     refreshTeams()
     if not P.window:IsShown() then return end
@@ -2182,13 +2183,15 @@ toggle=function()
     if P.window:IsShown() then P.window:Hide() else show(page==4 and 3 or page) end
 end
 local function minimapButton()
-    local b=CreateFrame("Button","ForeverPvPMinimapButton",Minimap)
+    -- Keep the rim anchor without inheriting the minimap's visibility in battlegrounds.
+    local b=CreateFrame("Button","ForeverPvPMinimapButton",UIParent)
     P.minimap=b
     b:SetSize(32,32)
+    b:SetFrameStrata("HIGH")
     b:SetFrameLevel(Minimap:GetFrameLevel()+10)
+    b:SetClampedToScreen(true)
     b:RegisterForClicks("LeftButtonUp","RightButtonUp")
     b:RegisterForDrag("LeftButton")
-    b:SetFrameStrata("MEDIUM")
     local function layer(asset,size,order,r,g,blue)
         local texture=b:CreateTexture(nil,"ARTWORK",nil,order)
         texture:SetSize(size,size)
@@ -2211,6 +2214,7 @@ local function minimapButton()
     end
     b:SetScript("OnShow",position)
     position()
+    b:Show()
     function P.resetMinimap()
         P.cfg.minimapAngle=nil
         position()

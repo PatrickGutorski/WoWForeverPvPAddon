@@ -162,7 +162,9 @@ do
     event("UPDATE_BATTLEFIELD_STATUS")
 end
 bg=true
+P.minimap:Hide()
 event("PLAYER_ENTERING_WORLD")
+assert(P.minimap:IsShown())
 assert(P.d.live.markers[1].state=="Horde" and P.d.live.alliance==1)
 assert(P.view==2 and P.d.live.damageDone==nil)
 now=now+120
@@ -1340,7 +1342,7 @@ do
     local preview,view=P.preview,P.view
     P.preview=game
     P.view=1; P.render()
-    assert(shown("1 / 0") and not shown("Destroyed") and not shown("Graveyards"))
+    assert(shown("4 / 3") and not shown("Destroyed") and not shown("Graveyards"))
     local function checkScores(left,right,icons)
         local bar,icon=P.UI.bar,P.UI.icon
         local scores,assets={},{}
@@ -1354,7 +1356,7 @@ do
         end
         function P.UI:icon(asset,x,y,size,color)
             if top and (y==top or y==top-3) then
-                assets[#assets+1]=asset=="Clock" and "*" or asset=="Close" and "X" or color=="dim" and "?" or "T"
+                assets[#assets+1]=asset=="Clock" and "*" or asset=="Close" and "X" or color=="dim" and "?" or asset=="Bunker" and "B" or asset=="Tower" and "T" or "!"
             end
             return icon(self,asset,x,y,size,color)
         end
@@ -1363,8 +1365,8 @@ do
         assert(scores[12]==left and scores[194]==right)
         assert(table.concat(assets)==icons,table.concat(assets))
     end
-    checkScores(.25,0,"T?????*??")
-    assert(shown("1/4") and shown("0/4") and not shown("1 / 0") and shown("Snowfall Graveyard"))
+    checkScores(1,.75,"TT*TTXBBB")
+    assert(shown("3/4") and shown("4/4") and not shown("4 / 3") and shown("Snowfall Graveyard"))
     assert(shown("Towers") and shown("Bunkers") and shown("05:01"))
     assert(buttons["DB South"].rgb=="83bfff" and buttons["Aid Station"].rgb=="83bfff")
     assert(buttons["West Frostwolf"].rgb=="ff8995" and buttons["Relief Hut"].rgb=="ff8995")
@@ -1375,25 +1377,28 @@ do
     game.team=1; P.render()
     assert(shown("Alliance") and shown("Horde"))
     P.view=1; P.render()
-    assert(shown("0 / 1"))
+    assert(shown("3 / 4"))
     P.view=3; P.render()
-    assert(not shown("0 / 1") and shown("1/4") and shown("0/4"))
-    for i=1,6 do game.nodes[i].state="Destroyed" end
-    checkScores(.5,1,"TT??TTTT")
-    assert(shown("4/4") and shown("2/4") and not shown("0/4"))
+    assert(not shown("3 / 4") and shown("3/4") and shown("4/4"))
+    for i=1,3 do game.nodes[i].state="Destroyed" end
+    checkScores(.25,1,"XXXBTT*TT")
+    assert(shown("1/4"))
+    for i=4,6 do game.nodes[i].state="Destroyed" end
+    checkScores(0,.5,"XXXXXXTT")
+    assert(shown("0/4") and shown("2/4") and not shown("4/4"))
     P.view=1; P.render()
-    assert(shown("2 / 4"))
+    assert(shown("0 / 2"))
     game.team=0; P.render()
-    assert(shown("4 / 2"))
+    assert(shown("2 / 0"))
     game.nodes[7].state="Unknown"; P.render()
-    assert(shown("4 / 2+"))
-    checkScores(1,.5,"TTTTTT??")
-    assert(shown("2+/4"))
+    assert(shown("1+ / 0"))
+    checkScores(.25,0,"XX?TXXXX")
+    assert(shown("1+/4"))
     for i=5,8 do game.nodes[i].state="Unknown" end
-    checkScores(1,0,"TTTT????")
+    checkScores(0,0,"????XXXX")
     for i=1,8 do game.nodes[i].state=i<=4 and "Alliance" or "Horde" end
-    checkScores(0,0,"????????")
-    assert(shown("0/4"))
+    checkScores(1,1,"TTTTBBBB")
+    assert(shown("4/4"))
     P.preview,P.view=preview,view
 end
 local di={map="Darkspear Islands",opening=true,team=1}

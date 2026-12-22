@@ -465,7 +465,7 @@ local symbols={
     Pines={"Season","Season"}
 }
 local function symbol(scene,index)
-    if scene=="Frost" then return index<=8 and "Tower" or "Graveyard" end
+    if scene=="Frost" then return index<=4 and "Bunker" or index<=8 and "Tower" or "Graveyard" end
     return symbols[scene][index]
 end
 
@@ -788,7 +788,7 @@ local function showMode(slot,enemy)
     if enemy then slot.glyph:SetVertexColor(1,.82,.5)
     else slot.glyph:SetVertexColor(.38,.91,.76) end
 end
-local function secureCall(m,node,x,y,w,h)
+local function secureCall(m,node,x,y,w,h,icon)
     local practice=m==P.preview
     if (not practice and m~=P.d.live) or m.ended or not SecureHandlerWrapScript then return end
     local enemy=enemyHeld(m,node)
@@ -840,9 +840,8 @@ local function secureCall(m,node,x,y,w,h)
         s.symbol:SetSize(15,15)
         s.symbol:SetPoint("LEFT",1,0)
     end
-    if w>h then
-        local icon=node.name:find("Tower") or node.name:find("Bunker") or node.name:find("Dun Baldar")
-        s.symbol:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..(icon and "Tower" or "Graveyard")..".tga")
+    if icon then
+        s.symbol:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..icon..".tga")
         s.symbol:Show()
     else s.symbol:Hide() end
     for _,wheel in ipairs({s.defense,s.attack}) do
@@ -922,7 +921,7 @@ local function callButton(c,m,node,x,y,w,icon)
         local asset,tint=modeIcon(enemyHeld(m,node))
         c:icon(asset,x+left+(w-left-14)/2,y+(h-14)/2,14,tint)
     end
-    secureCall(m,node,x,y,w,h)
+    secureCall(m,node,x,y,w,h,icon)
     local prefix=m==P.preview and "Practice only" or "Manual /i draft"
     local action=enemyHeld(m,node) and "Left-click per defender. Right-click for Attack." or "Left-click per attacker. Right-click for Clear."
     c:hit(x,y,w,h,function(btn) call(m,node,btn) end,
@@ -942,19 +941,15 @@ local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
 local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
 local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
     "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
--- Scores track enemy buildings destroyed, while the list stays in home territory order.
-local function targets(side)
-    return homeRows[side==A and H or A]
-end
-local function destroyedForts(m,side)
-    local destroyed,unknown=0,0
-    local forts=targets(side)
+local function remainingForts(m,side)
+    local remaining,unknown=0,0
     for j=1,4 do
-        local state=m.nodes[forts[j]].state
-        if state=="Destroyed" then destroyed=destroyed+1 elseif state=="Unknown" then unknown=unknown+1 end
+        local state=m.nodes[homeRows[side][j]].state
+        if state=="Unknown" then unknown=unknown+1
+        elseif state~="Destroyed" then remaining=remaining+1 end
     end
     if unknown==4 then return "—",0 end
-    return tostring(destroyed)..(unknown>0 and "+" or ""),destroyed/4
+    return tostring(remaining)..(unknown>0 and "+" or ""),remaining/4
 end
 local function valleySides(m)
     if (m.team or P.team)==1 then return A,H end
@@ -974,15 +969,16 @@ local function scoreHeader(c,m,scene,y,a,b)
         local points=side==A and a or b
         local tint=colors[side]
         if scene=="Frost" then
-            local count,progress=destroyedForts(m,side)
+            local count,progress=remainingForts(m,side)
             factionScore(c,x,y,side,count=="—" and count or count.."/4",progress)
-            c:hit(x,y,columnWidth,28,nil,side..(col==1 and " • You" or " • Enemy").."|nEnemy fortifications destroyed. + means some are unknown.")
+            c:hit(x,y,columnWidth,28,nil,side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
             for j=1,4 do
-                local node=m.nodes[targets(side)[j]]
+                local index=homeRows[side][j]
+                local node=m.nodes[index]
                 local pos=x+(j-1)*26
                 local destroyed=node.state=="Destroyed"
-                local color=destroyed and tint or "dim"
-                objectiveIcon(c,"Tower",pos,y+35,color,node.state=="Contested")
+                local color=(destroyed or node.state=="Unknown") and "dim" or tint
+                objectiveIcon(c,destroyed and "Close" or symbol(scene,index),pos,y+35,color,node.state=="Contested")
                 c:hit(pos,y+31,22,23,nil,node.name.." • "..node.state..(node.side and " • "..node.side or ""))
             end
         elseif scene=="Pines" then
@@ -1044,8 +1040,8 @@ end
 function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
-    c:label(10,27,175,19,destroyedForts(m,own).." / "..destroyedForts(m,enemy),12,"gold")
-    c:hit(10,27,125,19,nil,"Enemy fortifications destroyed • "..own.." / "..enemy.."|nContested buildings do not count yet. + means some are unknown.")
+    c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
+    c:hit(10,27,125,19,nil,"Fortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
 local function avRow(c,m,index,x,y,w)
@@ -1085,7 +1081,7 @@ local function valley(c,m,y)
         for j,index in ipairs(homeRows[side]) do
             local top=first-22+(j-1)*rowStep+(j>4 and 30 or 0)
             if j==1 or j==5 then
-                c:icon(j==1 and "Tower" or "Graveyard",x,top+3,13,"sub")
+                c:icon(symbol("Frost",index),x,top+3,13,"sub")
                 c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",11,"sub")
             end
             avRow(c,m,index,x,top+22,width)
