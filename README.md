@@ -1,167 +1,19 @@
-# Forever PvP 0.3.87
+# Forever PvP
 
-For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
+PvP companion for **World of Warcraft Forever 1.60.1**.
 
-Use /reload after updating from 0.3.49. Restart WoW when updating from older versions. Existing saved records remain compatible.
+- Battleground HUD, objectives, and team callouts
+- Honor, rank progress, and match history
+- PvP gear catalog and rewards
+- World PvP encounters, nearby enemies, and Kill on Sight list
 
-## Installation
+## Install
 
-1. Download the project from [GitHub](https://github.com/PatrickGutorski/WoWForeverPvPAddon) using **Code → Download ZIP**, then extract it.
-2. Open the extracted project folder and copy the **ForeverPvP** folder into your World of Warcraft Forever client's **Interface/AddOns** folder.
-3. Check that the addon manifest is at `Interface/AddOns/ForeverPvP/ForeverPvP.toc`. Avoid an extra nested project or `ForeverPvP` folder.
-4. Start or restart the client. At character selection, open **AddOns** and enable **Forever PvP**.
-5. Log in and click the crossed-swords minimap icon to open the journal. If the icon is hidden, enter `/fpvp minimap` to restore it.
+- Download **[ForeverPvP.zip from the latest release](https://github.com/PatrickGutorski/WoWForeverPvPAddon/releases/latest)**.
+- Extract it and copy **ForeverPvP** into your client’s **Interface/AddOns** folder.
+- Restart WoW and enable **Forever PvP** at character selection.
+- Click the crossed-swords minimap icon to open it. Missing icon? Use `/fpvp minimap`.
 
-The repository also includes `ForeverPvP.zip`: extract it and copy its `ForeverPvP` folder to the same location. Keep all files inside the addon folder, including its media and voice assets. The `design` and `previews` folders and `test.lua` are development files and do not need to be installed.
+Updating? Replace the addon folder and keep your **WTF** folder to preserve saved data.
 
-To update, close the client and replace the installed `ForeverPvP` folder with the new one. Keep your client's **WTF** folder to preserve saved records and settings. For supported updates from 0.3.49 onward, `/reload` can reload replaced addon files; restart the client if the addon is missing from the list or you are updating from an older version.
-
-This addon targets **World of Warcraft Forever 1.60.1**. See [INSTALL.md](INSTALL.md) for troubleshooting and [CHANGELOG.md](CHANGELOG.md) for changes.
-
-## First battle
-
-Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
-
-The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. **Settings → Gameplay HUD → Practice view** opens Arathi Basin. With team announcements enabled, four sample calls count down from 10, 8, 5 and 2 seconds. Restart practice to replay them. Practice numbers stay out of your records. Click the X on a preview to return to live tracking.
-
-**Overview** shows your last three battles and four battleground cards. Games, wins and win rates on the cards are lifetime statistics. The selected time range controls hourly rates, recent battles and the time estimate for the next rank. Honor per hour and battles per hour use matches with readable honor and positive duration. Rank points per hour includes completed matches with known rank gains, including zero. All three exclude queue time.
-
-**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics or match history. Players filters repeat appearances by map and relationship. Field log filters by event type and recent zone.
-
-Once you have results, choose a map or personal best to open the corresponding history or scoreboard. Filter the scoreboard by team and use Back to return to the same list. Hover over players for damage and healing per minute of the full match. A dash means information is unavailable.
-
-Hover over item icons for game tooltips. Older match snapshots may show the base item without enchants.
-
-## World PvP
-
-**World PvP → Encounters** shows the last 500 identifiable outdoor encounters for the selected character. An encounter can be inferred when an attackable opponent targets you while both of you are in combat. This can miss attacks or include an unrelated opponent. Victory requires a readable personal or pet killing blow against an identified enemy. Death requires a hostile player with a fatal hit in the death recap. Other hostile players in the recap appear as encounters. Duels and instances are excluded. Sightings alone do not create encounters.
-
-Choose **+ KoS** and one of eight reasons. Under **World PvP → Kill on Sight**, search by name or choose Manage to change the reason or remove the player. The list is local to your account and shared by characters of the same faction on the same realm. Entries use player GUIDs and retain the last observed name, class, level, zone and time.
-
-**Settings → World PvP** controls encounter logging, the nearby panel, placement, row limit, warnings and three independent sounds. Scroll down for sound samples, preview and reset. Enable enemy nameplates in WoW for broader coverage. Target, focus and mouseover also supply sightings. Right-click a nearby enemy to manage KoS or view encounters. Drag the separate panel by its heading. Attached mode follows the gameplay HUD. A faded entry lasts up to 15 seconds after contact.
-
-Stealth warnings show an observed ability or a possible disappearance for 15 seconds. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
-
-## Session panel
-
-Gold shows honor gained and mint shows rank points gained. Each hourly rate uses elapsed session time, including queues and idle time. Spending honor does not reduce the session gain. The rank point estimate uses the larger of measured progress and positive rank currency changes to avoid counting the same reward twice. A dash means no reading yet. Hover over the rank bar for points remaining. The win record appears after a decided match.
-
-## Controls
-
-Click the crossed swords on the minimap to open or close the journal. Right-click for settings. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
-
-Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid cycles through **Small**, **Score** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battle the two original sizes remain available.
-
-- **Small** keeps the banner, clock, honor and optional reputation bar.
-- **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and announcements.
-- **Objectives** adds objective status, timers and predictions when available.
-
-**Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Objectives shows one set of sample calls. Choose **Announcements → Preview loop** to repeat the countdown for any map, even with live announcements off. The preview leaves your saved preference unchanged. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview at the bottom of HUD debug or the HUD close button to exit.
-
-After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
-
-### Reading the objective panel
-
-Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Hover over a shortened name for the full objective name.
-
-In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name.
-
-**Settings → Announcement audio** has independent switches for player calls and game objective updates. Both default to off. Choose Male (Michael) or Female (Heart), then select Play sample to hear “Stables under attack.” Voice volume adjusts only addon speech in 25% steps from 0% to 100%. Select a battleground and objective to turn individual game updates and player calls on or off. Each category must also be enabled. Starting practice plays one player call and one game update using the enabled categories and selected voice. Restart practice to replay them. The addon uses bundled English clips on the Sound Effects channel. Voice credits and licenses are in `Media/Voices`.
-
-**Team announcements** appear below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 10 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Turn it off under Settings → Gameplay HUD → Team announcements. It defaults to on. **Announcement placement** switches between the default inline list and a separate panel that also works in Small view. Drag its heading to move it. The separate panel appears only during active battlegrounds or practice previews and stays visible there even when empty. Reset position restores both panels. Calls stay in memory and never change ownership or capture times.
-
-**Other addons** can trigger announcements through readable instance chat, including leader messages. Supported English patterns include BG Defender Forever, Incoming-BG, IncBGS, Incoming and IncCaller callouts. Examples include `ST - 3 incoming`, `GM clear` and `Attack Farm - 2 defenders`. SAFE and All Clear appear as Clear. OMW appears as On my way. Warsong FC and EFC directions identify the flag being carried. Custom formats and private addon messages are outside this parser.
-
-**Callout wheel** — Gold crossed swords indicate attack. A mint shield indicates defense. Outside combat, hover over one icon for 0.5 seconds to open the wheel. In combat, hover opens it immediately. Moving away cancels the wait. Click to open immediately. Click a segment or press 1 through 5 for counts (5 means 5+), or C for Clear or Attack. These shortcuts temporarily replace existing bindings while the wheel is visible, including the 0.4-second closing delay. Move outside for 0.4 seconds to dismiss it. Enemy-held objectives offer Attack or a count of defenders. Other objectives offer incoming counts or Clear. Right-click the center to switch wheels. If ownership changes during combat, an R on the icon indicates you should switch wheels. For flags the addon checks the carrier's team, or the home faction for a flag at home. Click the center to cancel. Practice calls stay local.
-
-WoW locks secure buttons during combat. If ownership changes during combat, the icon changes and a small R appears in the corner. Right-click for the current mode until combat ends. If a button has not yet been configured, the ordinary HUD control prepares a draft. Check the draft and press Enter to send it.
-
-Alterac Valley uses contested map IDs alongside Herald calls. When WoW supplies remaining time, the HUD uses it. Otherwise a newly observed assault uses a 301-second estimate. The ID pairs and duration were checked against [Capping’s Alterac module](https://github.com/BigWigsMods/Capping/blob/master/Modules/AlteracValley.lua).
-
-Solid bars mean control. Filling bars are estimated capture times in minutes and seconds. Blue means Alliance, red means Horde. A gold clock marks an assault both below the faction score and beside the objective name. When you join mid-match, the first snapshot establishes ownership. An assault already in progress shows Contested without a countdown if the start time is unknown. The game must confirm the new owner at the end of a capture. The addon checks Blizzard’s named objective icons, map markers and battleground announcements. Live ownership can cancel an estimated capture early. English has the broadest support, with partial German recognition. Joining late or missing an announcement can leave ownership or timing unknown.
-
-- **Arathi Basin** tracks the five bases and estimates the race to 2,000. It assumes pending assaults finish uncontested and no new assaults occur. The hold target assumes all five bases are assigned immediately. Close races are flagged. The timer estimate uses the [Forever resource rate table](https://conquestcapped.com/guides/wow-forever/arathi-basin-battleground/). The HUD assumes Alliance on the left and Horde on the right when reading paired resource widgets.
-- **Darkspear Islands** shows the four [named bases](https://playermanual.com/games/world-of-warcraft/forever/pvp/darkspear-islands/) and center flag. The projection needs at least 25 seconds of stable resource observations. Ownership changes, gaps and large jumps restart sampling. Future [flag deliveries](https://worldofwarcraft.blizzard.com/en-us/news/24307308/) can shift the result.
-- **Warsong Gulch** tracks flags, estimated returns and resets. **Alterac Valley** starts at 4/4 per faction. Alliance counts surviving bunkers and Horde counts surviving towers. Each destroyed building removes one point and a quarter of its faction’s bar. A muted cross replaces its icon. Contested buildings keep their point and show a gold clock until destroyed. A plus means a minimum count, and a dash means unknown. Small view shows your faction’s remaining buildings first. Hover over an icon for its name and status. Your home objectives are on the left and enemy home objectives on the right. The colored bars show current control or the attacking faction. Snowfall Graveyard is shared. These maps do not have a predictable finish time from a resource rate.
-
-The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-timers), [Forever BG](https://www.curseforge.com/wow/addons/forever-bg) and the [timer conventions of Forever Simple Battleground Timers](https://www.curseforge.com/wow/addons/forever-simple-battleground-timers). No additional addons are required.
-
-| Command | Action |
-|---|---|
-| /fpvp | Open or close the journal |
-| /fpvp test ab | Preview Arathi Basin. Also accepts wsg, av or di. Preview stats aren't saved. |
-| /fpvp live | End preview or dismiss summary |
-| /fpvp hud | Toggle visibility |
-| /fpvp settings | Scale, position, visibility, event diagnostics |
-| /fpvp session | Start a new session without clearing records |
-| /fpvp gear | Open the gear catalog |
-| /fpvp export | Select match CSV for copying |
-| /fpvp debug | Select the recent performance report for copying |
-
-In **Maps → Match history**, choose All battlegrounds or a map, then click a match to see its roster. Open the time range dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.
-
-## Coverage
-
-The session HUD uses positive honor changes since login. Map efficiency uses only matches with readable scoreboard honor and duration. Unknown or partial results don't count as losses. Dashes mean unavailable. Gear snapshots contain equipped item IDs. The rank list follows Blizzard's published progression overview (https://worldofwarcraft.blizzard.com/en-us/news/24303316). Verify prices and requirements in the client.
-
-The client controls access to scores, player names, widgets, currencies and system announcements. The addon doesn't use unrestricted combat log access. Field log keeps honor, duels and deaths without an attributed player killer. Older hostile target entries remain in All events. New encounters and attributed deaths appear only in World PvP. Duel matching uses localized system templates and is best effort. No whisper or group chat is stored. Names and game announcements remain local. The scoreboard keeps the most recent 100 match rosters, with up to 2,000 matches, 5,000 balance changes, and 1,500 field events per character in account SavedVariables ForeverPvPDB. Back up ForeverPvP.lua after exiting WoW before clearing data. Match export excludes rosters.
-
-## Live verification
-
-1. Check the loading message and all four map previews. Try changing scale and locking position.
-2. Queue, accept, check expansion, and compare the objective feed with the default UI.
-3. At match end stay on the scoreboard for six seconds. Compare winner, duration, personal numbers, currency changes and rank against Blizzard's panels.
-4. Leave, then /reload and confirm one entry in Maps → Match history. Review Settings for unsupported events.
-
-Run luajit test.lua from the project root for the simulated checks. They don't validate the live API.
-
-## Battleground updates
-
-During a battle all three sizes show the clock on the left and honor gained with the hourly rate on the right. Rank points return after the match. Live honor uses increases since entering the match when the currency is available. The final summary also checks scoreboard honor. This estimate can include other gains while inside the battleground.
-
-Forever PvP requests a score refresh every five seconds when supported, listens for UPDATE_BATTLEFIELD_SCORE, and checks both the personal record and your roster row. The server controls delivery. After 20 seconds without a score event or changed values, the expanded panel shows the age of the last update and suppresses unconfirmed zeroes. If WoW withholds values, the addon cannot recover them. Compare with the native scoreboard and the final totals.
-
-The pre-match clock counts down in gold, turns red for the last ten seconds and switches to mint elapsed time at the start. Before the first warning, Est. uses a two-minute preparation window and the instance age when available. A PvP start timer or battleground countdown message replaces that estimate. Waiting means the game has not supplied enough timing information.
-
-Enable **Settings → Battleground reputation** to show progress within your current standing above the match clock and honor. Hover for faction, standing and points remaining. This account-wide option defaults to off. The bar is hidden when faction data is unavailable.
-
-
-### Dashboard performance
-
-Match history is the source for dashboard statistics. The addon builds totals, map records and personal bests together on first use for each time range. It reuses these summaries until a match finishes, a late score changes a result, or the time range changes. The Players page groups roster entries only when opened. Caches are kept in memory and rebuilt after a reload.
-
-The HUD continues to update the clock, objectives and honor live. Combat statistics update on scoreboard events. A fallback reads cached scores after three seconds without an initial event or seven seconds without another event.
-
-### Troubleshooting slowdowns
-
-Run `/fpvp debug` after a warning and copy the newest rows. The addon keeps up to 60 one-minute summaries per character, saved with the normal addon data. The newest minute may be incomplete. The report contains timestamps and counts only.
-
-The first columns count received events, including live widget and map notifications and scoreboard updates. Compare these with the number of batches processed, map scans, roster reads, HUD draws and score requests. The regular one-second refresh also contributes to the totals. A high event count with few scans means batching is working. Related updates within 200 ms share a batch.
-
-The restricted column counts skipped table reads. chatAttempts counts secure callout clicks, chatEchoes counts matching messages seen from your character, and chatFailures counts manual draft failures. Neither column is a count of all Lua errors. If possible, include the exact warning and time with the report.
-
-In the debug report, summaries counts historical summary builds and pages counts dashboard redraws, including manual navigation.
-
-## Team composition
-
-Click the crossed swords in the battleground HUD to compare Alliance and Horde by class. A +2 beside a class means that faction has two more players of that class. Select a class in the center to highlight its players. Click either class heading to collapse or expand both sides. Totals include collapsed groups. Scroll with the mouse wheel or drag the scrollbar to move both teams together.
-
-## Battleground gear
-
-Select a battleground card on Overview or a battleground in Maps to open Statistics and Match history. In Gear, Battlegrounds only list reputation and quest rewards. Open Gear → Honor & Ranks → Honor gear for purchases with no rank requirement, or All ranks for rank-gated purchases. Mark costs remain visible in both lists. Alterac Valley also has a Quests section.
-
-Open **Gear** and expand **Honor & Ranks** or **Battlegrounds**. **All ranks** groups rewards by rank. **Epic sets** groups only rank-required epic pieces for the selected class by specialization. Rare prerequisites are listed in **Honor gear**. Classes with a shared set have one group. Honor gear and battleground rewards are grouped by equipment slot. Items without a known slot appear under Other. Click a rank, specialization or slot header to collapse or expand its items. Each character remembers these choices separately for each gear source.
-
-Filter by equipment slot. Reset clears the slot, restores the character’s class and clears availability filters. Choosing a class or specialization automatically filters for compatible items. Hover over a class with an arrow to open its specialization menu. Click the class itself for all its specializations, or select **All classes** to clear the class restriction. **Affordable** requires known prices and sufficient balances. **Unlocked** checks known rank, level and reputation requirements. Neither filter assumes quest completion. Missing currencies appear beneath prices. Positive item-level differences are comparisons with equipped items, not recommendations. Offline profiles use equipment saved on logout. Settings → Gear preferences controls filter memory and item comparisons.
-
-Item IDs, reputation requirements, seal upgrades and honor costs were checked against [DungeonJournal 3.0.14](https://www.curseforge.com/wow/addons/dungeonjournal/files/10479924). No other addon is required. The client supplies localized item names, icons and tooltips. DungeonJournal does not list prices for all reputation items. Opening a merchant records readable prices for catalog items locally per character. Unknown prices appear blank. Recorded prices can vary with discounts and override the built-in reference values.
-
-## Rank gear
-
-Open **PvP → Gear** to browse all fourteen ranks in one scrolling list. The selected character sets the faction and default class. Use the class dropdown to preview another class or All classes. Upgrade prices include the rare item and its seal.
-
-## Favorites
-
-Star items in Gear. Select **Favorites** above Reset to see the selected character’s full list. Selecting a filled star removes that item.
-
-The summary includes all starred items, even when filters hide some. Total uses full listed prices, including both components of an upgrade. Unpriced items are flagged and excluded. Missing compares those costs with your honor and marks. Each battleground’s marks are counted separately before adding up the shortages.
+[Installation help](INSTALL.md) · [Full guide](GUIDE.md) · [Changelog](CHANGELOG.md)
