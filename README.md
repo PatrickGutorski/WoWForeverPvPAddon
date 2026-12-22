@@ -4,6 +4,20 @@ For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Foreve
 
 Use /reload after updating from 0.3.49. Restart WoW when updating from older versions. Existing saved records remain compatible.
 
+## Installation
+
+1. Download the project from [GitHub](https://github.com/PatrickGutorski/WoWForeverPvPAddon) using **Code → Download ZIP**, then extract it.
+2. Open the extracted project folder and copy the **ForeverPvP** folder into your World of Warcraft Forever client's **Interface/AddOns** folder.
+3. Check that the addon manifest is at `Interface/AddOns/ForeverPvP/ForeverPvP.toc`. Avoid an extra nested project or `ForeverPvP` folder.
+4. Start or restart the client. At character selection, open **AddOns** and enable **Forever PvP**.
+5. Log in and click the crossed-swords minimap icon to open the journal. If the icon is hidden, enter `/fpvp minimap` to restore it.
+
+The repository also includes `ForeverPvP.zip`: extract it and copy its `ForeverPvP` folder to the same location. Keep all files inside the addon folder, including its media and voice assets. The `design` and `previews` folders and `test.lua` are development files and do not need to be installed.
+
+To update, close the client and replace the installed `ForeverPvP` folder with the new one. Keep your client's **WTF** folder to preserve saved records and settings. For supported updates from 0.3.49 onward, `/reload` can reload replaced addon files; restart the client if the addon is missing from the list or you are updating from an older version.
+
+This addon targets **World of Warcraft Forever 1.60.1**. See [INSTALL.md](INSTALL.md) for troubleshooting and [CHANGELOG.md](CHANGELOG.md) for changes.
+
 ## First battle
 
 Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
