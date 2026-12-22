@@ -637,7 +637,7 @@ local hints={
 local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
-local view={result=1,team=1,relation=1,event=1,settings=1}
+local view={players=1,result=1,team=1,relation=1,event=1,settings=1}
 local sidebarWidth=204
 local navWidth=sidebarWidth-20
 local railX=sidebarWidth+14
@@ -719,12 +719,12 @@ local function list(n,y,step,columns,draw,empty,bottom)
         draw(offset+j+1,y+math.floor(j/columns)*step,j%columns)
     end
 end
-local function entry(y,icon,title,sub,right,tint,fn,tip)
+local function entry(y,icon,title,sub,right,tint,fn,tip,narrow)
     c:card(X,y,W,49,math.floor(y/55)%2==1 and "card" or "dark")
     c:badge(icon,X+9,y+7,35,tint or "blue")
     c:label(X+58,y+4,W-276,21,title,14)
     c:label(X+58,y+25,W-276,19,sub,12,"sub")
-    c:label(X+W-210,y+8,190,32,right,14,tint or "mint","RIGHT")
+    c:label(X+W-(narrow and 88 or 210),y+8,narrow and 68 or 190,32,right,14,tint or "mint","RIGHT")
     if fn or tip then c:hit(X,y,W,49,fn,tip) end
 end
 local function metric(i,y,count,icon,title,value,tint,target,tip)
@@ -1291,11 +1291,11 @@ local function browse(book)
     rows(filtered,favorites and 149 or 89,gear.scope=="ranks" or gear.scope=="favorites")
 end
 
-function G.banner(scene,title,note)
+function G.banner(scene,title,note,reserved)
     c:art(scene or "Dusk",X,14,W,94,"white",-6)
     c:art("Strip",X,14,W,94,"bg",-5,.42)
-    c:label(X+18,31,W-36,32,title,21,"text","LEFT",true)
-    c:label(X+18,65,W-36,24,note,13,"sub","LEFT",true)
+    c:label(X+18,31,W-36-(reserved or 0),32,title,21,"text","LEFT",true)
+    c:label(X+18,65,W-36-(reserved or 0),24,note,13,"sub","LEFT",true)
 end
 local function overview()
     local s=A.summary(period,profile)
@@ -1540,7 +1540,19 @@ local function detail()
         end
     end,"The game did not provide a roster, or the stored roster expired.")
 end
+function P.world.navigate(tab,editing,guid)
+    if not editing then P.world.edit=nil end
+    if (editing and P.world.edit.owner==P.d) or guid then profile,profileKey=nil,nil end
+    P.world.filter=guid
+    view.players=tab
+    show(5)
+end
+function P.world.searchChanged()
+    offset=0
+    P.refresh()
+end
 local function players()
+    if view.players~=1 then return P.world.dashboard(c,X,W,character(),list,G.banner,stamp,view.players) end
     local s=A.summary(period,profile)
     local data=A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
     local all={}
@@ -1737,7 +1749,9 @@ local function settings()
     for _,e in ipairs(P.unavailable) do options[#options+1]={"Field","Unavailable game event",e,"Diagnostic"} end
     G.banner("Dusk",view.categories[view.settings],displayName(character(),profileKey or P.key))
     if view.settings==4 then return G.debugHUD() end
-    if view.settings==1 then
+    if view.settings==6 then
+        options=P.world.settings()
+    elseif view.settings==1 then
         options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8],options[9]}
     elseif view.settings==5 then
         if view.voiceMap then return G.voiceLines(view.voiceMap) end
@@ -1760,7 +1774,12 @@ local function settings()
     list(#options,120,view.settings==1 and 51 or 55,1,function(i,y)
         local o=options[i]
         local action=o[5] and function() o[5](); P.refresh(); hud() end
-        entry(y,o[1],o[2],o[3],o[4],action and "mint" or "dim",action)
+        entry(y,o[1],o[2],o[3],o[4],action and "mint" or "dim",not o[6] and action or nil,nil,o[6])
+        if o[6] then
+            c:hit(X,y,W-220,49,action)
+            c:button(X+W-194,y+9,92,31,"Play",function() P.world.play(o[6]) end)
+            c:hit(X+W-88,y,88,49,action)
+        end
     end)
 end
 local renderers={overview,mapView,history,detail,players,false,logs,false,false,false,settings}
@@ -1774,6 +1793,7 @@ local function source()
     if page==1 or page==2 or page==3 then return A.summary(period,profile) end
     if page==4 then return A.detailRevision or 0 end
     if page==5 then
+        if view.players~=1 then return P.world.revision end
         local s=A.summary(period,profile)
         return A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
     end
@@ -1920,6 +1940,7 @@ function G.sidebar(f)
         for i,label in ipairs(labels) do
             menuRow(railX,y,204,label,view[key]==i,function()
                 if key=="settings" then view.voiceMap=nil end
+                if key=="players" then P.world.edit,P.world.filter=nil,nil end
                 view[key]=i
                 offset=0
                 P.refresh()
@@ -1928,8 +1949,8 @@ function G.sidebar(f)
         end
     end
     if page==11 then
-        view.categories={"Gameplay HUD","Gear preferences","Activity & export","HUD debug","Announcement audio"}
-        options("Preferences",view.categories,"settings","Settings",{"Overview","Gear","Ledger","Battle","Call"})
+        view.categories={"Gameplay HUD","Gear preferences","Activity & export","HUD debug","Announcement audio","World PvP"}
+        options("Preferences",view.categories,"settings","Settings",{"Overview","Gear","Ledger","Battle","Call","Field"})
         return
     elseif page==4 then
         options("Team",{"Both teams","Alliance","Horde"},"team","Players",{"Characters","Gear","Battle"})
@@ -1946,12 +1967,16 @@ function G.sidebar(f)
         end
         return
     end
+    if page==5 then
+        options("Players",{"Battlegrounds","World PvP","Kill on Sight"},"players","Players",{"Battle","Field","Graveyard"})
+        if view.players~=1 then return end
+    end
     heading("Time range","Clock")
     G.dropdownPanel(c,railX,y,204,32,"raised")
     c:label(railX+12,y,160,32,periods[period],13)
     c:icon("Right",railX+181,y+9,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
     f.periodButton=c:hit(railX,y,204,32,togglePeriod)
-    y=84
+    y=y+44
     if page==7 then
         view.kinds={"All events","Death","Honor","Hostile target","Duel","Duel result"}
         options("Event type",view.kinds,"event","Ledger",{"Field","Graveyard","Honor","Call","Battle","Scoreboard"})
@@ -2223,6 +2248,10 @@ local function profileHeader(f)
 end
 
 function P.refresh()
+    if page~=5 or gear or (P.world.edit and P.world.edit.owner~=character()) then
+        P.world.edit,P.world.filter=nil,nil
+    end
+    if page~=5 or gear or view.players~=3 or P.world.edit then P.world.search:Hide() end
     if P.window.voiceSlider then P.window.voiceSlider:Hide() end
     displayed,preview=source(),P.preview
     P.last=time()
@@ -2277,6 +2306,7 @@ end
 function P.render()
     if P.d.live and not P.minimap:IsShown() then P.minimap:Show() end
     hud()
+    P.world.draw()
     refreshTeams()
     if not P.window:IsShown() then return end
     local periodic=gear or page==1 or page==8
@@ -2393,6 +2423,7 @@ function P.setup()
     body:SetPoint("TOPLEFT",0,-profileHeight)
     body:SetSize(dashboardWidth,642)
     f.body=body
+    P.world.setup(panel)
     f.profileUI=UI.canvas(f,true)
     c=UI.canvas(body); f.ui=c
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()

@@ -62,7 +62,7 @@ issecretvalue=function(x) return x==secret end
 local row={guid="ID",faction=1,honorGained=secret,damageDone=secret,name="Player"}
 C_PvP={GetScoreInfoByPlayerGuid=const(row),GetScoreInfo=function(i) if i==1 then return row end end}
 C_Item={}
-for _,file in ipairs({"Engine","Rewards","Widgets","VoiceClips","Voice","Objectives","Analytics","Display"}) do assert(loadfile("ForeverPvP/"..file..".lua"))("ForeverPvP",P) end
+for _,file in ipairs({"Engine","Rewards","Widgets","VoiceClips","Voice","Objectives","Analytics","WorldPvP","WorldUI","Display"}) do assert(loadfile("ForeverPvP/"..file..".lua"))("ForeverPvP",P) end
 -- Check the actual text rectangles emitted by each page and HUD state.
 -- The mock cannot measure the glyph widths of fonts in the game client.
 do
@@ -2208,4 +2208,5 @@ do
     assert(A.log(5).n==count+1)
     table.remove(P.d.log)
 end
+assert(loadfile("test-world.lua"))(P)
 print("passed")

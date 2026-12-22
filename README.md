@@ -18,6 +18,16 @@ Once you have results, choose a map or personal best to open the corresponding h
 
 Hover over item icons for game tooltips. Older match snapshots may show the base item without enchants.
 
+## World PvP
+
+**Players → World PvP** shows the last 500 identifiable outdoor encounters for the selected character. An encounter can be inferred when an attackable opponent targets you while both of you are in combat. This can miss attacks or include an unrelated opponent. Victory requires a readable personal or pet killing blow against an identified enemy. Death requires a hostile player with a fatal hit in the death recap. Other hostile players in the recap appear as encounters. Duels and instances are excluded. Sightings alone do not create encounters.
+
+Choose **+ KoS** and one of eight reasons. Under **Players → Kill on Sight**, search by name or choose Manage to change the reason or remove the player. The list is local to your account and shared by characters of the same faction on the same realm. Entries use player GUIDs and retain the last observed name, class, level, zone and time.
+
+**Settings → World PvP** controls encounter logging, the nearby panel, placement, row limit, warnings and three independent sounds. Scroll down for sound samples, preview and reset. Enable enemy nameplates in WoW for broader coverage. Target, focus and mouseover also supply sightings. Right-click a nearby enemy to manage KoS or view encounters. Drag the separate panel by its heading. Attached mode follows the gameplay HUD. A faded entry lasts up to 15 seconds after contact.
+
+Stealth warnings show an observed ability or a possible disappearance for 15 seconds. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
+
 ## Session panel
 
 Gold shows honor gained and mint shows rank points gained. Each hourly rate uses elapsed session time, including queues and idle time. Spending honor does not reduce the session gain. The rank point estimate uses the larger of measured progress and positive rank currency changes to avoid counting the same reward twice. A dash means no reading yet. Hover over the rank bar for points remaining. The win record appears after a decided match.
@@ -80,7 +90,7 @@ In **Maps → Match history**, choose All battlegrounds or a map, then click a m
 
 The session HUD uses positive honor changes since login. Map efficiency uses only matches with readable scoreboard honor and duration. Unknown or partial results don't count as losses. Dashes mean unavailable. Gear snapshots contain equipped item IDs. The rank list follows Blizzard's published progression overview (https://worldofwarcraft.blizzard.com/en-us/news/24303316). Verify prices and requirements in the client.
 
-The client controls access to scores, player names, widgets, currencies and system announcements. The addon doesn't use unrestricted combat log access. Field log deaths are unattributed and a hostile target is not a confirmed kill. Duel matching uses localized system templates and is best effort. No whisper or group chat is stored. Names and game announcements remain local. The scoreboard keeps the most recent 100 match rosters, with up to 2,000 matches, 5,000 balance changes, and 1,500 field events per character in account SavedVariables ForeverPvPDB. Back up ForeverPvP.lua after exiting WoW before clearing data. Match export excludes rosters.
+The client controls access to scores, player names, widgets, currencies and system announcements. The addon doesn't use unrestricted combat log access. Field log deaths are unattributed (World PvP uses a separate death recap when available) and a hostile target is not a confirmed kill. Duel matching uses localized system templates and is best effort. No whisper or group chat is stored. Names and game announcements remain local. The scoreboard keeps the most recent 100 match rosters, with up to 2,000 matches, 5,000 balance changes, and 1,500 field events per character in account SavedVariables ForeverPvPDB. Back up ForeverPvP.lua after exiting WoW before clearing data. Match export excludes rosters.
 
 ## Live verification
 

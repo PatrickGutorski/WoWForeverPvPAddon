@@ -10,4 +10,6 @@ VoiceClips.lua
 Voice.lua
 Objectives.lua
 Analytics.lua
+WorldPvP.lua
+WorldUI.lua
 Display.lua
