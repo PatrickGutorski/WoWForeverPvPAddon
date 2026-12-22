@@ -553,9 +553,12 @@ do
     local function onCard(value)
         for _,l in ipairs(P.window.ui.pools.text) do if l.visible and l.text==value then return true end end
     end
+    local bankItems={}
     local bag={[20560]=13,[20559]=8,[20558]=0,[274895]=20}
     C_Item.GetItemCount=function(id,bank,charges,reagent,account)
-        assert(bank==false and charges==false and reagent==false and account==false)
+        assert(charges==false and reagent==false and account==false)
+        if bank then return (bag[id] or 0)+(bankItems[id] or 0) end
+        assert(bank==false)
         return bag[id]
     end
     for page=1,2 do
@@ -899,7 +902,16 @@ do
             assert(not onCard("Sentinel Cap"))
             C_Item.GetItemInfoInstant=function(id) if id==saved then return id,nil,nil,"INVTYPE_HEAD",nil,4,2 end end
             P.refresh()
-            assert(onCard("Sentinel Cap"))
+            assert(onCard("Sentinel Cap") and not onCard("Owned"))
+            bag[saved]=1
+            P.refresh()
+            assert(onCard("Owned"))
+            bag[saved],bankItems[saved]=nil,1
+            P.refresh()
+            assert(onCard("Owned"))
+            bankItems[saved]=nil
+            P.refresh()
+            assert(not onCard("Owned"))
             C_Item.GetItemInfo=oldInfo
             P.refresh()
             assert(onCard("Warsong Gulch") and onCard("Item #"..saved))

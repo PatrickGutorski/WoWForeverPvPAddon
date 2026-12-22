@@ -992,7 +992,11 @@ local function rows(entries,top,all)
             local textWidth=costs-136-textX
             local titleHeight=upgrade and 18 or 19
             local name,color,tip,click=c:item(x,iconTop,size,e.id)
-            c:label(textX,iconTop,textWidth,titleHeight,name or "Item #"..e.id,13,name and color or "sub")
+            -- Inventory counts belong only to the logged-in character.
+            local count=not profile and read((C_Item and C_Item.GetItemCount) or GetItemCount,e.id,true,false,false,false)
+            local owned=type(count)=="number" and count>0
+            c:label(textX,iconTop,textWidth-(owned and 54 or 0),titleHeight,name or "Item #"..e.id,13,name and color or "sub")
+            if owned then c:label(textX+textWidth-50,iconTop,50,titleHeight,"Owned",12,"mint","RIGHT") end
             c:hit(textX,iconTop,textWidth,titleHeight,click,tip)
             if not slotGroups then c:label(costs-129,center-11,98,22,G.slotLabel(e.id),12,"sub") end
             local desc=requirement(e)
