@@ -1598,6 +1598,16 @@ do
         P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
         assert(#played==7 and played[6]=="Female\\stables" and played[7]=="Female\\underattack")
         P.d.live=nil
+        cmd("test ab")
+        assert(#played==9 and played[9]=="Female\\underattack")
+        cmd("live")
+        P.cfg.playerVoice=true
+        cmd("test ab")
+        assert(#played==14 and played[12]=="Female\\incoming" and played[14]=="Female\\underattack")
+        P.render()
+        assert(#played==14)
+        cmd("live")
+        P.cfg.playerVoice=false
         press("Game objective updates"); press("Voice")
         PlaySoundFile,C_Timer.After=oldSound,oldAfter
     end
@@ -1659,7 +1669,7 @@ do
     assert(buttons["End preview"].x>204)
     toggleCalls("Announcement placement")
     local panel=P.announcementPanel
-    assert(P.cfg.separateAnnouncements and panel:IsShown() and not shown("Team announcements"))
+    assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Team announcements"))
     assert(panel.ui.pools.text[1].text=="Team announcements" and panel.ui.pools.text.used==13)
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==13)

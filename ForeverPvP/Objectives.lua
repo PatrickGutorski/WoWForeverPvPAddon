@@ -1103,7 +1103,8 @@ local function valley(c,m,y)
     avRow(c,m,12,12,snowfall,innerWidth)
     return snowfall+rowStep
 end
-function O.drawAnnouncements(c,m,y)
+O.announcementWidth=272
+function O.drawAnnouncements(c,m,y,compact)
     if not announcementsEnabled(m) then return y end
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now)
@@ -1113,20 +1114,23 @@ function O.drawAnnouncements(c,m,y)
         list=reports[m]
     end
     if not list or #list==0 then return y end
-    c:card(12,y,innerWidth,32+#list*24)
+    local width=compact and O.announcementWidth or O.hudWidth
+    local messageX=compact and 116 or 162
+    local barX=width-(compact and 68 or 80)
+    c:card(12,y,width-24,32+#list*24)
     c:icon("Call",20,y+7,14,"sub")
-    c:label(40,y,300,28,"Team announcements",12,"white")
+    c:label(40,y,width-56,28,"Team announcements",12,"white")
     y=y+28
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
-        local name=#r.name>17 and shortNames[r.name] or r.name
+        local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
         c:art("Tile",20,y+4,2,16,r.tint,-1)
-        c:label(28,y,128,24,name,12,"white")
-        c:label(162,y,116,24,r.tag,12,r.tint)
-        c:bar(288,y+11,30,2,remaining/lifetime,r.tint)
-        c:label(319,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
-        c:hit(12,y,innerWidth,24,nil,r.tip)
+        c:label(28,y,messageX-34,24,name,12,"white")
+        c:label(messageX,y,barX-messageX-4,24,r.tag,12,r.tint)
+        c:bar(barX,y+11,width-50-barX,2,remaining/lifetime,r.tint)
+        c:label(width-49,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
+        c:hit(12,y,width-24,24,nil,r.tip)
         y=y+24
     end
     return y+10
@@ -1192,6 +1196,15 @@ function O.previewAnnouncements(m)
     O.report(m,calls[2],nil,5)
     O.report(m,calls[3],nil,2)
     O.report(m,calls[4],nil,0)
+end
+
+-- Use the same category switches and voice queue as live events.
+function O.previewAudio(m)
+    local scene=O.scene(m.map)
+    local target=({Basin="Stables",Frost="Icewing Bunker",Isles="Abandoned Tower",Pines="Alliance flag"})[scene]
+    if not target then return end
+    P.speakPlayer(m,target,"3 incoming")
+    P.speakCall(m,"gameVoice",target,scene=="Pines" and "picked up" or "under attack")
 end
 
 function O.preview(m)

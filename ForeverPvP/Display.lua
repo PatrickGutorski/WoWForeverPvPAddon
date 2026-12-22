@@ -421,10 +421,10 @@ local function detachedAnnouncements()
     end
     local ui=f.ui
     ui:begin()
-    local height=not m.result and O.drawAnnouncements(ui,m,0) or 0
+    local height=not m.result and O.drawAnnouncements(ui,m,0,true) or 0
     if height==0 and P.cfg.showAnnouncements~=false then
         ui:icon("Call",20,10,14,"sub")
-        ui:label(40,0,310,34,"Team announcements",12,"white")
+        ui:label(40,0,O.announcementWidth-56,34,"Team announcements",12,"white")
         height=34
     end
     if height>0 then f:SetHeight(height) end
@@ -1580,7 +1580,10 @@ function G.previewHUD(arg,state)
         O.preview(m)
         m.debugAnnouncements=state=="Announcements"
         m.sampleCalls=not state or state=="Objectives" or m.debugAnnouncements
-        if m.sampleCalls then O.previewAnnouncements(m) end
+        if m.sampleCalls then
+            O.previewAnnouncements(m)
+            O.previewAudio(m)
+        end
         if state=="AFK" then m.warning="AFK est. 00:45"
         elseif state=="Inactive" then m.warning="PvP! 00:20"
         elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
@@ -2259,7 +2262,7 @@ function P.setup()
     local h=panel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
     h.ui=UI.canvas(h,true)
-    local calls=panel("ForeverPvPAnnouncements",O.hudWidth,34)
+    local calls=panel("ForeverPvPAnnouncements",O.announcementWidth,34)
     P.announcementPanel=calls
     calls.ui=UI.canvas(calls,true)
     calls:SetFrameStrata("HIGH")
