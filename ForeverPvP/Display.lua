@@ -499,9 +499,9 @@ local function detachedAnnouncements()
     ui:begin()
     local height=not m.result and O.drawAnnouncements(ui,m,0,true) or 0
     if height==0 and P.cfg.showAnnouncements~=false then
-        ui:card(6,6,O.announcementWidth-12,22)
-        O.announcementHeader(ui,6,true)
-        height=34
+        height=O.announcementHeaderHeight
+        ui:card(0,0,O.announcementWidth,height)
+        O.announcementHeader(ui,0,true)
     end
     if height>0 then f:SetHeight(height) end
     ui:finish()
@@ -2790,7 +2790,7 @@ function P.setup()
     local h=panel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
     h.ui=UI.canvas(h,true)
-    local calls=panel("ForeverPvPAnnouncements",O.announcementWidth,34)
+    local calls=panel("ForeverPvPAnnouncements",O.announcementWidth,O.announcementHeaderHeight)
     P.announcementPanel=calls
     calls.ui=UI.canvas(calls,true)
     calls:SetFrameStrata("HIGH")

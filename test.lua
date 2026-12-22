@@ -2107,8 +2107,8 @@ do
     assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Announcements"))
     assert(panel.ui.pools.text[1].text=="Announcements" and panel.ui.pools.text.used==12)
     local card=panel.ui.pools.tex[1]
-    assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
-    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
+    assert(card.x==0 and card.y==0 and panel.width==card.width and panel.h==card.height)
+    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==26)
     for _,tex in ipairs(panel.ui.pools.tex) do assert(not (tex.visible and tex.height==2)) end
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==12)
@@ -2140,9 +2140,9 @@ do
     assert(not panel:IsShown())
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
-    assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
-    assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
-    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
+    assert(panel:IsShown() and panel.h==22 and panel.ui.pools.text.used==1)
+    assert(card.x==0 and card.y==0 and panel.width==card.width and panel.h==card.height)
+    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==26)
     assert(panel.ui.pools.text[1].text=="Announcements")
     local emptyIcon=panel.ui.pools.hits[1]
     assert(emptyIcon.visible and emptyIcon.tip=="Unmute announcements")
@@ -2173,7 +2173,7 @@ do
     click("HUD debug")
     assert(not panel:IsShown())
     click(nil,352,-153)
-    assert(panel:IsShown() and panel.h==34)
+    assert(panel:IsShown() and panel.h==22)
     cmd("live")
     assert(not panel:IsShown())
     click("Gameplay")

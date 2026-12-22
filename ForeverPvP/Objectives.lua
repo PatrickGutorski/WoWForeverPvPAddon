@@ -1175,13 +1175,14 @@ local function valley(c,m,y)
     return snowfall+rowStep
 end
 O.announcementWidth=272
+O.announcementHeaderHeight=22
 function O.announcementHeader(c,y,compact)
-    local height=compact and 22 or 28
-    local x=compact and 14 or 20
+    local height=compact and O.announcementHeaderHeight or 28
+    local x=compact and 8 or 20
     local muted=P.announcementsMuted()
     c:icon("Call",x,y+(height-14)/2,14,muted and "dim" or "mint")
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
-    c:label(compact and 32 or 40,y,compact and O.announcementWidth-44 or O.hudWidth-56,height,"Announcements",12,"white")
+    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Announcements",12,"white")
     if not c.readOnly then
         c:hit(x-5,y,24,height,function()
             P.toggleAnnouncementAudio()
@@ -1203,9 +1204,8 @@ function O.drawAnnouncements(c,m,y,compact)
     local width=compact and O.announcementWidth or O.hudWidth
     local messageX=compact and 116 or 162
     local messageEnd=compact and width-49 or width-80
-    local inset=compact and 6 or 12
-    if compact then y=y+6 end
-    local headerHeight=compact and 22 or 28
+    local inset=compact and 0 or 12
+    local headerHeight=compact and O.announcementHeaderHeight or 28
     c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
     O.announcementHeader(c,y,compact)
     y=y+headerHeight
@@ -1225,7 +1225,7 @@ function O.drawAnnouncements(c,m,y,compact)
         c:hit(inset,y,width-2*inset,24,nil,r.tip)
         y=y+24
     end
-    return y+10
+    return y+(compact and 4 or 10)
 end
 
 local function inlineAnnouncements(c,m,y)
