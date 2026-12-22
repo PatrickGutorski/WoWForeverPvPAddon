@@ -991,9 +991,9 @@ local function rows(entries,top,all)
             local textX=x+size+8
             local textWidth=costs-136-textX
             local titleHeight=upgrade and 18 or 19
-            local name,color,tip=c:item(x,iconTop,size,e.id)
+            local name,color,tip,click=c:item(x,iconTop,size,e.id)
             c:label(textX,iconTop,textWidth,titleHeight,name or "Item #"..e.id,13,name and color or "sub")
-            c:hit(textX,iconTop,textWidth,titleHeight,nil,tip)
+            c:hit(textX,iconTop,textWidth,titleHeight,click,tip)
             if not slotGroups then c:label(costs-129,center-11,98,22,G.slotLabel(e.id),12,"sub") end
             local desc=requirement(e)
             if P.cfg.showGain~=false then
@@ -1633,7 +1633,11 @@ local function detail()
         else
             local e=sections[i-#roster]
             local title=e[1]
-            if e[3] then title=c:item(X+12,y+1,29,e[3]) or title end
+            if e[3] then
+                local name,_,tip,click=c:item(X+12,y+1,29,e[3])
+                title=name or title
+                c:hit(X+50,y,W-240,30,click,tip)
+            end
             c:label(X+50,y,W-240,30,title,13)
             c:label(X+W-180,y,160,30,e[2],13,"sub","RIGHT")
         end

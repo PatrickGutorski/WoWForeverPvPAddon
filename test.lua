@@ -1028,7 +1028,7 @@ local function hoverFirstItem(skip)
         if type(rawget(h,"tip"))=="function" and skip then skip=false
         elseif type(rawget(h,"tip"))=="function" then
             checkTooltip(h)
-            return
+            return h
         end
     end
     error("Expected an item tooltip")
@@ -1041,8 +1041,20 @@ local function openLatest()
     error("Missing battle")
 end
 openLatest()
-hoverFirstItem()
-assert(GameTooltip.link==link)
+do
+    local icon=hoverFirstItem()
+    assert(GameTooltip.link==link)
+    local shift,inserted=false,nil
+    IsShiftKeyDown=function() return shift end
+    ChatEdit_InsertLink=function(value) inserted=value end
+    icon.scripts.OnClick(icon,"LeftButton")
+    shift=true
+    icon.scripts.OnClick(icon,"RightButton")
+    assert(not inserted)
+    icon.scripts.OnClick(icon,"LeftButton")
+    assert(inserted==link)
+    IsShiftKeyDown,ChatEdit_InsertLink=nil,nil
+end
 local hits=P.window.ui.pools.hits
 for i=1,hits.used do
     local h=hits[i]

@@ -192,18 +192,34 @@ function UI:item(x,y,size,key,slot,live,borderless)
     end
     local border=quality[q] or "track"
     self:inventoryIcon(x,y,size,icon,not borderless and border)
-    local hover=self:hit(x,y,size,size,nil,function(tip)
-        if live and slot and read(GetInventoryItemID,"player",slot)==id and id then
+    local savedLink=type(key)=="string" and key:find("|Hitem:") and key or nil
+    local function equipped()
+        return id and live and slot and read(GetInventoryItemID,"player",slot)==id
+    end
+    local function click(button)
+        if button~="LeftButton" or not IsShiftKeyDown() then return end
+        local itemLink=(equipped() and read(GetInventoryItemLink,"player",slot)) or savedLink or link
+        if not itemLink and id then
+            local _,loadedLink=itemData(id)
+            itemLink=loadedLink
+        end
+        if itemLink then
+            if ChatEdit_InsertLink then ChatEdit_InsertLink(itemLink)
+            elseif HandleModifiedItemClick then HandleModifiedItemClick(itemLink) end
+        end
+    end
+    local hover=self:hit(x,y,size,size,click,function(tip)
+        if equipped() then
             if tip.SetInventoryItem and pcall(tip.SetInventoryItem,tip,"player",slot) then return end
         end
         if id and n then
-            local itemLink=type(key)=="string" and key:find("|Hitem:") and key or link
+            local itemLink=savedLink or link
             if pcall(tip.SetHyperlink,tip,itemLink or ("item:"..id)) then return end
         end
         tip:SetText(id and ("Item #"..id) or tostring(key))
         tip:AddLine(id and "Item data unavailable" or "Use an item link or ID to see equipment details.")
     end)
-    return n,border,hover.tip
+    return n,border,hover.tip,click
 end
 function UI:equipment(x,y,w,gear,live,links)
     local n=0
