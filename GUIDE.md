@@ -1,4 +1,4 @@
-# Forever PvP 0.3.88
+# Forever PvP 0.3.89
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
@@ -38,7 +38,13 @@ Hover over item icons for game tooltips. Older match snapshots may show the base
 
 Choose **+ KoS** and one of eight reasons. Under **World PvP → Kill on Sight**, search by name or choose Manage to change the reason or remove the player. The list is local to your account and shared by characters of the same faction on the same realm. Entries use player GUIDs and retain the last observed name, class, level, zone and time.
 
-**Settings → World PvP** controls encounter logging, the nearby panel, placement, row limit, warnings and three independent sounds. Scroll down for sound samples, preview and reset. Enable enemy nameplates in WoW for broader coverage. Target, focus and mouseover also supply sightings. Right-click a nearby enemy to manage KoS or view encounters. Drag the separate panel by its **:::** bar. Attached mode follows the gameplay HUD. A faded entry lasts up to 15 seconds after contact.
+Hover an encounter for its subzone, coordinates and fatal spell when available. The addon checks a delayed death recap twice if needed and rejects duplicate hits from an earlier death. A readable killing blow can identify an unseen opponent by GUID when the client supplies a name and a known opposing race.
+
+**Nearby enemies** checks enemy nameplates, target, focus and mouseover every second. It also checks visible party and raid targets every three seconds. The scanner runs independently of HUD redraws. A teal highlight marks your target. “Targets you” marks an enemy targeting you. Health percentages appear inside green, yellow or red bars when the client provides current health. Hover for guild, encounters and last encounter location.
+
+**Left-click a current name** to target that player with an exact-name macro. Right-click a row to manage KoS or view encounters. No action bar slot is needed. Combat locks previously assigned names and positions. Those rows can remain as last seen until combat ends. New contacts can appear during combat and become clickable after combat if still visible. A name match cannot reveal a hidden player or guarantee range.
+
+**Settings → World PvP** controls encounter logging, the nearby panel, click targeting, health bars, placement, row limit, warnings and three independent sounds. When enemy nameplates are off, choose Enable outside combat for broader coverage. Scroll down for sound samples, preview and reset. Drag the separate panel by its **:::** bar. Attached mode follows the gameplay HUD. A faded entry normally lasts up to 15 seconds after contact.
 
 Stealth warnings show an observed ability or a possible disappearance for 15 seconds. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
 

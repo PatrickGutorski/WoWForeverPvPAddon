@@ -11,6 +11,16 @@ end
 local function identity(e)
     return e.name.."   •   "..level(e).." "..(e.class or "")
 end
+local function details(tip,e)
+    tip:SetText(identity(e))
+    if e.guild then tip:AddLine(e.guild) end
+    local zone=e.zone or ""
+    if e.subzone and e.subzone~="" and e.subzone~=zone then zone=zone.." • "..e.subzone end
+    if e.x and e.y then zone=zone..string.format(" (%.1f, %.1f)",100*e.x,100*e.y) end
+    tip:AddLine(zone)
+    if e.spell then tip:AddLine("Killing spell • "..e.spell) end
+    if e.reason then tip:AddLine(e.reason) end
+end
 local function edit(d,e)
     W.edit={player=e,owner=d}
     W.navigate(2,true)
@@ -62,6 +72,7 @@ function W.dashboard(c,x,w,d,list,banner,stamp,tab)
         c:label(x+14,y+3,308,21,identity(e),14,color(e))
         c:label(x+14,y+24,330,20,(tab==2 and "Last seen  " or "")..stamp(e.at).."   "..(e.zone or ""),12,"sub")
         c:label(x+348,y,222,49,e.reason or e.result,13,saved and "red" or "sub")
+        c:hit(x,y,w-144,49,nil,function(tip) details(tip,e) end)
         c:button(x+w-136,y+8,124,33,saved and "Manage" or "+ KoS",function() edit(d,e) end)
     end,tab==1 and "Open-world fights with identifiable opponents appear here." or "Add an opponent from World PvP or right-click a nearby enemy.")
 end
@@ -81,6 +92,17 @@ function W.settings()
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
     switch("nearby","Nearby enemies","Enable enemy nameplates in WoW for better coverage.")
+    switch("worldHealth","Health bars","Center HP percentage inside each readable health bar.")
+    switch("worldClick","Click to target","Left-click an enemy name. Combat locks existing assignments.")
+    if W.nameplatesOff() then
+        local locked=P.read(InCombatLockdown)
+        option("Enemy nameplates off","Enable enemy nameplates for more reliable detection.",
+            locked and "After combat" or "Enable",not locked and function()
+                if not P.read(InCombatLockdown) then
+                    P.read(C_CVar and C_CVar.SetCVar or SetCVar,"nameplateShowEnemies","1")
+                end
+            end or nil)
+    end
     option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
     option("Placement","Drag the separate panel by its ::: bar.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
     option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
@@ -120,66 +142,168 @@ local function menu(e)
     f:Show()
 end
 local abilities={Stealth=1784,Vanish=1856,Prowl=5215,Shadowmeld=20580}
-local function row(ui,e,y,w,preview)
-    local faded=time()-e.at>0 and not e.warning
-    local h=28+(e.reason and 18 or 0)+(e.warning and 18 or 0)
-    ui:card(6,y,w-12,h,e.reason and "421f2c" or e.warning and "32254a" or "dark")
+local function tooltip(tip,e,clickable)
+    details(tip,e)
+    local count,last=0,nil
+    for _,r in ipairs(P.d.encounters or {}) do
+        if r.guid==e.guid then count=count+1; last=r end
+    end
+    tip:AddLine(count.." encounters")
+    if last then tip:AddLine(date("%d %b %H:%M",last.at).."  "..(last.zone or "")) end
+    if e.warning then tip:AddLine(e.warning) end
+    if e.targeting and time()==e.at then tip:AddLine("Targeting you",1,.4,.4) end
+    if clickable then tip:AddLine("Left-click name to target")
+    elseif P.cfg.worldClick~=false and P.read(InCombatLockdown) then
+        tip:AddLine("New targeting assignments unlock after combat.")
+    end
+    tip:AddLine("Right-click to manage")
+end
+
+-- Keep protected buttons off the movable HUD's parent/anchor chain. The panel
+-- follows the first fixed button in lockdown, never the other way around.
+local bindings={}
+W.targets={}
+local function createTargets()
+    if W.targets[1] or P.read(InCombatLockdown) then return end
+    for i=1,10 do
+        local b=CreateFrame("Button",nil,UIParent,"SecureActionButtonTemplate")
+        W.targets[i]=b
+        b:Hide()
+        b:SetFrameStrata("HIGH")
+        b:SetFrameLevel(100)
+        b:RegisterForClicks("AnyDown","AnyUp")
+        b:SetAttribute("useOnKeyDown",false)
+        b:SetAttribute("type1","macro")
+        b:HookScript("OnClick",function(_,button,down)
+            if button=="RightButton" and not down and bindings[i] then menu(bindings[i].enemy) end
+        end)
+        b:SetScript("OnEnter",function(self)
+            if not bindings[i] then return end
+            GameTooltip:SetOwner(self,"ANCHOR_CURSOR")
+            tooltip(GameTooltip,bindings[i].enemy,true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+    end
+end
+function W.clearTargets()
+    if P.read(InCombatLockdown) then return end
+    for i,b in ipairs(W.targets) do
+        if bindings[i] then
+            b:Hide()
+            b:SetAttribute("macrotext1",nil)
+            bindings[i]=nil
+        end
+    end
+end
+local function bind(slots)
+    createTargets()
+    local f=W.panel
+    local left,top=f:GetLeft(),f:GetTop()
+    if not left or not top then W.clearTargets(); return end
+    for i,b in ipairs(W.targets) do
+        local slot=slots[i]
+        if slot then
+            local name=slot.enemy.name
+            if not bindings[i] or bindings[i].name~=name then
+                b:SetAttribute("macrotext1","/targetexact "..name)
+            end
+            slot.name=name
+            bindings[i]=slot
+            b:SetScale(P.cfg.scale or 1)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left+36,top-slot.y)
+            b:SetSize(174,25)
+            b:Show()
+        elseif bindings[i] then
+            b:Hide()
+            b:SetAttribute("macrotext1",nil)
+            bindings[i]=nil
+        end
+    end
+end
+
+local function row(ui,e,y,w,preview,fixed,active,assignedName)
+    local fresh=active and time()==e.at
+    local hp=fresh and P.cfg.worldHealth~=false and e.hp
+    local warning=active and e.warning
+    local reason=e.reason
+    local h=fixed or 28+(hp and 18 or 0)+(reason and 18 or 0)+(warning and 18 or 0)
+    local selected=preview and e.selected or e.guid and e.guid==W.units.target
+    ui:card(6,y,w-12,h,selected and "17464c" or reason and "421f2c" or warning and "32254a" or "dark")
+    if selected then ui:art("Strip",6,y,3,h,"mint") end
     local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class]
     if coords then
         local icon=ui:art("Strip",14,y+5,18,18,"white")
         icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
         icon:SetTexCoord(unpack(coords))
     else ui:icon("Battle",14,y+5,18,"sub") end
-    if e.reason then ui:icon("Graveyard",w-82,y+6,16,"red") end
-    ui:label(40,y,w-128,25,e.name,14,faded and "dim" or color(e))
+    if reason then ui:icon("Graveyard",w-82,y+6,16,"red") end
+    ui:label(40,y,170,25,assignedName or e.name,14,(fresh or warning) and color(e) or "dim")
+    if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
+    elseif fresh and e.targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
     local diff=(e.level or 0)-(P.read(UnitLevel,"player") or 0)
     ui:label(w-60,y,42,25,level(e),13,diff>2 and "red" or diff< -3 and "dim" or "gold","RIGHT")
-    if e.warning then
-        local spell=abilities[e.warning]
+    local dy=25
+    if warning and dy+18>h then
+        ui:art("Strip",w-8,y,3,h,"violet")
+    elseif warning then
+        local spell=abilities[warning]
         local texture=spell and P.read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spell)
         if texture then
-            local icon=ui:art("Strip",16,y+26,15,15,"white")
+            local icon=ui:art("Strip",16,y+dy,15,15,"white")
             icon:SetTexture(texture)
             icon:SetTexCoord(.07,.93,.07,.93)
         end
-        ui:label(40,y+25,w-56,18,e.warning.."   "..(15-time()+e.warned).."s",13,"violet")
+        ui:label(40,y+dy,w-56,18,warning.."   "..(15-time()+e.warned).."s",13,"violet")
+        dy=dy+18
     end
-    if e.reason then ui:label(40,y+h-21,w-54,18,e.reason,12,"red") end
+    if hp and dy+18<=h then
+        local tint=hp>60 and "197653" or hp>30 and "a17119" or "a73245"
+        ui:bar(40,y+dy,w-58,16,hp/100,tint)
+        ui:label(40,y+dy,w-58,16,hp.."%",12,"white","CENTER",true)
+        dy=dy+18
+    end
+    if reason and dy+18<=h then ui:label(40,y+dy,w-56,18,reason,12,"red") end
     if not preview then
-        ui:hit(6,y,w-12,h,function(btn) if btn=="RightButton" then menu(e) end end,function(tip)
-            tip:SetText(identity(e))
-            local count,last=0,nil
-            for _,r in ipairs(P.d.encounters or {}) do
-                if r.guid==e.guid then count=count+1; last=r end
-            end
-            if e.reason then tip:AddLine(e.reason) end
-            tip:AddLine(count.." encounters")
-            if last then tip:AddLine(date("%d %b %H:%M",last.at).."  "..(last.zone or "")) end
-            tip:AddLine("Right-click to manage")
-        end)
+        ui:hit(6,y,w-12,h,function(btn) if btn=="RightButton" then menu(e) end end,
+            function(tip) tooltip(tip,e,false) end)
     end
-    return y+h+2
+    return h
 end
+
 function W.draw()
     local f=W.panel
+    local locked=P.read(InCombatLockdown)
+    local pinned=locked and bindings[1]
+    if W.pinned~=(not not pinned) then
+        -- Clamping the panel after adding rows would move it away from its
+        -- fixed click targets. Restore normal clamping when combat ends.
+        f:SetClampedToScreen(not pinned)
+        W.pinned=not not pinned
+    end
     f:updateDragBar()
-    local rows=W.tick()
+    local rows=W.rows()
     local now=time()
-    local preview=W.preview and now<W.preview and not P.d.live and not P.preview
+    local preview=not pinned and W.preview and now<W.preview and not P.d.live and not P.preview
     local alert=W.alert
     if preview then
-        rows={{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=W.preview-15,at=now},
-            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now},
-            {name="Bloodrage",class="WARRIOR",level=60,at=now}}
+        rows={{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=W.preview-15,at=now,hp=72,selected=true},
+            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now,hp=100},
+            {name="Bloodrage",class="WARRIOR",level=60,at=now,hp=24,targeting=true}}
         alert=rows[1]
+        W.menu:Hide()
     end
-    if preview then W.menu:Hide() end
-    if not preview and (#rows==0 or P.cfg.nearby==false or not P.cfg.worldFree and not P.hud:IsShown()) then
+    if not pinned and not preview and (#rows==0 or P.cfg.nearby==false or not P.cfg.worldFree and not P.hud:IsShown()) then
+        W.clearTargets()
         f:Hide()
         if P.d.live or P.preview then W.menu:Hide() end
         return
     end
-    if not f.dragging then
+    if pinned then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT",W.targets[1],"TOPLEFT",-36,pinned.y)
+    elseif not f.dragging then
         f:ClearAllPoints()
         f:SetScale(P.cfg.scale or 1)
         if P.cfg.worldFree or not P.hud:IsShown() then
@@ -188,24 +312,53 @@ function W.draw()
     end
     local ui,w=f.ui,P.objectives.hudWidth
     ui:begin()
-    local y=4
+    ui:icon("Battle",14,10,18,"red")
+    ui:label(40,4,w-60,30,(preview and "Preview" or "Nearby enemies").."   •   "..#rows,14)
+    local y,slots,used,live=36,{},{},{}
+    for _,e in ipairs(rows) do live[e.guid or e]=e end
+    if pinned then
+        for _,slot in ipairs(bindings) do
+            local current=live[slot.enemy.guid]
+            if current then slot.enemy=current end
+            used[slot.enemy]=true
+            y=slot.y+row(ui,slot.enemy,slot.y,w,false,slot.height,current~=nil,slot.name)+2
+        end
+    end
+    local drawn,extra=0,0
+    local capacity=math.max(1,(P.cfg.worldRows or 8)-(pinned and #bindings or 0))
+    local canBind=not locked and not preview and P.cfg.worldClick~=false and not f.dragging and not P.hud.dragging
+    for _,e in ipairs(rows) do
+        if not used[e] then
+            if drawn<capacity then
+                local h=row(ui,e,y,w,preview,nil,true)
+                if canBind and e.at==now and e.name:match("^[%a\128-\255 '%-]+$") then
+                    slots[#slots+1]={enemy=e,y=y,height=h}
+                end
+                y=y+h+2
+                drawn=drawn+1
+            else extra=extra+1 end
+        end
+    end
+    if extra>0 then ui:label(12,y,w-24,24,"+"..extra.." more enemies",12,"sub"); y=y+24 end
     if alert and alert.warning and now-alert.warned<3 and P.cfg.prominent~=false then
         ui:card(6,y,w-12,32,"422f60")
         ui:label(14,y,w-28,32,alert.warning.."   •   "..alert.name,15,"violet","CENTER")
         y=y+36
     end
-    ui:icon("Battle",14,y+6,18,"red")
-    ui:label(40,y,w-60,30,(preview and "Preview" or "Nearby enemies").."   •   "..#rows,14)
-    y=y+32
-    local n=math.min(#rows,P.cfg.worldRows or 8)
-    for i=1,n do y=row(ui,rows[i],y,w,preview) end
-    if n<#rows then ui:label(12,y,w-24,24,"+"..(#rows-n).." more enemies",12,"sub"); y=y+24 end
+    if W.nameplatesOff() and not preview then
+        ui:label(14,y,w-28,22,"Enemy nameplates off • See World PvP settings",12,"gold","CENTER")
+        y=y+22
+    end
     f:SetSize(w,y+4)
     ui:finish()
     f:Show()
+    if not locked then
+        if #slots>0 then bind(slots) else W.clearTargets() end
+    end
 end
 function W.setup(panel)
     W.start()
+    createTargets()
     local f=panel("ForeverPvPNearby",P.objectives.hudWidth,40)
     W.panel=f
     f.ui=P.UI.canvas(f,true)

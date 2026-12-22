@@ -96,6 +96,7 @@ local function addDragBar(f,canMove,xKey,yKey)
     bar:SetScript("OnLeave",function() grip:SetTextColor(.68,.77,.88) end)
     local function start()
         if not canMove() or f.dragging then return end
+        if f==P.hud or f==P.world.panel then P.world.clearTargets() end
         f.dragging=true
         f:StartMoving()
     end
@@ -2496,7 +2497,7 @@ function P.setup()
     P.world.setup(panel)
     addDragBar(h,function() return not P.cfg.lock end,"x","y")
     addDragBar(calls,function() return P.cfg.separateAnnouncements end,"callX","callY")
-    addDragBar(P.world.panel,function() return P.cfg.worldFree end,"worldX","worldY")
+    addDragBar(P.world.panel,function() return P.cfg.worldFree and not P.world.pinned end,"worldX","worldY")
     f.profileUI=UI.canvas(f,true)
     c=UI.canvas(body); f.ui=c
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()
@@ -2550,7 +2551,7 @@ local function diagnostics()
         for _,k in ipairs(keys) do values[#values+1]=row[k] or 0 end
         out[#out+1]=table.concat(values,",")
     end
-    copyReport("Forever PvP 0.3.88  •  Performance per minute, newest first",out)
+    copyReport("Forever PvP 0.3.89  •  Performance per minute, newest first",out)
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)

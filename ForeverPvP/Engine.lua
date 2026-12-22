@@ -630,6 +630,7 @@ function P.tick()
     queue()
     if P.duel and time()-P.duel>900 then P.duel=nil end
     if P.expiry and time()>P.expiry then P.summary=nil end
+    P.world.scan()
     P.render()
 end
 local function login()

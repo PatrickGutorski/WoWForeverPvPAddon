@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.89
+
+- Added World PvP 2.0 with exact-name click targeting, combat-safe row assignments, target highlighting and optional health bars with centered percentages.
+- Added nameplate recovery, visible group target discovery and an option to enable enemy nameplates.
+- Improved killing blow identification, death recap retries and duplicate filtering. Encounter tooltips now show available location and killing spell details.
+
 ## 0.3.88
 
 - Grouped the four battleground marks more closely beside honor and increased count readability.

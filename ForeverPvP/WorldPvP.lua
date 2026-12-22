@@ -12,6 +12,8 @@ local function reset()
     P.encounter=nil
     W.near,W.units,W.fight,W.alert,W.ended={}, {}, {},nil,nil
     W.pending,W.removedAt,W.removed,W.massRemoval=nil,0,0,nil
+    W.nextGroup=nil
+    W.group={}
     W.generation=(W.generation or 0)+1
 end
 reset()
@@ -22,7 +24,7 @@ function W.list(d)
     return P.db.watch[key]
 end
 local function snapshot(e)
-    return {guid=e.guid,name=e.name,class=e.class,level=e.level,zone=e.zone,at=e.at}
+    return {guid=e.guid,name=e.name,class=e.class,level=e.level,guild=e.guild,zone=e.zone,at=e.at}
 end
 function W.mark(d,e,reason)
     local list=W.list(d)
@@ -31,50 +33,103 @@ function W.mark(d,e,reason)
     if reason then list[e.guid]=v else list[e.guid]=nil end
     W.revision=W.revision+1
 end
-local function record(e,result)
-    if not e or not e.name then return end
-    if P.cfg.worldLog==false then return end
-    local now=time()
-    if W.ended and now-W.ended>2 then W.fight={}; W.ended=nil end
-    local row=W.fight[e.guid]
-    if row and row.result==result then return true end
+-- Only persist metadata at encounter time, never per nameplate update.
+local function location()
+    local map=read(C_Map and C_Map.GetBestMapForUnit,"player")
+    local pos=map and read(C_Map.GetPlayerMapPosition,map,"player")
+    local x,y
+    if pos then x,y=read(pos.GetXY,pos) end
+    return {at=time(),zone=read(GetRealZoneText),subzone=read(GetSubZoneText),map=map,x=x,y=y}
+end
+local function record(e,result,where,spell,fight)
+    if not e or not e.name or P.cfg.worldLog==false then return end
+    if not fight and W.ended and time()-W.ended>2 then W.fight={}; W.ended=nil end
+    fight=fight or W.fight
+    local row=fight[e.guid]
+    if row and (row.result==result or result=="Encounter") then return true end
     if not row then
         local log=P.d.encounters or {}
         P.d.encounters=log
         row=snapshot(e)
         if #log>=500 then table.remove(log,1) end
         log[#log+1]=row
-        W.fight[e.guid]=row
+        fight[e.guid]=row
     end
-    row.at,row.zone=now,read(GetRealZoneText)
-    if result~="Encounter" or not row.result then row.result=result end
+    where=where or location()
+    row.at,row.zone,row.subzone=where.at,where.zone,where.subzone
+    row.map,row.x,row.y=where.map,where.x,where.y
+    row.result,row.spell=result,spell
     W.revision=W.revision+1
     return true
 end
-local function recap(at,gen)
-    if gen~=W.generation or not allowed() or not C_DeathRecap then return end
+
+-- GetPlayerInfoByGUID has seven returns. Read each through the secret-value guard.
+local teams={Human=1,Dwarf=1,Gnome=1,NightElf=1,Draenei=1,Orc=0,Troll=0,Tauren=0,Scourge=0,Undead=0,BloodElf=0}
+local function resolve(guid)
+    if type(guid)~="string" or not guid:match("^Player%-") then return end
+    local known=W.near[guid] or W.list(P.d)[guid] or W.fight[guid]
+    if known then return known end
+    if not GetPlayerInfoByGUID then return end
+    local info={pcall(GetPlayerInfoByGUID,guid)}
+    if not info[1] then return end
+    local faction=teams[safe(info,5)]
+    local name=safe(info,7)
+    if faction==nil or faction==P.team or not name or name=="" then return end
+    return {guid=guid,name=name,class=safe(info,3)}
+end
+
+-- Compare the hit sequence, not just the killer, across consecutive deaths.
+local function recap(where,fight,final)
     local hits=read(C_DeathRecap.GetRecapEvents)
-    if type(hits)~="table" then return end
-    local attributed=false
+    if type(hits)~="table" or #hits==0 then return end
+    local signature,players={},{}
+    local fatal=false
     for i=1,#hits do
         local hit=safe(hits,i)
         local guid,flags,stamp=safe(hit,"sourceGUID"),safe(hit,"sourceFlags"),safe(hit,"timestamp")
+        local over=safe(hit,"overkill")
+        signature[i]=table.concat({guid or "",stamp or "",safe(hit,"amount") or "",over or ""},":")
         if guid and guid:match("^Player%-") and flags and bit.band(flags,64)~=0
-            and stamp and stamp>=at-30 and stamp<=at+2 then
+            and stamp and stamp>=where.at-30 and stamp<=where.at+2 then
             local e=W.near[guid] or {guid=guid,name=safe(hit,"sourceName")}
-            local fatal=(safe(hit,"overkill") or -1)>=0
-            if record(e,fatal and "Death" or "Encounter") and fatal then attributed=true end
+            if not e.name then e=resolve(guid) end
+            if e then
+                local kill=over and over>=0 and stamp>=where.at-3
+                if kill then fatal=true end
+                players[#players+1]={enemy=e,fatal=kill,spell=kill and safe(hit,"spellName") or nil}
+            end
         end
     end
-    return attributed
+    local key=table.concat(signature,"|")
+    if key==W.lastRecap then
+        -- A duplicate event for this death must not create a second Field log entry.
+        return where.at==W.lastDeath
+    end
+    if not fatal and not final then return end
+    W.lastRecap,W.lastDeath=key,where.at
+    for _,hit in ipairs(players) do
+        record(hit.enemy,hit.fatal and "Death" or "Encounter",where,hit.spell,fight)
+    end
+    return fatal
 end
 function W.onDeath(unattributed)
     P.encounter=nil
     if not allowed() or not C_DeathRecap or P.cfg.worldLog==false then return unattributed() end
-    local at,gen=time(),W.generation
-    C_Timer.After(.5,function()
-        if not recap(at,gen) then unattributed() end
-    end)
+    if W.deathPending then return end
+    local where,gen=location(),W.generation
+    local fight=W.ended and where.at-W.ended>2 and {} or W.fight
+    W.deathPending=true
+    local function attempt(final)
+        local valid=gen==W.generation and allowed() and P.cfg.worldLog~=false
+        local credited=valid and recap(where,fight,final)
+        if valid and not credited and not final then
+            C_Timer.After(.75,function() attempt(true) end)
+            return
+        end
+        W.deathPending=nil
+        if not credited then unattributed() end
+    end
+    C_Timer.After(.5,function() attempt(false) end)
 end
 
 -- Map ping, ready check and raid warning.
@@ -143,6 +198,15 @@ local function observe(u)
     e.class=select(2,read(UnitClass,u)) or e.class
     e.level=read(UnitLevel,u) or e.level
     e.dead=read(UnitIsDeadOrGhost,u)
+    e.targeting=read(UnitIsUnit,u.."target","player")
+    if not e.guild then e.guild=read(GetGuildInfo,u) end
+    e.hp=nil
+    if P.cfg.worldHealth~=false and not e.dead then
+        local current,maximum=read(UnitHealth,u),read(UnitHealthMax,u)
+        if current and maximum and maximum>0 and current>=0 and current<=maximum then
+            e.hp=math.floor(100*current/maximum+.5)
+        end
+    end
     if e.possible or e.dead or fresh then e.warning,e.possible,e.aura=nil,nil,nil end
     e.lost=nil
     if u:match("^nameplate") and (e.class=="ROGUE" or e.class=="DRUID") then
@@ -150,6 +214,7 @@ local function observe(u)
     end
     local watch=W.list(P.d)[id]
     if watch then
+        watch.guild=e.guild or watch.guild
         watch.at,watch.zone,watch.name,watch.level,watch.class=now,e.zone,name,e.level,e.class
     end
     if fresh and not e.dead then
@@ -158,7 +223,7 @@ local function observe(u)
     end
     -- A sighting or targeting alone is never evidence of a fight.
     if not e.dead and not W.fight[id] and read(UnitAffectingCombat,"player") and read(UnitAffectingCombat,u)
-        and read(UnitIsUnit,u.."target","player") and read(UnitCanAttack,"player",u) then
+        and e.targeting and read(UnitCanAttack,"player",u) then
         P.encounter=P.encounter or now
         record(e,"Encounter")
     end
@@ -174,7 +239,9 @@ function W.event(_,event,a,b,c)
     end
     if event:match("^UNIT_") and not W.units[a] then return end
     if not allowed() then return end
-    if tokens[event] then observe(tokens[event])
+    if tokens[event] then
+        observe(tokens[event])
+        if event=="PLAYER_TARGET_CHANGED" then W.draw() end
     elseif event=="NAME_PLATE_UNIT_ADDED" then observe(a)
     elseif event=="NAME_PLATE_UNIT_REMOVED" then
         local e=W.near[W.units[a]]
@@ -192,32 +259,72 @@ function W.event(_,event,a,b,c)
     elseif event=="PLAYER_REGEN_ENABLED" then
         W.ended=time()
         P.encounter=nil
+        W.draw()
     elseif event=="PARTY_KILL" then
         local e=W.near[b]
-        if e then
-            e.dead,e.warning=true,nil
-            if a and (a==P.guid or a==read(UnitGUID,"pet")) then record(e,"Victory") end
+        if e then e.dead,e.warning=true,nil end
+        if a and (a==P.guid or a==read(UnitGUID,"pet")) and P.cfg.worldLog~=false then
+            record(e or resolve(b),"Victory")
         end
     elseif W.units[a] then
         local e=W.near[W.units[a]]
+        if not e or read(UnitGUID,a)~=e.guid then observe(a); return end
         if event=="UNIT_SPELLCAST_SUCCEEDED" then warn(e,spells[c])
         elseif event=="UNIT_AURA" then aura(a,e)
         elseif event=="UNIT_TARGET" or event=="UNIT_FLAGS" then observe(a) end
     end
 end
-function W.tick()
+-- Recover missed plate events without tying API scans to HUD repaints.
+local function scanPlates()
+    local plates=read(C_NamePlate and C_NamePlate.GetNamePlates)
+    local seen={}
+    if plates then
+        for i=1,#plates do
+            local unit=safe(safe(plates,i),"namePlateUnitToken")
+            if unit then seen[unit]=true end
+        end
+    end
+    for u in pairs(W.units) do
+        if u:match("^nameplate") then
+            if not plates then seen[u]=true
+            elseif not seen[u] then W.units[u]=nil end
+        end
+    end
+    for u in pairs(seen) do observe(u) end
+end
+local function scanGroup()
+    for u in pairs(W.group) do W.units[u]=nil end
+    W.group={}
+    local raid=read(IsInRaid)
+    local count=read(raid and GetNumGroupMembers or GetNumSubgroupMembers) or 0
+    for i=1,math.min(count,raid and 40 or 4) do
+        local unit=(raid and "raid" or "party")..i.."target"
+        if read(UnitIsVisible,unit) and observe(unit) then W.group[unit]=true end
+    end
+end
+function W.nameplatesOff()
+    local value=read(C_CVar and C_CVar.GetCVar or GetCVar,"nameplateShowEnemies")
+    return value=="0" or value==0
+end
+function W.scan()
     if not allowed() then
         if P.encounter or next(W.near) or next(W.fight) then reset() end
-        return {}
+        return
     end
     local now=time()
-    -- Refresh active plates and recheck persistent target/focus after zone changes.
-    for u in pairs(W.units) do
-        if u:match("^nameplate") then observe(u) end
-    end
+    scanPlates()
     for _,u in pairs(tokens) do observe(u) end
-    local rows={}
-    local list=W.list(P.d)
+    if not W.nextGroup or now>=W.nextGroup then
+        W.nextGroup=now+3
+        scanGroup()
+    else
+        -- Refresh known contacts between discovery passes. A recycled group
+        -- target token must never extend the old player's sighting.
+        for u in pairs(W.group) do
+            if W.units[u] and read(UnitGUID,u)==W.units[u] and read(UnitIsVisible,u) then observe(u)
+            else W.group[u],W.units[u]=nil,nil end
+        end
+    end
     for guid,e in pairs(W.near) do
         if e.lost and now-e.lost>=2 then
             if P.cfg.infer~=false and not e.warning and (W.massRemoval or 0)<e.lost then
@@ -226,8 +333,16 @@ function W.tick()
             e.lost=nil
         end
         if e.warning and (now-e.warned>=15 or P.cfg.stealth==false or e.possible and P.cfg.infer==false) then e.warning=nil end
-        if now-e.at>=60 and not e.warning then W.near[guid]=nil
-        elseif not e.dead and (now-e.at<15 or e.warning) then
+        if now-e.at>=60 and not e.warning then W.near[guid]=nil end
+    end
+end
+function W.rows()
+    if not allowed() then return {} end
+    local now=time()
+    local rows={}
+    local list=W.list(P.d)
+    for guid,e in pairs(W.near) do
+        if not e.dead and (now-e.at<15 or e.warning) then
             e.reason=list[guid] and list[guid].reason
             if e.reason or e.warning or not P.cfg.onlyKos then
                 e.priority=(e.reason and 4 or 0)+(e.warning and 2 or 0)+(e.at==now and 1 or 0)

@@ -1,6 +1,7 @@
 -- End-of-suite Forever client fixtures. Exercise the same handlers as live events.
 local P=...
 local W=P.world
+local function scan() W.scan(); return W.rows() end
 local now=1700000000
 time=function() return now end
 local inside,inCombat,close,dead=false,false,true,false
@@ -33,33 +34,33 @@ add(3)
 assert(not next(W.near))
 inside=true
 add(1)
-assert(#W.tick()==0)
+assert(#scan()==0)
 inside=false
 P.cfg.sound_enemy,P.cfg.sound_stealth,P.cfg.sound_kos=true,true,true
 add(1)
 add(2)
-assert(#W.tick()==2 and not P.d.encounters)
+assert(#scan()==2 and not P.d.encounters)
 emit("UNIT_SPELLCAST_SUCCEEDED","nameplate1",nil,1856)
 delayed()
 assert(#played==1 and played[1]==8959)
-assert(W.tick()[1].warning=="Vanish")
+assert(scan()[1].warning=="Vanish")
 W.draw()
 assert(W.panel:IsShown())
 W.mark(P.d,W.near["Player-2"],W.reasons[2])
-assert(W.tick()[1].guid=="Player-2")
+assert(scan()[1].guid=="Player-2")
 assert(not next(W.list({team=0})))
 assert(not next(W.list({team=1,realm="Another"})))
 P.cfg.onlyKos=true
-assert(#W.tick()==2)
+assert(#scan()==2)
 now=now+15
-assert(#W.tick()==1)
+assert(#scan()==1)
 P.cfg.onlyKos=false
 inCombat=true
 local before=#P.d.log
 event("PLAYER_REGEN_DISABLED")
 emit("PLAYER_REGEN_DISABLED")
-W.tick()
-W.tick()
+scan()
+scan()
 assert(#P.d.encounters==1 and P.d.encounters[1].result=="Encounter")
 assert(P.encounter==now and #P.d.log==before)
 emit("PARTY_KILL","Player-other","Player-2")
@@ -83,6 +84,7 @@ assert(#P.d.log==logCount and not P.encounter)
 C_DeathRecap.GetRecapEvents=function() return {} end
 event("PLAYER_DEAD")
 delayed()
+delayed()
 assert(#P.d.log==logCount+1 and P.d.log[#P.d.log].kind=="Death")
 assert(#P.d.encounters==3 and P.d.encounters[2].result=="Death" and P.d.encounters[3].result=="Encounter")
 emit("PLAYER_ENTERING_WORLD")
@@ -92,19 +94,19 @@ remove(1)
 now=now+1
 add(1)
 now=now+2
-assert(not W.tick()[1].warning)
+assert(not scan()[1].warning)
 remove(1)
 now=now+2
-assert(W.tick()[1].warning=="Possible stealth")
+assert(scan()[1].warning=="Possible stealth")
 add(1)
-assert(not W.tick()[1].warning)
+assert(not scan()[1].warning)
 close=false
-W.tick()
+scan()
 remove(1)
 now=now+2
-assert(not W.tick()[1].warning)
+assert(not scan()[1].warning)
 now=now+14
-assert(#W.tick()==0)
+assert(#scan()==0)
 W.navigate(1)
 W.navigate(2)
 assert(W.search:IsShown())
@@ -173,7 +175,7 @@ local secret={}
 issecretvalue=function(v) return v==secret end
 players.nameplate1=secret
 add(1)
-assert(#W.tick()==0)
+assert(#scan()==0)
 players.nameplate1="Player-1"
 close=true
 add(1)
@@ -182,7 +184,7 @@ remove(1)
 remove(2)
 remove(3)
 now=now+2
-for _,e in ipairs(W.tick()) do assert(not e.warning) end
+for _,e in ipairs(scan()) do assert(not e.warning) end
 add(1)
 C_UnitAuras={GetAuraDataByIndex=function(_,i)
     if i==1 then return {spellId=secret} end
@@ -206,3 +208,123 @@ for i=1,505 do
     emit("PARTY_KILL",P.guid,"Player-2")
 end
 assert(#P.d.encounters==500)
+
+-- Recovery scans, including nameplates that existed before a reload.
+emit("PLAYER_ENTERING_WORLD")
+now=now+5
+P.d.encounters={}
+P.cfg.onlyKos=false
+P.cfg.nearby=true
+P.cfg.worldFree=true
+P.cfg.sound_enemy,P.cfg.sound_kos,P.cfg.sound_stealth=false,false,false
+local scans,groupScans,raid=0,0,false
+local plates={{namePlateUnitToken="nameplate1"}}
+C_NamePlate={GetNamePlates=function() scans=scans+1; return plates end}
+IsInRaid=function() return raid end
+GetNumSubgroupMembers=function() groupScans=groupScans+1; return 1 end
+GetNumGroupMembers=function() groupScans=groupScans+1; return 1 end
+UnitIsVisible=function(u) return players[u]~=nil end
+players.party1target="Player-20"
+players.raid1target="Player-21"
+players.target=players.nameplate1
+UnitIsUnit=function(u) return u=="nameplate1target" or u=="targettarget" end
+local names={["Player-1"]="Shadow Fang",["Player-2"]="Frostbite",["Player-20"]="Rival",["Player-21"]="Blade"}
+UnitNameUnmodified=function(u) return names[players[u]] end
+local health=72
+UnitHealth=function() return health end
+UnitHealthMax=function() return 100 end
+GetGuildInfo=function() return "Watch" end
+local locked=false
+InCombatLockdown=function() return locked end
+local b=W.targets[1]
+for _,button in ipairs(W.targets) do
+    for _,method in ipairs({"SetAttribute","SetPoint","ClearAllPoints","SetScale","SetSize","Hide","Show"}) do
+        local original=button[method]
+        button[method]=function(self,...)
+            assert(not locked,method.." during combat")
+            return original(self,...)
+        end
+    end
+end
+local function label(value)
+    for _,t in ipairs(W.panel.ui.pools.text) do
+        if t.visible and t.text==value then return t end
+    end
+end
+scan()
+assert(W.near["Player-1"].guild=="Watch" and W.near["Player-20"] and groupScans==1)
+W.draw()
+W.draw()
+assert(scans==1 and label("72%") and label("Targets you"))
+local percent=label("72%")
+local track
+for _,t in ipairs(W.panel.ui.pools.tex) do
+    if t.visible and t.x==percent.x and t.y==percent.y and t.width==percent.width and t.height==percent.height then track=t end
+end
+assert(track and percent.hasBarShadow,"HP text must occupy the bar itself")
+assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+assert(not next(P.d.encounters))
+now=now+1
+health=secret
+scan()
+W.draw()
+assert(groupScans==1 and not label("72%"))
+health=26
+locked=true
+W.mark(P.d,W.near["Player-20"],"Rival")
+plates[2]={namePlateUnitToken="nameplate2"}
+scan()
+W.draw()
+assert(W.pinned and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+assert(label("Frostbite") and label("26%") and not W.targets[3]:IsShown())
+raid=true
+now=now+2
+scan()
+W.draw()
+assert(W.near["Player-21"] and groupScans==2)
+W.mark(P.d,W.near["Player-2"],"Ganking")
+locked=false
+emit("PLAYER_REGEN_ENABLED")
+scan()
+W.draw()
+assert(not W.pinned and b:GetAttribute("macrotext1")=="/targetexact Frostbite")
+P.cfg.worldClick,P.cfg.worldHealth=false,false
+W.draw()
+assert(not b:IsShown() and not label("26%"))
+P.cfg.worldClick,P.cfg.worldHealth=true,true
+local cvar="0"
+C_CVar={GetCVar=function() return cvar end,SetCVar=function(k,v) assert(k=="nameplateShowEnemies"); cvar=v end}
+assert(W.nameplatesOff())
+for _,option in ipairs(W.settings()) do if option[2]=="Enemy nameplates off" then option[5]() end end
+assert(not W.nameplatesOff())
+
+-- Known opposing race, friendly race and inaccessible names on uncached kills.
+GetSubZoneText=function() return "The Strand" end
+C_Map.GetPlayerMapPosition=function() return {GetXY=function() return .4,.7 end} end
+GetPlayerInfoByGUID=function(guid)
+    return "Warrior","WARRIOR","Race",guid=="Player-31" and "Human" or "Orc",2,
+        guid=="Player-32" and secret or "Opponent","Realm"
+end
+emit("PARTY_KILL",P.guid,"Player-30")
+emit("PARTY_KILL",P.guid,"Player-31")
+emit("PARTY_KILL",P.guid,"Player-32")
+local log=P.d.encounters
+assert(#log==1 and log[1].guid=="Player-30" and log[1].class=="WARRIOR")
+assert(log[1].subzone=="The Strand" and log[1].x==.4 and log[1].y==.7)
+local hit={sourceGUID="Player-2",sourceFlags=64,timestamp=now,overkill=0,spellName="Frostbolt"}
+C_DeathRecap.GetRecapEvents=function() return {} end
+event("PLAYER_DEAD")
+delayed()
+C_DeathRecap.GetRecapEvents=function() return {hit} end
+delayed()
+assert(#log==2 and log[2].spell=="Frostbolt" and log[2].result=="Death")
+emit("PLAYER_REGEN_DISABLED")
+local fieldCount=#P.d.log
+event("PLAYER_DEAD")
+delayed()
+assert(#log==2 and #P.d.log==fieldCount)
+now=now+5
+event("PLAYER_DEAD")
+delayed()
+delayed()
+assert(#log==2 and #P.d.log==fieldCount+1)
