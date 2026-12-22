@@ -423,10 +423,10 @@ local function detachedAnnouncements()
     ui:begin()
     local height=not m.result and O.drawAnnouncements(ui,m,0,true) or 0
     if height==0 and P.cfg.showAnnouncements~=false then
-        ui:card(12,12,O.announcementWidth-24,34)
-        ui:icon("Call",20,22,14,"sub")
-        ui:label(40,12,O.announcementWidth-56,34,"Team announcements",12,"white")
-        height=58
+        ui:card(10,6,O.announcementWidth-20,34)
+        ui:icon("Call",20,16,14,"sub")
+        ui:label(40,6,O.announcementWidth-56,34,"Team announcements",12,"white")
+        height=46
     end
     if height>0 then f:SetHeight(height) end
     ui:finish()
