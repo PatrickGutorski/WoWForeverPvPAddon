@@ -222,12 +222,21 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[7]="Field log",
         end
     end
     for _,label in ipairs(P.window.ui.pools.text) do
-        assert(not (label.visible and label.x>=208 and label.y==-13 and label.text==title))
+        assert(not (label.visible and label.x>=228 and label.y==-13 and label.text==title))
     end
     local close=P.window.closeButton
     assert(P.window.characterButton.x==10 and P.window.characterButton.y==-74)
     assert(close.visible and close.x+close.width==P.window.width-7 and close.y==-7)
-    assert(P.window.width==1176 and P.window.body.width==1176 and P.window.characterButton.visible and buttons["Playing now"].visible)
+    assert(P.window.characterButton.width==184 and P.nav[1].width==184)
+    local title
+    for _,label in ipairs(P.window.profileUI.pools.text) do
+        if label.visible and label.text==P.d.displayName then title=label end
+    end
+    assert(title and title.y-buttons["Playing now"].y==18)
+    for _,tex in ipairs(P.window.profileUI.pools.tex) do
+        assert(not (tex.visible and type(tex.texturePath)=="string" and tex.texturePath:find("Right.tga",1,true)))
+    end
+    assert(P.window.width==1196 and P.window.body.width==1196 and P.window.characterButton.visible and buttons["Playing now"].visible)
 end
 assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[7].y)==40)
 -- A dropdown opens without cycling, survives periodic refreshes, and
@@ -248,7 +257,7 @@ do
         local expected=({"Session","Today","7 days","30 days","All time"})[selected]
         local found=false
         for _,l in ipairs(f.ui.pools.text) do
-            if l.visible and l.x==(page==1 and 1003 or 210) and l.text==expected then found=true end
+            if l.visible and l.x==(page==1 and 1023 or 230) and l.text==expected then found=true end
         end
         assert(found)
     end
@@ -318,7 +327,7 @@ do
             local function marks()
                 local counts={}
                 for _,label in ipairs(P.window.profileUI.pools.text) do
-                    if label.visible and (label.x==911 or label.x==1033) and (label.y==-10 or label.y==-40) then counts[#counts+1]=label.text end
+                    if label.visible and (label.x==931 or label.x==1053) and (label.y==-10 or label.y==-40) then counts[#counts+1]=label.text end
                 end
                 return table.concat(counts,",")
             end
@@ -445,7 +454,7 @@ do
             assert(not rawget(f,"search") and f.classButton.y-f.classButton.height==f.slotButton.y+10)
             assert(f.classButton.x==f.slotButton.x)
             local rail=f.sourceRail
-            assert(rail:IsShown() and rail.width==232 and rail.x==184 and rail.y==0 and rail.height-rail.y==642)
+            assert(rail:IsShown() and rail.width==232 and rail.x==204 and rail.y==0 and rail.height-rail.y==642)
             assert(onCard("All ranks") and onCard("Epic sets") and not onCard("Upgrades"))
             press("Honor & Ranks")
             assert(not onCard("Epic sets"))
@@ -476,11 +485,11 @@ do
                 rank(n)
                 local checked=0
                 for _,icon in ipairs(f.ui.pools.hits) do
-                    if icon.visible and icon.x==432 and (icon.height==38 or icon.height==50) then
+                    if icon.visible and icon.x==452 and (icon.height==38 or icon.height==50) then
                         local center=icon.y-icon.height/2
                         for _,pool in ipairs({f.ui.pools.text,f.ui.pools.item}) do
                             for _,part in ipairs(pool) do
-                                if part.visible and part.x>=432 and math.abs(part.y-part.height/2-center)<31 then
+                                if part.visible and part.x>=452 and math.abs(part.y-part.height/2-center)<31 then
                                     assert(part.y<=icon.y and part.y-part.height>=icon.y-icon.height,"Gear row exceeds icon bounds")
                                     checked=checked+1
                                 end
@@ -581,7 +590,7 @@ do
             P.refresh()
             local function cell(x,y)
                 for _,l in ipairs(f.ui.pools.text) do
-                    if l.visible and l.x==432+x and l.y==-y then return tostring(l.text) end
+                    if l.visible and l.x==452+x and l.y==-y then return tostring(l.text) end
                 end
             end
             assert(onCard("Item #"..saved))
@@ -1138,7 +1147,7 @@ checkBanner(74)
 visit(11)
 local function toggleRep()
     for _,h in ipairs(P.window.ui.pools.hits) do
-        if h.visible and h.y==-230 and h.x==432 then h.scripts.OnClick(h,"LeftButton"); return end
+        if h.visible and h.y==-230 and h.x==452 then h.scripts.OnClick(h,"LeftButton"); return end
     end
     error("Missing reputation toggle")
 end
@@ -1553,7 +1562,7 @@ do
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
         for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"Team announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            click(nil,556+(j-1)*149,-153-(i-1)*33)
+            click(nil,576+(j-1)*149,-153-(i-1)*33)
             assert(P.window:IsShown() and buttons["End preview"].visible)
             assert((announcementCount()==4)==(i==6 or i==7),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
@@ -1573,12 +1582,12 @@ do
                 error("Missing preview exit")
             end
             stop(P.window.ui)
-            click(nil,556+(j-1)*149,-153-(i-1)*33)
+            click(nil,576+(j-1)*149,-153-(i-1)*33)
             stop(P.hud.ui,"End practice view")
         end
     end
     P.cfg.showAnnouncements=false
-    click(nil,556,-153-6*33)
+    click(nil,576,-153-6*33)
     assert(announcementCount()==4 and not P.cfg.showAnnouncements)
     local oldTime=GetTime
     local start=GetTime and GetTime() or time()

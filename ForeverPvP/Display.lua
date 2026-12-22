@@ -600,7 +600,10 @@ local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local view={result=1,team=1,relation=1,event=1,settings=1}
-local X,W=208,944
+local sidebarWidth=204
+local navWidth=sidebarWidth-20
+local railX=sidebarWidth+14
+local X,W=sidebarWidth+24,944
 local dashboardWidth=X+W+24
 local profileHeight=72
 -- Round the edges rather than each card so every grid ends at the same margin.
@@ -721,8 +724,8 @@ local function menuRow(x,y,w,title,active,fn,tip,icon)
     c:hit(x,y,w,30,fn,tip or title)
 end
 function G.sidebarHeading(y,title,icon,open)
-    c:icon(icon,208,y+9,15,open and "mint" or "sub")
-    c:label(232,y,160,34,title,13,open and "mint" or "text")
+    c:icon(icon,railX+10,y+9,15,open and "mint" or "sub")
+    c:label(railX+34,y,160,34,title,13,open and "mint" or "text")
 end
 local function balance(scene)
     if not profile then return markCount(markIDs[scene]) end
@@ -1084,20 +1087,20 @@ local function sources(book)
     local y=170
     local f=P.window
     f.sourceRail:Show()
-    c:art("Strip",415,0,1,642,"track")
-    G.dropdownPanel(c,198,68,204,32,"raised")
-    c:label(210,68,160,32,slots[gear.slot or 1],13)
-    c:icon("Right",379,77,14,"sub")
-    f.slotButton=c:hit(198,68,204,32,G.toggleSlots,"Filter equipment slot")
+    c:art("Strip",sidebarWidth+231,0,1,642,"track")
+    G.dropdownPanel(c,railX,68,204,32,"raised")
+    c:label(railX+12,68,160,32,slots[gear.slot or 1],13)
+    c:icon("Right",railX+181,77,14,"sub")
+    f.slotButton=c:hit(railX,68,204,32,G.toggleSlots,"Filter equipment slot")
     G.availability(106)
     local ids=character().favorites or {}
     local function section(key,title,icon)
         local open=gear.open==key
         local color=open and "mint" or "sub"
         G.sidebarHeading(y,title,icon,open)
-        local arrow=c:icon("Right",379,y+11,13,color)
+        local arrow=c:icon("Right",railX+181,y+11,13,color)
         if open then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
-        c:hit(198,y,204,34,function()
+        c:hit(railX,y,204,34,function()
             gear.open=not open and key or nil
             P.refresh()
         end,title)
@@ -1107,23 +1110,23 @@ local function sources(book)
     if section("ranks","Honor & Ranks","Battle") then
         for _,v in ipairs({{"ranks","All ranks","Ranks"},{"sets","Epic sets","Gear"},{"honor","Honor gear","Honor"}}) do
             local key,title,icon=v[1],v[2],v[3]
-            menuRow(210,y,192,title,gear.scope==key,function() pickSource(key) end,nil,icon)
+            menuRow(railX+12,y,192,title,gear.scope==key,function() pickSource(key) end,nil,icon)
             y=y+32
         end
     end
     if section("maps","Battlegrounds","Maps") then
         for _,scene in ipairs(markOrder) do
             local active=gear.scope=="maps" and gear.scene==scene
-            c:art(scene,198,y,204,34,"white",-6,active and .8 or .48):SetTexCoord(0,1,.17,.83)
-            if active then c:art("Strip",198,y,3,34,"mint") end
-            c:label(210,y,178,34,mapNames[scene],13,active and "mint" or "text","LEFT",true)
-            c:hit(198,y,204,34,function() pickSource("maps",scene) end,mapNames[scene])
+            c:art(scene,railX,y,204,34,"white",-6,active and .8 or .48):SetTexCoord(0,1,.17,.83)
+            if active then c:art("Strip",railX,y,3,34,"mint") end
+            c:label(railX+12,y,178,34,mapNames[scene],13,active and "mint" or "text","LEFT",true)
+            c:hit(railX,y,204,34,function() pickSource("maps",scene) end,mapNames[scene])
             y=y+35
             if active then
                 local choices={0,5,6,7,8}
                 if scene=="Frost" then choices[#choices+1]=9 end
                 for i,t in ipairs(choices) do
-                    local tx=198+(i-1)%2*103
+                    local tx=railX+(i-1)%2*103
                     local ty=y+math.floor((i-1)/2)*24
                     if gear.tier==t then c:card(tx,ty,101,24,"active") end
                     c:label(tx+7,ty,94,24,tierNames[t],11,gear.tier==t and "mint" or "sub")
@@ -1134,12 +1137,12 @@ local function sources(book)
         end
     end
     local saved=gear.scope=="favorites"
-    c:art("Strip",198,552,204,1,"track")
-    if saved then G.selection(198,562,204,36) end
-    c:inventoryIcon(205,569,22,"Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
-    c:label(232,562,121,36,"Favorites",13,saved and "mint" or "text")
-    c:label(353,562,39,36,digits(#ids),13,"gold","RIGHT")
-    c:hit(198,562,204,36,function() pickSource("favorites") end,"Favorites")
+    c:art("Strip",railX,552,204,1,"track")
+    if saved then G.selection(railX,562,204,36) end
+    c:inventoryIcon(railX+7,569,22,"Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+    c:label(railX+34,562,121,36,"Favorites",13,saved and "mint" or "text")
+    c:label(railX+155,562,39,36,digits(#ids),13,"gold","RIGHT")
+    c:hit(railX,562,204,36,function() pickSource("favorites") end,"Favorites")
 
     if gear.scope=="favorites" then
         local items,seen={},{}
@@ -1233,9 +1236,9 @@ local function browse(book)
     c:label(x+12,16,favorites and 174 or 436,30,headline,17)
     if note then c:label(x+12,48,560,26,note,12,"sub") end
     local filtered=G.filter(entries)
-    c:label(198,610,128,26,#filtered.." / "..#entries.." items",12,"sub")
-    c:label(330,610,72,26,"Reset",12,"mint","RIGHT")
-    c:hit(330,610,72,26,function()
+    c:label(railX,610,128,26,#filtered.." / "..#entries.." items",12,"sub")
+    c:label(railX+132,610,72,26,"Reset",12,"mint","RIGHT")
+    c:hit(railX+132,610,72,26,function()
         gear.slot=nil
         gear.classIndex,gear.spec=nil,nil
         gear.afford,gear.unlocked=nil,nil
@@ -1731,7 +1734,7 @@ end
 local function togglePeriod()
     if P.window.characterMenu then P.window.characterMenu:Hide() end
     local overview=page==1 and not gear
-    local menu=openDropdown("periodMenu","periodButton",overview and W-161 or 198-X,145,#periods,overview and 72 or 76)
+    local menu=openDropdown("periodMenu","periodButton",overview and W-161 or railX-X,145,#periods,overview and 72 or 76)
     if not menu then return end
     local ui=menu.ui
     ui:begin()
@@ -1754,7 +1757,7 @@ local function togglePeriod()
 end
 function G.sidebar(f)
     f.sourceRail:Show()
-    c:art("Strip",415,0,1,642,"track")
+    c:art("Strip",sidebarWidth+231,0,1,642,"track")
     local y=4
     local function heading(title,icon)
         G.sidebarHeading(y,title,icon)
@@ -1763,7 +1766,7 @@ function G.sidebar(f)
     local function options(title,labels,key,icon,icons)
         heading(title,icon)
         for i,label in ipairs(labels) do
-            menuRow(198,y,204,label,view[key]==i,function()
+            menuRow(railX,y,204,label,view[key]==i,function()
                 view[key]=i
                 offset=0
                 P.refresh()
@@ -1781,7 +1784,7 @@ function G.sidebar(f)
         local data=character().matches
         for i=#data,math.max(1,#data-11),-1 do
             local m=data[i]
-            menuRow(198,y,204,m.map.."   •   "..m.result,m==(selected or data[#data]),function()
+            menuRow(railX,y,204,m.map.."   •   "..m.result,m==(selected or data[#data]),function()
                 selected=m
                 offset=0
                 P.refresh()
@@ -1791,10 +1794,10 @@ function G.sidebar(f)
         return
     end
     heading("Time range","Clock")
-    G.dropdownPanel(c,198,y,204,32,"raised")
-    c:label(210,y,160,32,periods[period],13)
-    c:icon("Right",379,y+9,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-    f.periodButton=c:hit(198,y,204,32,togglePeriod)
+    G.dropdownPanel(c,railX,y,204,32,"raised")
+    c:label(railX+12,y,160,32,periods[period],13)
+    c:icon("Right",railX+181,y+9,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
+    f.periodButton=c:hit(railX,y,204,32,togglePeriod)
     y=84
     if page==7 then
         view.kinds={"All events","Death","Honor","Hostile target","Duel","Duel result"}
@@ -1802,7 +1805,7 @@ function G.sidebar(f)
         heading("Recent zones","Camp")
         local data,seen=character().log,{}
         local function zone(name)
-            menuRow(198,y,204,name or "All zones",name==view.zone,function()
+            menuRow(railX,y,204,name or "All zones",name==view.zone,function()
                 view.zone=name
                 offset=0
                 P.refresh()
@@ -1818,7 +1821,7 @@ function G.sidebar(f)
         return
     end
     heading("Battlegrounds","Maps")
-    menuRow(198,y,204,"All battlegrounds",not gear and not mapFilter,function()
+    menuRow(railX,y,204,"All battlegrounds",not gear and not mapFilter,function()
         mapFilter=nil
         if gear then show(gear.tab==2 and 3 or 2) else offset=0; P.refresh() end
     end,nil,"Battle")
@@ -1829,10 +1832,10 @@ function G.sidebar(f)
     for _,scene in ipairs(markOrder) do
         local map=names[scene] or mapNames[scene]
         local active=gear and gear.scene==scene or not gear and mapFilter==map
-        c:art(scene,198,y,204,34,"white",-5,active and .86 or .55)
-        if active then c:art("Strip",198,y,3,34,"mint") end
-        c:label(210,y,178,34,map,13,active and "mint" or "text","LEFT",true)
-        c:hit(198,y,204,34,function()
+        c:art(scene,railX,y,204,34,"white",-5,active and .86 or .55)
+        if active then c:art("Strip",railX,y,3,34,"mint") end
+        c:label(railX+12,y,178,34,map,13,active and "mint" or "text","LEFT",true)
+        c:hit(railX,y,204,34,function()
             offset=0
             if page<=3 then
                 local tab=page==3 and 2 or gear and gear.tab or 1
@@ -1942,7 +1945,7 @@ end
 function G.availability(y)
     for i,v in ipairs({{"afford","Affordable"},{"unlocked","Unlocked"}}) do
         local key,title=v[1],v[2]
-        local x,top=211,y+(i-1)*29
+        local x,top=railX+13,y+(i-1)*29
         c:art("Strip",x,top+7,16,16,gear[key] and "mint" or "dim",1)
         if gear[key] then c:art("Check",x-2,top+5,20,20,"bg",2)
         else c:art("Strip",x+1,top+8,14,14,"nav",2) end
@@ -1999,11 +2002,11 @@ function G.render(f)
     local d=character()
     local book=P.rewards.browser(d.team or P.team,reputationIDs,markIDs,markOrder)
     local k=classIndex[selectedClass()]
-    G.dropdownPanel(c,198,14,204,44,"raised")
-    c:label(210,14,160,k and 21 or 44,classNames[k] or "All classes",13,classColors[k] or "text")
-    if k then c:label(210,36,160,19,gear.spec or "All specs",12,"sub") end
-    c:icon("Right",379,29,14,"sub")
-    f.classButton=c:hit(198,14,204,44,toggleClass,"Filter by class or specialization")
+    G.dropdownPanel(c,railX,14,204,44,"raised")
+    c:label(railX+12,14,160,k and 21 or 44,classNames[k] or "All classes",13,classColors[k] or "text")
+    if k then c:label(railX+12,36,160,19,gear.spec or "All specs",12,"sub") end
+    c:icon("Right",railX+181,29,14,"sub")
+    f.classButton=c:hit(railX,14,204,44,toggleClass,"Filter by class or specialization")
     browse(book)
 end
 
@@ -2011,31 +2014,30 @@ local function profileHeader(f)
     local ui,d,r=f.profileUI,character(),profile or P
     local name=displayName(d,profileKey or P.key)
     ui:begin()
-    ui:art("Dusk",184,0,dashboardWidth-184,71,"white",-7):SetTexCoord(.025,.975,.35,.65)
-    ui:art("Strip",184,0,dashboardWidth-184,71,"bg",-6,.72)
-    for _,x in ipairs({562,864,dashboardWidth-48}) do
+    ui:art("Dusk",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"white",-7):SetTexCoord(.025,.975,.35,.65)
+    ui:art("Strip",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"bg",-6,.72)
+    for _,x in ipairs({sidebarWidth+378,sidebarWidth+680,dashboardWidth-48}) do
         ui:art("Strip",x,14,1,44,"track",-3)
     end
     ui:icon("Close",dashboardWidth-33,15,18,"sub")
     f.closeButton=ui:hit(dashboardWidth-41,7,34,34,function() f:Hide() end,"Close")
-    ui:art("Strip",184,71,dashboardWidth-184,1,"track")
-    ui:art("Strip",183,0,1,72,"track")
+    ui:art("Strip",sidebarWidth,71,dashboardWidth-sidebarWidth,1,"track")
+    ui:art("Strip",sidebarWidth-1,0,1,72,"track")
     ui:icon("Battle",21,23,26,"mint")
     ui:label(57,17,123,38,"Forever PvP",17)
-    G.dropdownPanel(ui,10,74,164,50,"card")
+    G.dropdownPanel(ui,10,74,navWidth,50,"card")
     portrait(ui,17,88,d)
-    ui:label(45,76,106,23,name,12,classColors[classIndex[d.classToken]] or "text")
-    ui:label(45,99,112,18,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
-    ui:icon("Right",154,93,12,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-    f.characterButton=ui:hit(10,74,164,50,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
+    ui:label(45,82,navWidth-43,18,name,12,classColors[classIndex[d.classToken]] or "text")
+    ui:label(45,100,navWidth-43,16,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
+    f.characterButton=ui:hit(10,74,navWidth,50,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
     local capped=r.rank==14
     local pct=capped and 1 or fraction(r.step,r.threshold)
-    ui:label(208,11,170,24,"Rank "..val(r.rank),16)
+    ui:label(sidebarWidth+24,11,170,24,"Rank "..val(r.rank),16)
     local tip="Rank progress unavailable"
     if pct then
         local remaining=math.max(0,(r.threshold or 0)-(r.step or 0))
         local amount=capped and "Maximum" or digits(r.step).." / "..digits(r.threshold)
-        progressBar(ui,208,39,330,math.max(0,math.min(1,pct)),amount,"187363")
+        progressBar(ui,sidebarWidth+24,39,330,math.max(0,math.min(1,pct)),amount,"187363")
         tip=capped and "Highest rank reached" or digits(remaining).." rank points remaining"
         if not capped and remaining>0 then
             local rate=A.summary(5,profile).rpHour
@@ -2046,18 +2048,18 @@ local function profileHeader(f)
             end
         end
     else
-        ui:bar(208,39,330,16,nil,"mint",.78)
-        ui:label(216,39,314,16,"Unavailable",11,"sub")
+        ui:bar(sidebarWidth+24,39,330,16,nil,"mint",.78)
+        ui:label(sidebarWidth+32,39,314,16,"Unavailable",11,"sub")
     end
-    f.rankInfo=ui:hit(205,4,336,62,nil,tip)
+    f.rankInfo=ui:hit(sidebarWidth+21,4,336,62,nil,tip)
     for i,v in ipairs({{"Honor","Honor",d.honor,"gold"},{"Ranks","Rank points",d.rp,"mint"}}) do
-        local x=590+(i-1)*144
+        local x=sidebarWidth+406+(i-1)*144
         ui:icon(v[1],x,14,13,v[4])
         ui:label(x+17,10,70,21,v[2],11,"sub")
         ui:label(x,32,85,27,digits(v[3]),16,v[4])
     end
     for i,scene in ipairs(markOrder) do
-        local x=884+(i-1)%2*122
+        local x=sidebarWidth+700+(i-1)%2*122
         local y=10+math.floor((i-1)/2)*30
         ui:item(x,y,21,markIDs[scene],nil,false,true)
         ui:label(x+27,y,48,21,digits(balance(scene)),13,"text","LEFT",true)
@@ -2081,32 +2083,32 @@ function P.refresh()
     profileHeader(f)
     c:begin()
     f.sourceRail:Hide()
-    c:art("Strip",183,0,1,642,"track")
+    c:art("Strip",sidebarWidth-1,0,1,642,"track")
     local sections={[1]="PvP",[11]="ACCOUNT"}
     for row,i in ipairs({1,2,5,7,8,11}) do
         local n,name=i,pages[i]
         local y=98+(row-1)*40+(i>=11 and 36 or 0)
         if sections[i] then
             c:label(22,y-26,84,20,sections[i],11,"dim")
-            c:art("Strip",108,y-16,54,1,"track")
+            c:art("Strip",108,y-16,sidebarWidth-130,1,"track")
         end
         local active=page==i or i==2 and (page==3 or page==4)
-        if active then G.selection(10,y,164,36) end
+        if active then G.selection(10,y,navWidth,36) end
         c:icon(i==7 and "Field" or name,24,y+9,18,active and "mint" or "sub")
-        c:label(54,y,116,36,name,14,active and "text" or "sub")
-        nav[i]=c:hit(10,y,164,36,function() show(n) end,hints[i]~="" and hints[i] or nil)
+        c:label(54,y,navWidth-48,36,name,14,active and "text" or "sub")
+        nav[i]=c:hit(10,y,navWidth,36,function() show(n) end,hints[i]~="" and hints[i] or nil)
     end
 
-    if P.preview then c:button(10,424,164,32,"End preview",endPreview,true) end
-    X,W=432,720
+    if P.preview then c:button(10,424,navWidth,32,"End preview",endPreview,true) end
+    X,W=sidebarWidth+248,720
     if not gear and page==1 then
-        X,W=208,944
+        X,W=sidebarWidth+24,944
         local x=X+W-161
         G.dropdownPanel(c,x,34,145,32,"raised")
         c:label(x+12,34,100,32,periods[period],13)
         c:icon("Right",x+118,43,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
         f.periodButton=c:hit(x,34,145,32,togglePeriod)
-    elseif gear and not gear.detail then X,W=208,944 else G.sidebar(f) end
+    elseif gear and not gear.detail then X,W=sidebarWidth+24,944 else G.sidebar(f) end
     if gear then
         G.render(f)
         if not capacity and f.rowSlider then f.rowSlider:Hide() end
@@ -2224,9 +2226,9 @@ function P.setup()
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if width and height then f:SetScale(math.min(1,(width-20)/dashboardWidth,(height-20)/(642+profileHeight))) end
-    box(f,0,0,184,642+profileHeight,.063,.098,.161,1)
+    box(f,0,0,sidebarWidth,642+profileHeight,.063,.098,.161,1)
     f.rowSlider=false
-    f.sourceRail=box(body,184,0,232,642,.063,.098,.161,1)
+    f.sourceRail=box(body,sidebarWidth,0,232,642,.063,.098,.161,1)
     f.sourceRail:Hide()
     table.insert(UISpecialFrames,"ForeverPvPWindow")
     f:EnableMouseWheel(true)
