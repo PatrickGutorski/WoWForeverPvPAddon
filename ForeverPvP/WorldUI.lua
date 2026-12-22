@@ -13,35 +13,35 @@ local function identity(e)
 end
 local function edit(d,e)
     W.edit={player=e,owner=d}
-    W.navigate(3,true)
+    W.navigate(2,true)
 end
 function W.dashboard(c,x,w,d,list,banner,stamp,tab)
     local watch=W.list(d)
-    if W.edit and W.edit.owner==d and tab==3 then
+    if W.edit and W.edit.owner==d and tab==2 then
         local e=W.edit.player
         local saved=watch[e.guid]
         banner("Dusk",saved and "Change reason" or "Add to Kill on Sight",identity(e))
         for i,reason in ipairs(W.reasons) do
             c:button(x+(i-1)%2*364,128+math.floor((i-1)/2)*52,356,42,reason,function()
                 W.mark(d,e,reason)
-                W.navigate(3)
+                W.navigate(2)
             end,saved and reason==saved.reason)
         end
-        c:button(x,358,150,34,"Cancel",function() W.navigate(3) end)
+        c:button(x,358,150,34,"Cancel",function() W.navigate(2) end)
         if saved then c:button(x+w-180,358,180,34,"Remove from KoS",function()
             W.mark(d,e,nil)
-            W.navigate(3)
+            W.navigate(2)
         end) end
         return
     end
     local rows={}
-    if tab==2 then
+    if tab==1 then
         local log=d.encounters or {}
         for i=#log,1,-1 do
             if not W.filter or W.filter==log[i].guid then rows[#rows+1]=log[i] end
         end
-        banner("Pines","World PvP",#rows.." encounters   •   Most recent first",200)
-        if W.filter then c:button(x+w-170,44,154,32,"All encounters",function() W.navigate(2) end) end
+        banner("Pines","Encounters",#rows.." encounters   •   Most recent first",200)
+        if W.filter then c:button(x+w-170,44,154,32,"All encounters",function() W.navigate(1) end) end
     else
         local search=W.search
         search:ClearAllPoints()
@@ -60,10 +60,10 @@ function W.dashboard(c,x,w,d,list,banner,stamp,tab)
         local saved=watch[e.guid]
         c:card(x,y,w,49,i%2==1 and "card" or "dark")
         c:label(x+14,y+3,308,21,identity(e),14,color(e))
-        c:label(x+14,y+24,330,20,(tab==3 and "Last seen  " or "")..stamp(e.at).."   "..(e.zone or ""),12,"sub")
+        c:label(x+14,y+24,330,20,(tab==2 and "Last seen  " or "")..stamp(e.at).."   "..(e.zone or ""),12,"sub")
         c:label(x+348,y,222,49,e.reason or e.result,13,saved and "red" or "sub")
         c:button(x+w-136,y+8,124,33,saved and "Manage" or "+ KoS",function() edit(d,e) end)
-    end,tab==2 and "Open-world fights with identifiable opponents appear here." or "Add an opponent from World PvP or right-click a nearby enemy.")
+    end,tab==1 and "Open-world fights with identifiable opponents appear here." or "Add an opponent from World PvP or right-click a nearby enemy.")
 end
 
 local function toggle(key,default)
@@ -109,7 +109,7 @@ local function menu(e)
         ui:button(6,y,198,29,title,function() f:Hide(); fn() end)
     end
     button(34,e.reason and "Change reason" or "Add to Kill on Sight",function() edit(P.d,e) end)
-    button(67,"View encounters",function() W.navigate(2,false,e.guid) end)
+    button(67,"View encounters",function() W.navigate(1,false,e.guid) end)
     if e.reason then button(100,"Remove from KoS",function() W.mark(P.d,e,nil) end) end
     local y=e.reason and 133 or 100
     button(y,"Cancel",function() end)

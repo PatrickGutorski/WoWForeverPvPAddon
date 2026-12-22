@@ -195,7 +195,7 @@ bg=false; P.tick()
 assert(P.d.matches[2].result=="Partial")
 cmd("export")
 assert(P.copy.edit.text:find("Warsong Gulch"))
-assert(not P.nav[6] and not P.nav[9] and not P.nav[10] and P.nav[11])
+assert(P.nav[6] and not P.nav[9] and not P.nav[10] and P.nav[11])
 assert(not P.nav[3] and not P.nav[4])
 local function openHistory()
     P.nav[2].action()
@@ -208,7 +208,7 @@ local function openHistory()
     end
     error("Missing Maps history")
 end
-for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[7]="Field log",[8]="Gear",[11]="Settings"}) do
+for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",[7]="Field log",[8]="Gear",[11]="Settings"}) do
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
     if idx==11 then
@@ -292,7 +292,7 @@ do
         assert(label.visible and label.y==-39 and label.height==16)
     end
     assert(f.rankInfo.tip:find("500 rank points remaining") and f.rankInfo.tip:find("1h 00m"))
-    for _,i in ipairs({2,5,7,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
+    for _,i in ipairs({2,5,6,7,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
     for _,b in ipairs(f.ui.pools.hits) do
         if b.visible and b.tip=="Favorites" then b.action(); break end
     end

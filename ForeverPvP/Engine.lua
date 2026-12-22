@@ -576,12 +576,15 @@ local function sync()
     if winner==0 or winner==1 then finish(winner) end
 end
 
-local function journal(kind,detail)
+local function fieldEntry(kind,detail)
     local map=read(C_Map.GetBestMapForUnit,"player")
     local pos=map and read(C_Map.GetPlayerMapPosition,map,"player")
     local x,y
     if pos then x,y=read(pos.GetXY,pos) end
-    bounded(P.d.log,{at=time(),kind=kind,zone=GetRealZoneText(),detail=detail,x=x,y=y,map=map},1500)
+    return {at=time(),kind=kind,zone=GetRealZoneText(),detail=detail,x=x,y=y,map=map}
+end
+local function journal(kind,detail)
+    bounded(P.d.log,fieldEntry(kind,detail),1500)
 end
 
 local f=CreateFrame("Frame")
@@ -592,7 +595,7 @@ end
 for _,event in ipairs({"MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","CHAT_MSG_INSTANCE_CHAT","CHAT_MSG_INSTANCE_CHAT_LEADER","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
     "UPDATE_BATTLEFIELD_SCORE","PLAYER_DEAD","CURRENCY_DISPLAY_UPDATE","UPDATE_BATTLEFIELD_STATUS","CHAT_MSG_COMBAT_HONOR_GAIN",
     "CHAT_MSG_MONSTER_YELL","CHAT_MSG_RAID_BOSS_EMOTE","CHAT_MSG_BG_SYSTEM_ALLIANCE","CHAT_MSG_BG_SYSTEM_HORDE","CHAT_MSG_BG_SYSTEM_NEUTRAL",
-    "DUEL_INBOUNDS","DUEL_FINISHED","CHAT_MSG_SYSTEM","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
+    "DUEL_INBOUNDS","DUEL_FINISHED","CHAT_MSG_SYSTEM","PLAYER_REGEN_ENABLED"}) do
     if not pcall(f.RegisterEvent,f,event) then table.insert(P.unavailable,event) end
 end
 -- Local estimate only. Keep activity out of saved match records.
@@ -764,7 +767,10 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
     elseif event=="UPDATE_BATTLEFIELD_STATUS" then queue()
     elseif event=="PLAYER_DEAD" then
         if m then m.observedDeaths=m.observedDeaths+1
-        else journal("Death","Cause unknown") end
+        else
+            local death=fieldEntry("Death","Cause unknown")
+            P.world.onDeath(function() bounded(P.d.log,death,1500) end)
+        end
     elseif event=="CHAT_MSG_COMBAT_HONOR_GAIN" and clean(a) then journal("Honor",a)
     elseif (event=="CHAT_MSG_MONSTER_YELL" or event=="CHAT_MSG_RAID_BOSS_EMOTE") and m and clean(a) and P.objectives.scene(m.map)=="Frost" then
         if P.objectives.message(m,event,a) then schedule(m,"chat") end
@@ -774,12 +780,7 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
         P.objectives.message(m,event,a)
         announcement(m,a)
         schedule(m,"chat")
-    elseif event=="PLAYER_REGEN_DISABLED" and not m and not IsInInstance() then
-        if read(UnitIsPlayer,"target") and read(UnitCanAttack,"player","target") then
-            P.encounter=time()
-            journal("Hostile target",read(UnitName,"target"))
-        end
-    elseif event=="PLAYER_REGEN_ENABLED" then P.encounter=nil; if m then P.render() end
+    elseif event=="PLAYER_REGEN_ENABLED" and m then P.render()
     elseif event=="DUEL_INBOUNDS" then P.duel=P.duel or time()
     elseif event=="DUEL_FINISHED" then journal("Duel","Ended"); P.duel=nil
     elseif event=="CHAT_MSG_SYSTEM" and clean(a) then

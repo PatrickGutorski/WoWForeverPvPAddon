@@ -620,15 +620,15 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Maps","History","Scoreboard","Players",false,"Field log","Gear",false,false,"Settings"}
+local pages={"Overview","Maps","History","Scoreboard","Players","World PvP","Field log","Gear",false,false,"Settings"}
 local hints={
     "",
     "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
     "Choose a battle to see both teams, your equipment and key moments from the match.",
     "Choose a battle and team in the sidebar. Hover over a player for damage and healing per minute.",
     "See who you keep meeting. Same names are grouped together, including your own.",
-    false,
-    "Review where you fought. A nearby opponent may have had nothing to do with your death.",
+    "Review open-world encounters and manage your Kill on Sight list.",
+    "Review honor gains, duels and deaths without an identified player killer.",
     "Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
     false,
     false,
@@ -637,7 +637,7 @@ local hints={
 local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
-local view={players=1,result=1,team=1,relation=1,event=1,settings=1}
+local view={world=1,result=1,team=1,relation=1,event=1,settings=1}
 local sidebarWidth=204
 local navWidth=sidebarWidth-20
 local railX=sidebarWidth+14
@@ -1544,15 +1544,17 @@ function P.world.navigate(tab,editing,guid)
     if not editing then P.world.edit=nil end
     if (editing and P.world.edit.owner==P.d) or guid then profile,profileKey=nil,nil end
     P.world.filter=guid
-    view.players=tab
-    show(5)
+    view.world=tab
+    show(6)
 end
 function P.world.searchChanged()
     offset=0
     P.refresh()
 end
+local function worldPage()
+    P.world.dashboard(c,X,W,character(),list,G.banner,stamp,view.world)
+end
 local function players()
-    if view.players~=1 then return P.world.dashboard(c,X,W,character(),list,G.banner,stamp,view.players) end
     local s=A.summary(period,profile)
     local data=A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
     local all={}
@@ -1576,7 +1578,7 @@ local function logs()
     list(#events,120,55,1,function(i,y)
         local e=events[i]
         entry(y,"Field",e.kind.."   •   "..e.zone,stamp(e.at).."   "..(e.detail or ""),e.x and e.y and fmt("%.1f, %.1f",100*e.x,100*e.y) or "","blue",nil,e.detail)
-    end,"World encounters, deaths and duel results will appear here.")
+    end,"Honor gains, duels and unattributed deaths will appear here.")
 end
 function G.previewHUD(arg,state)
     if P.d.live then print("Leave the battleground before previewing."); return end
@@ -1782,7 +1784,7 @@ local function settings()
         end
     end)
 end
-local renderers={overview,mapView,history,detail,players,false,logs,false,false,false,settings}
+local renderers={overview,mapView,history,detail,players,worldPage,logs,false,false,false,settings}
 local nav={}
 P.nav=nav
 -- Historical pages are driven by their data. Live equipment and
@@ -1792,8 +1794,8 @@ local function source()
     if gear then return A.detailRevision or 0 end
     if page==1 or page==2 or page==3 then return A.summary(period,profile) end
     if page==4 then return A.detailRevision or 0 end
+    if page==6 then return P.world.revision end
     if page==5 then
-        if view.players~=1 then return P.world.revision end
         local s=A.summary(period,profile)
         return A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
     end
@@ -1940,7 +1942,7 @@ function G.sidebar(f)
         for i,label in ipairs(labels) do
             menuRow(railX,y,204,label,view[key]==i,function()
                 if key=="settings" then view.voiceMap=nil end
-                if key=="players" then P.world.edit,P.world.filter=nil,nil end
+                if key=="world" then P.world.edit,P.world.filter=nil,nil end
                 view[key]=i
                 offset=0
                 P.refresh()
@@ -1967,9 +1969,13 @@ function G.sidebar(f)
         end
         return
     end
-    if page==5 then
-        options("Players",{"Battlegrounds","World PvP","Kill on Sight"},"players","Players",{"Battle","Field","Graveyard"})
-        if view.players~=1 then return end
+    if page==6 then
+        options("World PvP",{"Encounters","Kill on Sight"},"world","Battle",{"Field","Graveyard"})
+        menuRow(railX,y,204,"World PvP settings",false,function()
+            view.settings=6
+            show(11)
+        end,nil,"Settings")
+        return
     end
     heading("Time range","Clock")
     G.dropdownPanel(c,railX,y,204,32,"raised")
@@ -1978,8 +1984,8 @@ function G.sidebar(f)
     f.periodButton=c:hit(railX,y,204,32,togglePeriod)
     y=y+44
     if page==7 then
-        view.kinds={"All events","Death","Honor","Hostile target","Duel","Duel result"}
-        options("Event type",view.kinds,"event","Ledger",{"Field","Graveyard","Honor","Call","Battle","Scoreboard"})
+        view.kinds={"All events","Death","Honor","Duel","Duel result"}
+        options("Event type",view.kinds,"event","Ledger",{"Field","Graveyard","Honor","Battle","Scoreboard"})
         heading("Recent zones","Camp")
         local data,seen=character().log,{}
         local function zone(name)
@@ -2248,10 +2254,10 @@ local function profileHeader(f)
 end
 
 function P.refresh()
-    if page~=5 or gear or (P.world.edit and P.world.edit.owner~=character()) then
+    if page~=6 or gear or (P.world.edit and P.world.edit.owner~=character()) then
         P.world.edit,P.world.filter=nil,nil
     end
-    if page~=5 or gear or view.players~=3 or P.world.edit then P.world.search:Hide() end
+    if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
     if P.window.voiceSlider then P.window.voiceSlider:Hide() end
     displayed,preview=source(),P.preview
     P.last=time()
@@ -2270,7 +2276,7 @@ function P.refresh()
     f.sourceRail:Hide()
     c:art("Strip",sidebarWidth-1,0,1,642,"track")
     local sections={[1]="PvP",[11]="ACCOUNT"}
-    for row,i in ipairs({1,2,5,7,8,11}) do
+    for row,i in ipairs({1,2,5,6,7,8,11}) do
         local n,name=i,pages[i]
         local y=98+(row-1)*40+(i>=11 and 36 or 0)
         if sections[i] then
@@ -2279,7 +2285,7 @@ function P.refresh()
         end
         local active=page==i or i==2 and (page==3 or page==4)
         if active then G.selection(10,y,navWidth,36) end
-        c:icon(i==7 and "Field" or name,24,y+9,18,active and "mint" or "sub")
+        c:icon(i==6 and "Battle" or i==7 and "Field" or name,24,y+9,18,active and "mint" or "sub")
         c:label(54,y,navWidth-48,36,name,14,active and "text" or "sub")
         nav[i]=c:hit(10,y,navWidth,36,function() show(n) end,hints[i]~="" and hints[i] or nil)
     end

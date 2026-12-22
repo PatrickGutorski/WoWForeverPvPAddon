@@ -55,16 +55,20 @@ now=now+15
 assert(#W.tick()==1)
 P.cfg.onlyKos=false
 inCombat=true
+local before=#P.d.log
+event("PLAYER_REGEN_DISABLED")
 emit("PLAYER_REGEN_DISABLED")
 W.tick()
 W.tick()
 assert(#P.d.encounters==1 and P.d.encounters[1].result=="Encounter")
+assert(P.encounter==now and #P.d.log==before)
 emit("PARTY_KILL","Player-other","Player-2")
 assert(#P.d.encounters==1)
 emit("PARTY_KILL",P.guid,"Player-1")
 assert(#P.d.encounters==1 and P.d.encounters[1].result=="Victory")
 inCombat=false
 emit("PLAYER_REGEN_ENABLED")
+assert(not P.encounter)
 now=now+4
 C_DeathRecap={GetRecapEvents=function() return {
     {sourceGUID="Creature-1",sourceFlags=64,timestamp=now,overkill=42},
@@ -72,8 +76,14 @@ C_DeathRecap={GetRecapEvents=function() return {
     {sourceGUID="Player-4",sourceFlags=64,timestamp=now,sourceName="Second",overkill=-1},
     {sourceGUID="Player-5",sourceFlags=64,timestamp=now-80,sourceName="Stale",overkill=1}
 } end}
-emit("PLAYER_DEAD")
+local logCount=#P.d.log
+event("PLAYER_DEAD")
 delayed()
+assert(#P.d.log==logCount and not P.encounter)
+C_DeathRecap.GetRecapEvents=function() return {} end
+event("PLAYER_DEAD")
+delayed()
+assert(#P.d.log==logCount+1 and P.d.log[#P.d.log].kind=="Death")
 assert(#P.d.encounters==3 and P.d.encounters[2].result=="Death" and P.d.encounters[3].result=="Encounter")
 emit("PLAYER_ENTERING_WORLD")
 now=now+5
@@ -95,8 +105,8 @@ now=now+2
 assert(not W.tick()[1].warning)
 now=now+14
 assert(#W.tick()==0)
+W.navigate(1)
 W.navigate(2)
-W.navigate(3)
 assert(W.search:IsShown())
 W.search:SetText("Enemy")
 W.searchChanged()
@@ -117,13 +127,45 @@ end
 SlashCmdList.FOREVERPVPCONTROL("settings")
 click(P.window.ui,"World PvP")
 P.window.scripts.OnMouseWheel(P.window,-6)
-W.navigate(2)
-click(P.window.ui,"Battlegrounds")
-click(P.window.ui,"World PvP")
-W.navigate(2,false,"Player-2")
-W.edit={owner=P.d,player=P.d.encounters[2]}
-W.navigate(3,true)
-W.navigate(3)
+P.nav[5].action()
+for _,h in ipairs(P.window.ui.pools.hits) do
+    assert(not h.visible or (h.tip~="Kill on Sight" and h.tip~="Encounters"))
+end
+P.nav[6].action()
+click(P.window.ui,"Kill on Sight")
+assert(W.search:IsShown())
+click(P.window.ui,"Encounters")
+assert(not W.search:IsShown())
+click(P.window.ui,"World PvP settings")
+assert(not W.search:IsShown())
+P.nav[7].action()
+for _,h in ipairs(P.window.ui.pools.hits) do assert(not h.visible or h.tip~="Hostile target") end
+local function press(ui,text)
+    for _,label in ipairs(ui.pools.text) do
+        if label.visible and label.text==text then
+            for _,hit in ipairs(ui.pools.hits) do
+                if hit.visible and hit.x==label.x and hit.y==label.y then hit.action(); return end
+            end
+        end
+    end
+    error("Missing button "..text)
+end
+add(2)
+W.draw()
+W.panel.ui.pools.hits[1].action("RightButton")
+press(W.menu.ui,"View encounters")
+assert(W.filter=="Player-2" and not W.search:IsShown())
+press(P.window.ui,"+ KoS")
+press(P.window.ui,"Rival")
+assert(W.search:IsShown() and W.list(P.d)["Player-2"].reason=="Rival")
+press(P.window.ui,"Manage")
+press(P.window.ui,"Remove from KoS")
+assert(not next(W.list(P.d)))
+inside=true
+local previous=#P.d.log
+event("PLAYER_DEAD")
+assert(#P.d.log==previous+1)
+inside=false
 -- Restricted identity, crowd removals, aura access and logging preferences.
 emit("PLAYER_ENTERING_WORLD")
 now=now+5

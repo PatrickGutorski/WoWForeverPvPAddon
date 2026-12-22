@@ -9,6 +9,7 @@ local function allowed()
     return P.d and not P.d.live and not P.preview and not P.duel and read(IsInInstance)==false
 end
 local function reset()
+    P.encounter=nil
     W.near,W.units,W.fight,W.alert,W.ended={}, {}, {},nil,nil
     W.pending,W.removedAt,W.removed,W.massRemoval=nil,0,0,nil
     W.generation=(W.generation or 0)+1
@@ -31,11 +32,12 @@ function W.mark(d,e,reason)
     W.revision=W.revision+1
 end
 local function record(e,result)
-    if P.cfg.worldLog==false or not e or not e.name then return end
+    if not e or not e.name then return end
+    if P.cfg.worldLog==false then return end
     local now=time()
     if W.ended and now-W.ended>2 then W.fight={}; W.ended=nil end
     local row=W.fight[e.guid]
-    if row and row.result==result then return end
+    if row and row.result==result then return true end
     if not row then
         local log=P.d.encounters or {}
         P.d.encounters=log
@@ -47,20 +49,32 @@ local function record(e,result)
     row.at,row.zone=now,read(GetRealZoneText)
     if result~="Encounter" or not row.result then row.result=result end
     W.revision=W.revision+1
+    return true
 end
 local function recap(at,gen)
     if gen~=W.generation or not allowed() or not C_DeathRecap then return end
     local hits=read(C_DeathRecap.GetRecapEvents)
     if type(hits)~="table" then return end
+    local attributed=false
     for i=1,#hits do
         local hit=safe(hits,i)
         local guid,flags,stamp=safe(hit,"sourceGUID"),safe(hit,"sourceFlags"),safe(hit,"timestamp")
         if guid and guid:match("^Player%-") and flags and bit.band(flags,64)~=0
             and stamp and stamp>=at-30 and stamp<=at+2 then
             local e=W.near[guid] or {guid=guid,name=safe(hit,"sourceName")}
-            record(e,(safe(hit,"overkill") or -1)>=0 and "Death" or "Encounter")
+            local fatal=(safe(hit,"overkill") or -1)>=0
+            if record(e,fatal and "Death" or "Encounter") and fatal then attributed=true end
         end
     end
+    return attributed
+end
+function W.onDeath(unattributed)
+    P.encounter=nil
+    if not allowed() or not C_DeathRecap or P.cfg.worldLog==false then return unattributed() end
+    local at,gen=time(),W.generation
+    C_Timer.After(.5,function()
+        if not recap(at,gen) then unattributed() end
+    end)
 end
 
 -- Map ping, ready check and raid warning.
@@ -145,6 +159,7 @@ local function observe(u)
     -- A sighting or targeting alone is never evidence of a fight.
     if not e.dead and not W.fight[id] and read(UnitAffectingCombat,"player") and read(UnitAffectingCombat,u)
         and read(UnitIsUnit,u.."target","player") and read(UnitCanAttack,"player",u) then
+        P.encounter=P.encounter or now
         record(e,"Encounter")
     end
     return e
@@ -174,10 +189,9 @@ function W.event(_,event,a,b,c)
     elseif event=="PLAYER_REGEN_DISABLED" then
         W.fight,W.ended={},nil
         observe("target")
-    elseif event=="PLAYER_REGEN_ENABLED" then W.ended=time()
-    elseif event=="PLAYER_DEAD" then
-        local at,gen=time(),W.generation
-        C_Timer.After(.5,function() recap(at,gen) end)
+    elseif event=="PLAYER_REGEN_ENABLED" then
+        W.ended=time()
+        P.encounter=nil
     elseif event=="PARTY_KILL" then
         local e=W.near[b]
         if e then
@@ -193,7 +207,7 @@ function W.event(_,event,a,b,c)
 end
 function W.tick()
     if not allowed() then
-        if next(W.near) or next(W.fight) then reset() end
+        if P.encounter or next(W.near) or next(W.fight) then reset() end
         return {}
     end
     local now=time()
@@ -234,7 +248,7 @@ function W.start()
     for event in pairs(tokens) do pcall(frame.RegisterEvent,frame,event) end
     for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","ZONE_CHANGED_NEW_AREA",
         "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
-        "PLAYER_DEAD","PARTY_KILL","UNIT_SPELLCAST_SUCCEEDED","UNIT_AURA","UNIT_FLAGS","UNIT_TARGET",
+        "PARTY_KILL","UNIT_SPELLCAST_SUCCEEDED","UNIT_AURA","UNIT_FLAGS","UNIT_TARGET",
         "DUEL_REQUESTED","DUEL_FINISHED"}) do
         if not pcall(frame.RegisterEvent,frame,event) then table.insert(P.unavailable,event) end
     end
