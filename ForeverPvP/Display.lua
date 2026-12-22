@@ -717,7 +717,18 @@ local hints={
 local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
-local view={world=1,result=1,team=1,relation=1,event=1,settings=1}
+local G={}
+G.settingsGroups={
+    {name="Gameplay",icon="Settings",tabs={"Gameplay HUD","Announcements"}},
+    {name="Audio",icon="Call",tabs={"Voice audio","Voice lines"}},
+    {name="World PvP",icon="Field",tabs={"Tracking","Enemy panel","Enemy alerts"}},
+    {name="Equipment",icon="Gear",tabs={"Gear preferences"}},
+    {name="Tools",icon="Ledger",tabs={"Activity & export","HUD debug"}},
+}
+local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1],voiceMap="Basin",voiceNode=1}
+function G.settingsTab()
+    return view.settings.selected or view.settings.tabs[1]
+end
 local sidebarWidth=204
 local navWidth=sidebarWidth-20
 local railX=sidebarWidth+14
@@ -825,7 +836,6 @@ local function battleRecord(summary,games,wins)
     return summary.w,summary.l,summary.rate,summary.n
 end
 
-local G={}
 local mapNames={Frost="Alterac Valley",Pines="Warsong Gulch",Basin="Arathi Basin",Isles="Darkspear Islands"}
 local tierNames={[0]="All rewards",[5]="Friendly",[6]="Honored",[7]="Revered",[8]="Exalted",[9]="Quests"}
 local function selectedClass()
@@ -1704,10 +1714,10 @@ function G.debugHUD()
         c:label(X+12,153+(i-1)*31,112,28,state,12)
     end
     for j,map in ipairs({{"ab","Arathi Basin"},{"av","Alterac Valley"},{"wsg","Warsong Gulch"},{"di","Darkspear Islands"}}) do
-        local x=X+124+(j-1)*149
-        c:label(x,116,145,30,map[2],13,"gold","CENTER")
+        local x=X+124+(j-1)*205
+        c:label(x,116,201,30,map[2],13,"gold","CENTER")
         for i,state in ipairs(states) do
-            c:button(x,153+(i-1)*31,145,28,state=="Announcements" and "Preview loop" or "Preview",function() G.previewHUD(map[1],state) end)
+            c:button(x,153+(i-1)*31,201,28,state=="Announcements" and "Preview loop" or "Preview",function() G.previewHUD(map[1],state) end)
         end
     end
 end
@@ -1741,15 +1751,6 @@ function G.voiceControls()
     slider.caption=c:label(X+W-95,340,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
     slider:SetValue(P.cfg.voiceVolume or 100)
     slider:Show()
-    c:label(X,399,W,30,"Voice lines by battleground",15)
-    for i,scene in ipairs({"Basin","Frost","Pines","Isles"}) do
-        local x,w=grid((i-1)%2,2)
-        c:button(x,437+math.floor((i-1)/2)*47,w,40,mapNames[scene],function()
-            view.voiceMap,view.voiceNode,view.voicePlayer=scene,1,false
-            offset=0
-            P.refresh()
-        end)
-    end
 end
 
 function G.voiceLines(scene)
@@ -1759,8 +1760,14 @@ function G.voiceLines(scene)
         offset=0
         P.refresh()
     end
-    c:button(X,120,204,32,"Back to audio",function() view.voiceMap=nil; refreshLines() end)
-    c:label(X+220,120,W-220,32,mapNames[scene],16,"gold")
+    for i,map in ipairs({"Basin","Frost","Pines","Isles"}) do
+        local x,w=grid(i-1,4)
+        c:button(x,120,w,32,mapNames[map],function()
+            if scene==map then return end
+            view.voiceMap,view.voiceNode,view.voicePlayer=map,1,false
+            refreshLines()
+        end,scene==map)
+    end
     for i,title in ipairs(names) do
         c:button(X,162+(i-1)*28,204,26,title,function()
             view.voiceNode=i
@@ -1769,10 +1776,11 @@ function G.voiceLines(scene)
         end,i==view.voiceNode)
     end
     local left=X+218
+    local column=(W-218)/2
     local player=view.voicePlayer
-    c:button(left,162,240,32,"Game updates",function() view.voicePlayer=false; refreshLines() end,not player)
+    c:button(left,162,column-6,32,"Game updates",function() view.voicePlayer=false; refreshLines() end,not player)
     if name~="Flags reset" then
-        c:button(left+248,162,250,32,"Player calls",function() view.voicePlayer=true; refreshLines() end,player)
+        c:button(left+column,162,column-6,32,"Player calls",function() view.voicePlayer=true; refreshLines() end,player)
     end
     local lines
     if player then
@@ -1790,63 +1798,80 @@ function G.voiceLines(scene)
     elseif scene=="Frost" and view.voiceNode<=8 then lines={"under attack","defended","destroyed"}
     else lines={"under attack","defended","Alliance control","Horde control"} end
     local enabled=P.cfg[player and "playerVoice" or "gameVoice"]
-    c:label(left,198,496,28,enabled and "Choose which lines to hear." or "Category off. Play previews each line without enabling it.",12,"sub")
+    c:label(left,198,W-218,28,enabled and "Choose which lines to hear." or "Category off. Play previews each line without enabling it.",12,"sub")
     local labels={Incoming="Other incoming counts",Defenders="Other defender counts",["five plus incoming"]="5+ incoming",["1 defenders"]="1 defender"}
     list(#lines,230,31,2,function(i,y,col)
         local line=lines[i]
-        local x=left+col*250
+        local x=left+col*column
         local muted=P.lineMuted(scene,name,line)
-        c:card(x,y,192,29)
+        c:card(x,y,column-60,29)
         c:label(x+7,y,148,29,labels[line] or line,12)
-        c:label(x+155,y,30,29,muted and "Off" or "On",12,muted and "sub" or "mint","RIGHT")
-        c:hit(x,y,192,29,function()
+        c:label(x+column-97,y,30,29,muted and "Off" or "On",12,muted and "sub" or "mint","RIGHT")
+        c:hit(x,y,column-60,29,function()
             P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
             P.cfg.mutedVoiceLines[scene.."|"..name.."|"..line]=not muted or nil
             P.refresh()
         end,line)
-        c:button(x+196,y,48,29,"Play",function()
+        c:button(x+column-56,y,48,29,"Play",function()
             P.previewVoiceLine(name,line)
         end)
     end)
 end
 
 local function settings()
-    local options={
-        {"Gear","Lock position","Lock the HUD to hide its dotted grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
-        {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
-        {"Ranks","Battleground reputation","Show faction progress above time and honor in all three sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
-        {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
-            local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
-        {"Maps","Reset position","Restore the gameplay and announcement panels to their default positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
-        {"Battle","Practice view","Show a sample battle without saving results.",P.preview and "End preview" or "Preview",function()
-            if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
-        {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",viewNames[P.cfg.bgView] or "Objectives",function()
-            P.cfg.bgView=nextView(P.cfg.bgView)
-            if P.d.live or P.preview then P.view=P.cfg.bgView end
-        end},
-        {"Call","Team announcements","Show calls for 10 seconds in Objectives. Try HUD debug → Announcements.",P.cfg.showAnnouncements==false and "Off" or "On",function()
-            P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
-            local m=P.preview
-            if m and m.sampleCalls then
-                m.debugAnnouncements=false
-                if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
-            end
-        end},
-        {"Overview","Announcement placement","Drag the separate panel by its dotted grip. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
-            P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
-        end},
-        {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
-        {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
-    }
-    for _,e in ipairs(P.unavailable) do options[#options+1]={"Field","Unavailable game event",e,"Diagnostic"} end
-    G.banner("Dusk",view.categories[view.settings],displayName(character(),profileKey or P.key))
-    if view.settings==4 then return G.debugHUD() end
-    if view.settings==6 then
-        options=P.world.settings()
-    elseif view.settings==1 then
-        options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8],options[9]}
-    elseif view.settings==5 then
-        if view.voiceMap then return G.voiceLines(view.voiceMap) end
+    local tab=G.settingsTab()
+    c:art("Dusk",X,14,W,94,"white",-6)
+    c:art("Strip",X,14,W,94,"bg",-5,.42)
+    c:label(X+16,20,W-32,34,"Settings  /  "..view.settings.name,20)
+    for i,title in ipairs(view.settings.tabs) do
+        local button=c:button(X+16+(i-1)*191,62,183,34,title,function()
+            view.settings.selected=title
+            offset=0
+            P.refresh()
+        end,title==tab)
+        button.tip=title
+    end
+    if tab=="HUD debug" then return G.debugHUD() end
+    if tab=="Voice lines" then return G.voiceLines(view.voiceMap) end
+    local options={}
+    if view.settings.name=="World PvP" then
+        options=P.world.settings(tab)
+    elseif tab=="Gameplay HUD" then
+        options={
+            {"Gear","Lock position","Lock the HUD to hide its dotted grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
+            {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
+            {"Ranks","Battleground reputation","Show faction progress above time and honor in all three sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
+            {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
+                local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
+            {"Maps","Reset position","Restore the gameplay and announcement panels to their default positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
+            {"Battle","Practice view","Show a sample battle without saving results.",P.preview and "End preview" or "Preview",function()
+                if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
+            {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",viewNames[P.cfg.bgView] or "Objectives",function()
+                P.cfg.bgView=nextView(P.cfg.bgView)
+                if P.d.live or P.preview then P.view=P.cfg.bgView end
+            end},
+        }
+    elseif tab=="Announcements" then
+        options={
+            {"Call","Team announcements","Show calls for 10 seconds in Objectives. Try HUD debug → Announcements.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+                P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
+                local m=P.preview
+                if m and m.sampleCalls then
+                    m.debugAnnouncements=false
+                    if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
+                end
+            end},
+            {"Overview","Announcement placement","Drag the separate panel by its dotted grip. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
+                P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
+            end},
+        }
+    elseif tab=="Activity & export" then
+        options={
+            {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
+            {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
+        }
+        for _,e in ipairs(P.unavailable) do options[#options+1]={"Field","Unavailable game event",e,"Diagnostic"} end
+    elseif tab=="Voice audio" then
         G.voiceControls()
         options={
             {"Call","Player announcements","Speak recognized calls from battleground instance chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
@@ -1854,23 +1879,29 @@ local function settings()
             {"Players","Voice","Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
             {"Call","Play sample","Hear the selected voice say Stables under attack.","Play",P.playVoiceSample},
         }
-    elseif view.settings==2 then
-        options={}
+    elseif tab=="Gear preferences" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
             local key=v[1]
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
         end
-    else
-        for i=1,9 do table.remove(options,1) end
     end
-    list(#options,120,view.settings==1 and 51 or 55,1,function(i,y)
+    list(#options,120,55,1,function(i,y)
         local o=options[i]
         local action=o[5] and function() o[5](); P.refresh(); P.render() end
-        entry(y,o[1],o[2],o[3],o[4],action and "mint" or "dim",not o[6] and action or nil,nil,o[6])
+        local toggle=o[4]=="On" or o[4]=="Off"
+        local tint=action and o[4]~="Off" and "mint" or "dim"
+        entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,not o[6] and action or nil,nil,o[6])
+        if toggle then
+            local on=o[4]=="On"
+            local x=X+W-56
+            c:label(x-42,y,34,49,o[4],13,on and "mint" or "sub","RIGHT")
+            c:card(x,y+15,38,19,on and "mint" or "track",-3)
+            c:card(x+(on and 22 or 3),y+18,13,13,on and "bg" or "sub",-2)
+        end
         if o[6] then
             c:hit(X,y,W-220,49,action)
-            c:button(X+W-194,y+9,92,31,"Play",function() P.world.play(o[6]) end)
-            c:hit(X+W-88,y,88,49,action)
+            c:button(X+W-210,y+9,92,31,"Play",function() P.world.play(o[6]) end)
+            c:hit(X+W-110,y,110,49,action)
         end
     end)
 end
@@ -2031,7 +2062,6 @@ function G.sidebar(f)
         heading(title,icon)
         for i,label in ipairs(labels) do
             menuRow(railX,y,204,label,view[key]==i,function()
-                if key=="settings" then view.voiceMap=nil end
                 if key=="world" then P.world.edit,P.world.filter=nil,nil end
                 view[key]=i
                 offset=0
@@ -2040,11 +2070,7 @@ function G.sidebar(f)
             y=y+32
         end
     end
-    if page==11 then
-        view.categories={"Gameplay HUD","Gear preferences","Activity & export","HUD debug","Announcement audio","World PvP"}
-        options("Preferences",view.categories,"settings","Settings",{"Overview","Gear","Ledger","Battle","Call","Field"})
-        return
-    elseif page==4 then
+    if page==4 then
         options("Team",{"Both teams","Alliance","Horde"},"team","Players",{"Characters","Gear","Battle"})
         heading("Recent battles","History")
         local data=character().matches
@@ -2061,10 +2087,6 @@ function G.sidebar(f)
     end
     if page==6 then
         options("World PvP",{"Encounters","Kill on Sight"},"world","Battle",{"Field","Graveyard"})
-        menuRow(railX,y,204,"World PvP settings",false,function()
-            view.settings=6
-            show(11)
-        end,nil,"Settings")
         return
     end
     heading("Time range","Clock")
@@ -2351,9 +2373,9 @@ function P.refresh()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
     local f=P.window
-    f.placingCalls=page==11 and view.settings==1 and not gear
+    f.placingCalls=page==11 and G.settingsTab()=="Announcements" and not gear
     detachedAnnouncements()
-    local debugging=page==11 and view.settings==4 and P.preview~=nil
+    local debugging=page==11 and G.settingsTab()=="HUD debug" and P.preview~=nil
     if f.debugging~=debugging then
         f.debugging=debugging
         f:SetFrameStrata(debugging and "LOW" or "DIALOG")
@@ -2363,19 +2385,28 @@ function P.refresh()
     c:begin()
     f.sourceRail:Hide()
     c:art("Strip",sidebarWidth-1,0,1,642,"track")
-    local sections={[1]="PvP",[11]="ACCOUNT"}
-    for row,i in ipairs({1,2,5,6,7,8,11}) do
-        local n,name=i,pages[i]
-        local y=98+(row-1)*40+(i>=11 and 36 or 0)
-        if sections[i] then
-            c:label(22,y-26,84,20,sections[i],11,"dim")
-            c:art("Strip",108,y-16,sidebarWidth-130,1,"track")
-        end
-        local active=page==i or i==2 and (page==3 or page==4)
+    local function heading(y,title)
+        c:label(22,y-26,84,20,title,11,"dim")
+        c:art("Strip",108,y-16,sidebarWidth-130,1,"track")
+    end
+    local function navigation(index,y,name,icon,active,action,tip)
         if active then G.selection(10,y,navWidth,36) end
-        c:icon(i==6 and "Battle" or i==7 and "Field" or name,24,y+9,18,active and "mint" or "sub")
+        c:icon(icon,24,y+9,18,active and "mint" or "sub")
         c:label(54,y,navWidth-48,36,name,14,active and "text" or "sub")
-        nav[i]=c:hit(10,y,navWidth,36,function() show(n) end,hints[i]~="" and hints[i] or nil)
+        nav[index]=c:hit(10,y,navWidth,36,action,tip)
+    end
+    heading(98,"PvP")
+    for row,i in ipairs({1,2,5,6,7,8}) do
+        local icon=i==6 and "Battle" or i==7 and "Field" or pages[i]
+        local active=page==i or i==2 and (page==3 or page==4)
+        navigation(i,98+(row-1)*40,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
+    end
+    heading(376,"SETTINGS")
+    for i,group in ipairs(G.settingsGroups) do
+        navigation(10+i,376+(i-1)*40,group.name,group.icon,page==11 and view.settings==group,function()
+            view.settings=group
+            show(11)
+        end,group.name)
     end
 
     X,W=sidebarWidth+248,720
@@ -2386,7 +2417,11 @@ function P.refresh()
         c:label(x+12,34,100,32,periods[period],13)
         c:icon("Right",x+118,43,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
         f.periodButton=c:hit(x,34,145,32,togglePeriod)
-    elseif gear and not gear.detail then X,W=sidebarWidth+24,944 else G.sidebar(f) end
+    elseif gear and not gear.detail or not gear and page==11 then
+        X,W=sidebarWidth+24,944
+    else
+        G.sidebar(f)
+    end
     if gear then
         G.render(f)
         if not capacity and f.rowSlider then f.rowSlider:Hide() end

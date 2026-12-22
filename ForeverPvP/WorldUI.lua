@@ -81,9 +81,11 @@ local function toggle(key,default)
     if P.cfg[key]==nil then return default end
     return P.cfg[key]
 end
-function W.settings()
+function W.settings(tab)
     local rows={}
+    local section="Tracking"
     local function option(title,desc,value,action,sample)
+        if tab and section~=tab then return end
         rows[#rows+1]={"Battle",title,desc,value,action,sample}
     end
     local function switch(key,title,desc,sample)
@@ -104,21 +106,23 @@ function W.settings()
             end or nil)
     end
     option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
+    section="Enemy panel"
     option("Placement","Drag the separate panel by its dotted grip.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
     option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
         P.cfg.worldRows=({[8]=4,[4]=6,[6]=10,[10]=8})[P.cfg.worldRows or 8]
     end)
+    option("Preview","Show sample enemies for 15 seconds.","Preview",function()
+        W.preview=time()+15
+        P.window:Hide()
+    end)
+    option("Reset position","Restore the separate panel position.","Reset",function() P.cfg.worldX,P.cfg.worldY=nil,nil end)
+    section="Enemy alerts"
     switch("stealth","Stealth warnings","Show readable stealth abilities for 15 seconds.")
     switch("infer","Possible stealth","Flag sudden nearby rogue or druid disappearances.")
     switch("prominent","Prominent warning","Show an extra warning for three seconds.")
     switch("sound_enemy","Nearby enemy sound","Once per 15 seconds.","enemy")
     switch("sound_kos","Kill on Sight sound","Once per player per minute.","kos")
     switch("sound_stealth","Stealth sound","Takes priority over other alerts.","stealth")
-    option("Preview","Show sample enemies for 15 seconds.","Preview",function()
-        W.preview=time()+15
-        P.window:Hide()
-    end)
-    option("Reset position","Restore the separate panel position.","Reset",function() P.cfg.worldX,P.cfg.worldY=nil,nil end)
     return rows
 end
 

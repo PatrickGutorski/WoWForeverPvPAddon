@@ -138,7 +138,28 @@ click(P.window.ui,"Kill on Sight")
 assert(W.search:IsShown())
 click(P.window.ui,"Encounters")
 assert(not W.search:IsShown())
-click(P.window.ui,"World PvP settings")
+for _,h in ipairs(P.window.ui.pools.hits) do
+    assert(not h.visible or h.tip~="World PvP settings")
+end
+local function hasSetting(title)
+    for _,label in ipairs(P.window.ui.pools.text) do
+        if label.visible and label.text==title then return true end
+    end
+    return false
+end
+P.nav[13].action()
+assert(hasSetting("Track encounters") and not hasSetting("Visible rows"))
+click(P.window.ui,"Enemy panel")
+assert(hasSetting("Visible rows") and not hasSetting("Stealth warnings"))
+click(P.window.ui,"Enemy alerts")
+assert(hasSetting("Stealth warnings") and hasSetting("Stealth sound"))
+P.nav[14].action()
+assert(hasSetting("Remember filters"))
+P.nav[15].action()
+click(P.window.ui,"Activity & export")
+assert(hasSetting("Match export"))
+P.nav[13].action()
+assert(hasSetting("Stealth sound") and not hasSetting("Track encounters"))
 assert(not W.search:IsShown())
 P.nav[7].action()
 for _,h in ipairs(P.window.ui.pools.hits) do assert(not h.visible or h.tip~="Hostile target") end

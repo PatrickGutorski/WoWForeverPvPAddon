@@ -294,6 +294,9 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
     if idx==11 then
+        for _,h in ipairs(P.window.ui.pools.hits) do
+            if h.visible and h.tip=="Announcements" then h.action(); break end
+        end
         assert(P.cfg.showAnnouncements~=false and buttons["Team announcements"].visible)
         for _,enabled in ipairs({false,true}) do
             for _,hit in ipairs(P.window.ui.pools.hits) do
@@ -1274,9 +1277,10 @@ end
 assert(not factionID and P.hud.h==74)
 checkBanner(74)
 visit(11)
+for _,h in ipairs(P.window.ui.pools.hits) do if h.visible and h.tip=="Gameplay HUD" then h.action(); break end end
 local function toggleRep()
     for _,h in ipairs(P.window.ui.pools.hits) do
-        if h.visible and h.y==-222 and h.x==452 then h.scripts.OnClick(h,"LeftButton"); return end
+        if h.visible and h.y==buttons["Battleground reputation"].y+4 and h.x==228 then h.scripts.OnClick(h,"LeftButton"); return end
     end
     error("Missing reputation toggle")
 end
@@ -1718,7 +1722,7 @@ do
         end
         error("Missing HUD debug control")
     end
-    click("Announcement audio")
+    click("Audio")
     do
         local oldSound,oldAfter=PlaySoundFile,C_Timer.After
         local played={}
@@ -1777,6 +1781,7 @@ do
             local label=buttons[title]
             click(nil,label.x,label.y)
         end
+        selectButton("Voice lines")
         selectButton("Arathi Basin")
         assert(not slider:IsShown())
         click("under attack")
@@ -1784,7 +1789,7 @@ do
         assert(not P.lineMuted("Basin","Farm","under attack"))
         local function previewLine(label)
             local row=buttons[label]
-            click(nil,row.x+189,row.y)
+            click(nil,row.x+300,row.y)
         end
         previewLine("under attack")
         assert(path:find("50\\Male\\stablesunderattack.ogg",1,true))
@@ -1809,12 +1814,11 @@ do
         P.speakPlayer(m,"Stables","3 incoming")
         assert(not path)
         click("3 incoming")
-        selectButton("Back to audio")
         for _,map in ipairs({"Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
             selectButton(map)
             selectButton("Player calls")
-            selectButton("Back to audio")
         end
+        selectButton("Voice audio")
         slider.scripts.OnValueChanged(slider,0)
         P.speakCall(m,"gameVoice","Farm","under attack")
         assert(not path)
@@ -1823,10 +1827,11 @@ do
         P.d.live=nil
         PlaySoundFile,C_Timer.After=oldSound,oldAfter
     end
+    click("Tools")
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
         for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Team announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            click(nil,576+(j-1)*149,-153-(i-1)*31)
+            click(nil,352+(j-1)*205,-153-(i-1)*31)
             assert(P.window:IsShown() and buttons["End preview"].visible)
             assert((announcementCount()==4)==(i==7 or i==8),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
@@ -1855,12 +1860,12 @@ do
                 error("Missing preview exit")
             end
             stop(P.window.ui)
-            click(nil,576+(j-1)*149,-153-(i-1)*31)
+            click(nil,352+(j-1)*205,-153-(i-1)*31)
             stop(P.hud.ui,"End practice view")
         end
     end
     P.cfg.showAnnouncements=false
-    click(nil,576,-153-7*31)
+    click(nil,352,-153-7*31)
     assert(announcementCount()==4 and not P.cfg.showAnnouncements)
     local oldTime=GetTime
     local start=GetTime and GetTime() or time()
@@ -1868,7 +1873,8 @@ do
     P.render()
     assert(announcementCount()==4 and shown("10s") and not P.cfg.showAnnouncements)
     GetTime=oldTime
-    click("Gameplay HUD")
+    click("Gameplay")
+    click("Announcements")
     local function toggleCalls(setting)
         for _,label in ipairs(P.window.ui.pools.text) do
             if label.visible and label.text==(setting or "Team announcements") then
@@ -1912,6 +1918,7 @@ do
     P.view=2
     toggleCalls("Announcement placement")
     assert(not panel:IsShown() and not panel.dragBar:IsShown() and announcementCount()==4)
+    click("Gameplay HUD")
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
@@ -1919,6 +1926,7 @@ do
         assert(P.cfg.bgView==mode and P.view==mode)
     end
     P.cfg.bgView=previous
+    click("Announcements")
     cmd("live")
     toggleCalls("Announcement placement")
     assert(not panel:IsShown())
@@ -1931,13 +1939,14 @@ do
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
     P.d.live=nil
+    click("Tools")
     click("HUD debug")
     assert(not panel:IsShown())
-    click(nil,576,-153)
+    click(nil,352,-153)
     assert(panel:IsShown() and panel.h==34)
     cmd("live")
     assert(not panel:IsShown())
-    click("Gameplay HUD")
+    click("Gameplay")
     toggleCalls("Announcement placement")
     assert(not panel:IsShown())
     cmd("settings")
