@@ -539,7 +539,7 @@ local function makeWheel(toggle,attack)
     title:SetWordWrap(false)
     detail:SetTextColor(1,.82,.5)
     detail:SetText(attack and "Attack" or "Cancel")
-    local slot={menu=menu,title=title,choices={}}
+    local slot={menu=menu,title=title,detail=detail,choices={}}
     menu:SetPoint("CENTER",toggle,"CENTER",0,0)
     -- Keep secure click regions separate. The center has no macro.
     local positions={{-54,-31},{-54,31},{0,62},{54,31},{54,-31},{0,-62},{0,0}}
@@ -554,8 +554,9 @@ local function makeWheel(toggle,attack)
         if i<7 then
             local wedge=layer("Wheel"..i,182,1,1,1,0)
             local label=text(b,i==6 and 12 or 19,i==6 and 5 or 0)
-            local key=i==6 and text(b,10,-10)
-            if key then key:SetText("C") end
+            local key=text(b,10,-10)
+            b.caption,b.shortcut=label,key
+            key:SetText(i==6 and "C" or "")
             label:SetText(attack and i==6 and "Attack" or caption)
             local function reset()
                 if key then key:SetTextColor(.77,.85,.96) end
@@ -566,14 +567,14 @@ local function makeWheel(toggle,attack)
                     wedge:SetVertexColor(.11,.18,.28)
                     label:SetTextColor(.95,.96,1)
                 end
-                detail:SetText(attack and "Attack" or "Cancel")
+                detail:SetText(slot.direction or (attack and "Attack" or "Cancel"))
             end
             reset()
             b:SetScript("OnEnter",function()
                 wedge:SetVertexColor(1,.82,.5)
                 label:SetTextColor(.04,.07,.13)
                 if key then key:SetTextColor(.04,.07,.13) end
-                detail:SetText(attack and (i==6 and "Attack" or caption.." def") or (i==6 and "Clear" or caption.." inc"))
+                detail:SetText(slot.direction or attack and (i==6 and "Attack" or caption.." def") or (i==6 and "Clear" or caption.." inc"))
             end)
             b:SetScript("OnLeave",reset)
             b:SetAttribute("type1","macro")
@@ -717,6 +718,7 @@ local function reportText(text)
     for _,prefix in ipairs(prefixes) do
         if s:sub(1,#prefix+1)==prefix.." " then s=s:sub(#prefix+2); break end
     end
+    if s:match("^e?fc ") then return s:gsub(" at "," ") end
     return s:gsub(" from .+$",""):gsub(" at "," "):gsub(" to "," "):gsub("^on my way ","omw ")
         :gsub(" is safe$"," safe"):gsub(" is clear$"," clear"):gsub("all clear","clear")
         :gsub("need help","help"):gsub("enemies incoming","incoming"):gsub("enemy incoming","incoming")
@@ -735,19 +737,25 @@ local function reportTag(rest)
         or rest:match("^([1-9]%+?)$")
     if count then return count.." incoming" end
 end
-local lanes={mid="Mid",ramp="Ramp",gy="GY",tunnel="Tun",tun="Tun"}
+local lanes={mid="Mid",ramp="Ramp",gy="GY",graveyard="GY",tunnel="Tun",tun="Tun",fr="FR",roof="Roof"}
+local sides={our="our",their="their",enemy="their",ally="Ally",alliance="Ally",horde="Horde"}
+local directions={out=true,up=true,["in"]=true,from=true,to=true}
 local function flagReport(m,s)
     local carrier,route=s:match("^(e?fc) (.+)$")
     local team=m.team or P.team
     if not carrier or (team~=0 and team~=1) then return end
-    route=route:gsub(" side$","")
+    route=route:gsub(" side$",""):gsub("flag room$","fr")
+    local first,rest=route:match("^(%a+) (.+)$")
+    local label=carrier:upper()
+    if directions[first] then label=label.." "..first; route=rest end
     local side,lane=route:match("^(%a+) (%a+)$")
-    if side and side~="our" and side~="their" and side~="ally" and side~="horde" then return end
-    local label=lanes[lane or route]
-    if not label then return end
+    if side and not sides[side] then return end
+    if side then label=label.." "..sides[side] end
+    if not lanes[lane or route] then return end
+    label=label.." "..lanes[lane or route]
     -- Their carrier holds our flag, and our carrier holds theirs.
     local alliance=(carrier=="efc")==(team==1)
-    return m.nodes[alliance and 1 or 2],carrier:upper().." "..label
+    return m.nodes[alliance and 1 or 2],label
 end
 local function announcementsEnabled(m)
     return P.cfg.showAnnouncements~=false or (m==P.preview and m.debugAnnouncements)
@@ -812,11 +820,10 @@ function O.report(m,text,_,sampleAge)
 end
 local function enemyHeld(m,node)
     local team=m.team or P.team
+    -- Each WSG row always refers to the player who can carry that flag.
+    if O.scene(m.map)=="Pines" then return (node.name=="Alliance flag")==(team==1) end
     local owner=node.state
-    if owner=="Carried" then owner=node.side
-    elseif owner=="Home" and O.scene(m.map)=="Pines" then
-        owner=node.name=="Alliance flag" and A or H
-    end
+    if owner=="Carried" then owner=node.side end
     return (team==1 and owner==H) or (team==0 and owner==A) or false
 end
 local function callText(node,count,attack)
@@ -832,6 +839,14 @@ local function showMode(slot,enemy)
     slot.glyph:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..asset..".tga")
     if enemy then slot.glyph:SetVertexColor(1,.82,.5)
     else slot.glyph:SetVertexColor(.38,.91,.76) end
+end
+local routeNames={"Tun","Ramp","GY","FR","Roof","Mid"}
+local function routeCall(enemy,outbound,i)
+    local carrier=enemy and "EFC" or "FC"
+    local side=enemy==outbound and "our" or "their"
+    if i==6 then return carrier.." mid" end
+    local verb=i>=4 and "at" or outbound and "out" or "up"
+    return carrier.." "..verb.." "..side.." "..routeNames[i]
 end
 local function secureCall(m,node,x,y,w,h,icon)
     local practice=m==P.preview
@@ -858,7 +873,8 @@ local function secureCall(m,node,x,y,w,h,icon)
         showMode(s,enemy)
         s.reversed=false
     end
-    if s.enemy~=enemy then
+    local changed=s.enemy~=enemy
+    if changed then
         showMode(s,enemy)
         s.enemy=enemy
         s.toggle:SetAttribute("enemy",enemy)
@@ -866,7 +882,7 @@ local function secureCall(m,node,x,y,w,h,icon)
         s.defense.menu:Hide()
     end
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
-    if s.active and s.name==node.name and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m and s.practice==practice then return end
+    if not changed and s.active and s.name==node.name and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m and s.practice==practice then return end
     s.practice=practice
     s.active,s.name,s.x,s.y,s.scale,s.match=true,node.name,left+x,top-y,scale,m
     s.toggle:SetScale(scale)
@@ -889,21 +905,32 @@ local function secureCall(m,node,x,y,w,h,icon)
         s.symbol:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..icon..".tga")
         s.symbol:Show()
     else s.symbol:Hide() end
+    local wsg=O.scene(m.map)=="Pines"
     for _,wheel in ipairs({s.defense,s.attack}) do
         local attack=wheel==s.attack
         wheel.menu:Hide()
         local name=shortNames[node.name] or node.name
+        local outbound=attack==enemy
+        wheel.direction=wsg and (outbound and "Going out" or "Going in") or nil
+        wheel.detail:SetText(wheel.direction or (attack and "Attack" or "Cancel"))
+        if wsg then name=enemy and "EFC" or "FC" end
         wheel.title:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",#name>6 and 10 or #name>3 and 13 or 18,"")
         wheel.title:SetText(name)
         for i=1,6 do
-            local text=callText(node,i<6 and (i==5 and "5+" or i) or nil,attack)
+            local text=wsg and routeCall(enemy,outbound,i) or callText(node,i<6 and (i==5 and "5+" or i) or nil,attack)
             local choice=wheel.choices[i]
+            local label=choice.caption
+            label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",wsg and 11 or i==6 and 12 or 19,"")
+            label:ClearAllPoints()
+            label:SetPoint("CENTER",0,(wsg or i==6) and 5 or 0)
+            label:SetText(wsg and routeNames[i] or i==6 and (attack and "Attack" or "Clear") or i==5 and "5+" or i)
+            choice.shortcut:SetText(i==6 and "C" or wsg and tostring(i) or "")
             choice:SetScript("PostClick",function(_,button,down)
                 if down or button~="LeftButton" then return end
                 if practice then O.report(m,text,"Practice"); print("Practice • "..text); return end
                 if P.d.live~=m then return end
                 P.metrics.chatAttempts=P.metrics.chatAttempts+1
-                calls[node]={message=text,at=GetTime(),attempted=GetTime(),count=i<6 and i or nil}
+                calls[node]={message=text,at=GetTime(),attempted=GetTime(),count=not wsg and i<6 and i or nil}
             end)
             choice:SetAttribute("type1",practice and "none" or "macro")
             choice:SetAttribute("macrotext1",practice and "" or "/i "..text)
@@ -968,6 +995,12 @@ local function callButton(c,m,node,x,y,w,icon)
     end
     if c.readOnly then return end
     secureCall(m,node,x,y,w,h,icon)
+    if O.scene(m.map)=="Pines" then
+        local enemy=enemyHeld(m,node)
+        c:hit(x,y,w,h,function(btn) deliver(m,{message=routeCall(enemy,btn~="RightButton",1)}) end,
+            "Tunnel draft • Left for out, right for in")
+        return
+    end
     local prefix=m==P.preview and "Practice only" or "Manual /i draft"
     local action=enemyHeld(m,node) and "Left-click per defender. Right-click for Attack." or "Left-click per attacker. Right-click for Clear."
     c:hit(x,y,w,h,function(btn) call(m,node,btn) end,
@@ -1164,7 +1197,9 @@ function O.drawAnnouncements(c,m,y,compact)
         local r=list[i]
         local remaining=r.expires-now
         c:art("Tile",20,y+4,2,16,r.tint,-1)
-        if r.game then
+        if r.tag:match("^E?FC ") then
+            c:label(28,y,messageEnd-32,24,r.tag,12,r.tint)
+        elseif r.game then
             c:label(28,y,38,24,"Game",11,r.tint)
             c:label(68,y,messageEnd-72,24,r.tag,compact and 11 or 12,"white")
         else
@@ -1234,7 +1269,7 @@ function O.previewAnnouncements(m)
         Basin={"Attack Farm","OMW ST","ST 3 incoming"},
         Frost={"Attack TP","OMW IWB","IWB 3 incoming"},
         Isles={"Attack SC","OMW AT","AT 3 incoming"},
-        Pines={"FC mid","EFC our GY","A flag 3 incoming"},
+        Pines={"FC mid","EFC out our Tun","FC up our Ramp"},
     }
     local calls=samples[O.scene(m.map)]
     if not calls then return end

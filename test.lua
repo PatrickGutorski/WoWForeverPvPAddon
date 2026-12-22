@@ -2383,20 +2383,36 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
     practice(pair[1])
     local other=P.d.live
     local target=({av="IBT",wsg="A flag",di="SC"})[pair[1]]
-    local enemyIndex=({av=7,wsg=2,di=1})[pair[1]]
+    local enemyIndex=({av=7,wsg=1,di=1})[pair[1]]
     if pair[1]=="wsg" then other.nodes[2].state="Home"; other.nodes[2].ends=nil; P.render() end
     assert(launchers[enemyIndex].enemy and modeAsset(enemyIndex)=="Battle")
     if pair[1]=="wsg" then
         local team=other.team
         for faction=0,1 do
             other.team=faction
+            P.render()
+            assert(launchers[2-faction].enemy and not launchers[1+faction].enemy)
+            local macros={}
+            for _,button in ipairs(choices) do
+                if button.macrotext1 then macros[button.macrotext1]=true end
+            end
+            for _,message in ipairs({"EFC out our Tun","EFC up their Ramp","FC out their GY","FC up our Tun","FC at our Roof","EFC at their FR","FC mid"}) do
+                assert(macros["/i "..message],message)
+                assert(O.report(other,message,"Scout"))
+            end
+            assert(O.report(other,"EFC from their tunnel","Scout"))
+            assert(O.report(other,"FC to our flag room","Scout"))
+            P.render()
+            assert(shown("EFC out our Tun") and shown("FC up our Tun"))
+            assert(shown("EFC from their Tun") and shown("FC to our FR"))
+            advance(10)
             assert(O.report(other,"BG Defender: EFC our GY side.","Scout"))
             assert(O.report(other,"BG Defender: FC mid.","Scout"))
             P.render()
-            assert(shown("EFC GY") and shown("FC Mid"))
+            assert(shown("EFC our GY") and shown("FC Mid"))
             assert(O.report(other,faction==1 and "A flag safe" or "H flag safe","Scout"))
             P.render()
-            assert(shown("EFC GY") and shown("FC Mid") and shown("Clear"))
+            assert(shown("EFC our GY") and shown("FC Mid") and shown("Clear"))
             assert(O.report(other,faction==1 and "H flag safe" or "A flag safe","Scout"))
         end
         other.team=team
@@ -2415,7 +2431,8 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
     assert(not shown("ATK 3"))
     local found=false
     for _,button in ipairs(choices) do
-        if button.macrotext1=="/i "..pair[2].." - 1 incoming" then found=true end
+        local expected=pair[1]=="wsg" and "EFC out our Tun" or pair[2].." - 1 incoming"
+        if button.macrotext1=="/i "..expected then found=true end
     end
     assert(found)
 end

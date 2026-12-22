@@ -141,7 +141,7 @@ function P.speakPlayer(m,name,tag)
         words[#words+1]=tag:match("^ATK") and "Defenders" or "Incoming"
         P.speakCall(m,"playerVoice",unpack(words))
     else
-        local lane=tag:match("^E?FC (%a+)$")
+        local lane=tag:match("^E?FC ") and tag:match("(%a+)$")
         local routes={Mid="Midfield",Ramp="Ramp",GY="Graveyard",Tun="Tunnel"}
         P.speakCall(m,"playerVoice",name,routes[lane] or tag)
     end
