@@ -104,7 +104,7 @@ function W.settings()
             end or nil)
     end
     option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
-    option("Placement","Drag the separate panel by its ::: bar.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
+    option("Placement","Drag the separate panel by its dotted grip.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
     option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
         P.cfg.worldRows=({[8]=4,[4]=6,[6]=10,[10]=8})[P.cfg.worldRows or 8]
     end)
@@ -276,6 +276,12 @@ function W.draw()
     local f=W.panel
     local locked=P.read(InCombatLockdown)
     local pinned=locked and bindings[1]
+    if P.uiHidden and not pinned then
+        W.clearTargets()
+        W.menu:Hide()
+        f:Hide()
+        return
+    end
     if W.pinned~=(not not pinned) then
         -- Clamping the panel after adding rows would move it away from its
         -- fixed click targets. Restore normal clamping when combat ends.

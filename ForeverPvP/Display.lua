@@ -88,12 +88,23 @@ local function addDragBar(f,canMove,xKey,yKey)
     local bg=bar:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(.08,.14,.22,.97)
-    local grip=bar:CreateFontString(nil,"OVERLAY","GameFontHighlight")
-    grip:SetPoint("CENTER")
-    grip:SetText(":::")
-    grip:SetTextColor(.68,.77,.88)
-    bar:SetScript("OnEnter",function() grip:SetTextColor(.38,.91,.76) end)
-    bar:SetScript("OnLeave",function() grip:SetTextColor(.68,.77,.88) end)
+    local dots={}
+    for row=-1,1,2 do
+        for col=-2,2 do
+            local dot=bar:CreateTexture(nil,"ARTWORK")
+            dot:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\WheelDisc.tga")
+            dot:SetSize(3,3)
+            dot:SetPoint("CENTER",col*6,row*2.5)
+            dots[#dots+1]=dot
+        end
+    end
+    local function tint(r,g,b)
+        for _,dot in ipairs(dots) do dot:SetVertexColor(r,g,b) end
+    end
+    local function normal() tint(.68,.77,.88) end
+    normal()
+    bar:SetScript("OnEnter",function() tint(.38,.91,.76) end)
+    bar:SetScript("OnLeave",normal)
     local function start()
         if not canMove() or f.dragging then return end
         if f==P.hud or f==P.world.panel then P.world.clearTargets() end
@@ -475,7 +486,7 @@ end
 local function detachedAnnouncements()
     local f=P.announcementPanel
     local m=P.preview or P.d.live
-    if not P.cfg.separateAnnouncements or not m or (not P.preview and m.result) then
+    if P.uiHidden or not P.cfg.separateAnnouncements or not m or (not P.preview and m.result) then
         f:Hide()
         return
     end
@@ -503,7 +514,12 @@ local function hud()
     detachedAnnouncements()
     local f,d=P.hud,P.d
     O.beginCalls()
-    if P.cfg.hidden and not P.preview then O.endCalls(); f:Hide(); return end
+    if P.uiHidden or (P.cfg.hidden and not P.preview) then
+        O.endCalls()
+        -- Never leave secure call buttons floating over an invisible HUD.
+        if not O.callsActive() then f:Hide() end
+        return
+    end
     P.metrics.renders=P.metrics.renders+1
     f:Show()
     local c=f.ui
@@ -718,6 +734,7 @@ local c
 local function stamp(t) return date("%d %b  %H:%M",t) end
 local historyReturn
 show=function(n,state,back)
+    if P.uiHidden then P.uiHidden=nil; P.render() end
     if P.window.classMenu then P.window.classMenu:Hide() end
     if P.window.slotMenu then P.window.slotMenu:Hide() end
     historyReturn=back
@@ -1795,7 +1812,7 @@ end
 
 local function settings()
     local options={
-        {"Gear","Lock position","Lock the HUD to hide its ::: drag bar.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
+        {"Gear","Lock position","Lock the HUD to hide its dotted grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
         {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
         {"Ranks","Battleground reputation","Show faction progress above time and honor in all three sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
         {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
@@ -1815,7 +1832,7 @@ local function settings()
                 if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
             end
         end},
-        {"Overview","Announcement placement","Drag the separate panel by its ::: bar. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
+        {"Overview","Announcement placement","Drag the separate panel by its dotted grip. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
             P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
         end},
         {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
@@ -2382,6 +2399,10 @@ function P.refresh()
 end
 function P.render()
     if P.d.live and not P.minimap:IsShown() then P.minimap:Show() end
+    if P.minimap.dimmed~=(not not P.uiHidden) then
+        P.minimap.dimmed=not not P.uiHidden
+        P.minimap:SetAlpha(P.uiHidden and .65 or 1)
+    end
     hud()
     P.world.draw()
     refreshTeams()
@@ -2404,6 +2425,24 @@ function P.place()
 end
 toggle=function()
     if P.window:IsShown() then P.window:Hide() else show(page==4 and 3 or page) end
+end
+-- Temporary visibility is independent of the saved gameplay panel preference.
+local function toggleUI()
+    local previous=P.uiHidden
+    if previous then
+        P.uiHidden=nil
+        if previous.window then P.window:Show(); P.refresh() end
+        if previous.teams and previous.teams==P.d.live and not previous.teams.result then openTeams() end
+        if previous.copy then P.copy:Show() end
+    else
+        P.uiHidden={window=P.window:IsShown(),teams=P.teams and P.teams:IsShown() and P.d.live,
+            copy=P.copy and P.copy:IsShown()}
+        P.window:Hide()
+        if P.teams then P.teams:Hide() end
+        if P.copy then P.copy:Hide() end
+        P.world.menu:Hide()
+    end
+    P.render()
 end
 local function minimapButton()
     -- Keep the rim anchor without inheriting the minimap's visibility in battlegrounds.
@@ -2444,12 +2483,14 @@ local function minimapButton()
         b:Show()
     end
     b:SetScript("OnClick",function(_,key)
-        if key=="RightButton" then show(11) else toggle() end
+        GameTooltip:Hide()
+        if key=="RightButton" then toggleUI() else toggle() end
     end)
     b:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_CURSOR")
         GameTooltip:SetText("Forever PvP")
-        GameTooltip:AddLine("Left-click for journal • Right-click for settings",1,1,1)
+        GameTooltip:AddLine("Left-click for journal",1,1,1)
+        GameTooltip:AddLine(P.uiHidden and "Right-click to show Forever PvP" or "Right-click to hide Forever PvP",1,1,1)
         GameTooltip:AddLine("Drag to reposition")
         GameTooltip:Show()
     end)
@@ -2562,6 +2603,7 @@ end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)
     local cmd,arg=input:match("^(%S*)%s*(.-)%s*$")
+    if P.uiHidden and (cmd=="test" or cmd=="export" or cmd=="debug") then P.uiHidden=nil end
     if cmd=="" then toggle()
     elseif cmd=="test" then
         G.previewHUD(arg)

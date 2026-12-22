@@ -662,6 +662,9 @@ local function makeSlot()
     ]])
     return slot
 end
+function O.callsActive()
+    return slots[1] and slots[1].active
+end
 function O.beginCalls() used=0 end
 function O.endCalls()
     if InCombatLockdown and InCombatLockdown() then return end
