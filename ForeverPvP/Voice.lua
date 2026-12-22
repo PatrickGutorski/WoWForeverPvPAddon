@@ -26,7 +26,14 @@ end
 
 function P.speakCall(m,category,...)
     if not P.cfg[category] or not PlaySoundFile or not C_Timer or not C_Timer.After or #queue>=8 then return end
-    queue[#queue+1]={match=m,category=category,words={...},index=1,at=time(),voice=voice()}
+    local selected=voice()
+    local words={...}
+    -- Prefer a single recording so the speaker can carry intonation across the call.
+    local phrase=table.concat(words," ")
+    if P.voiceClips[selected][phrase] then
+        words={phrase}
+    end
+    queue[#queue+1]={match=m,category=category,words=words,index=1,at=time(),voice=selected}
     if not busy then playNext() end
 end
 
@@ -59,6 +66,12 @@ function P.speakPlayer(m,name,tag)
     local count=tag:match("^(%d+%+?) incoming$") or tag:match("^ATK (%d+%+?)$")
     if count then
         local n=tonumber(count:match("%d+"))
+        if count=="5+" and tag:match("incoming$") then
+            return P.speakCall(m,"playerVoice",name,"five plus incoming")
+        end
+        if n>=1 and n<=10 and tag==count.." incoming" and not count:find("+",1,true) then
+            return P.speakCall(m,"playerVoice",name,tostring(n).." incoming")
+        end
         local words={name}
         if n>19 and n%10~=0 then words[#words+1]=tostring(n-n%10); n=n%10 end
         words[#words+1]=tostring(n)

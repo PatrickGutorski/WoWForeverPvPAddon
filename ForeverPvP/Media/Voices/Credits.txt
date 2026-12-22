@@ -1,5 +1,4 @@
-Synthetic English speech generated from CMU ARCTIC BDL (male) and SLT (female) with FestVox Flite. The recordings were generated for Forever PvP and trimmed.
-Flite source and bundled SLT voice: https://github.com/festvox/flite
-BDL voice: https://distfiles.gentoo.org/distfiles/b8/cmu_us_bdl.flitevox
-CMU ARCTIC project: http://festvox.org/cmu_arctic/
-See Flite-LICENSE.txt for copyright notices, terms and disclaimer.
+Synthetic English speech generated for Forever PvP using Kokoro-82M v1.0, Michael (am_michael) and Heart (af_heart). Clips were trimmed and level adjusted.
+Model (Apache-2.0) https://huggingface.co/hexgrad/Kokoro-82M
+ONNX model and voice styles https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
+The addon distributes generated recordings only. Earlier versions used Flite and CMU ARCTIC. Their notices are retained for those recordings.
