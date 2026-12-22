@@ -15,6 +15,7 @@ widget.CreateFontString=widget.CreateTexture
 function widget:SetScript(k,v) self.scripts[k]=v; if k=="OnEvent" and not _G.event then _G.event=function(...) v(self,...) end end end
 local buttons={}
 function widget:SetText(t) self.text=t; buttons[t]=self end
+function widget:SetTextColor(r,g,b) self.rgb=string.format("%02x%02x%02x",r*255,g*255,b*255) end
 function widget:GetText() return self.text end
 function widget:Show() self.visible=true end
 function widget:Hide() self.visible=false end
@@ -1349,6 +1350,9 @@ do
     checkScores(1,.75,"TT*TTXTTT")
     assert(shown("3/4") and shown("4/4") and not shown("4 / 3") and shown("Snowfall Graveyard"))
     assert(shown("Towers") and shown("Bunkers") and shown("05:01"))
+    assert(buttons["DB South"].rgb=="83bfff" and buttons["Aid Station"].rgb=="83bfff")
+    assert(buttons["West Frostwolf"].rgb=="ff8995" and buttons["Relief Hut"].rgb=="ff8995")
+    assert(buttons["DB North"].rgb=="839bb9" and buttons["Tower Point"].rgb=="ffffff")
     assert(O.report(game,"TP 2 incoming","Scout"))
     P.render()
     assert(shown("2 incoming") and shown("TEAM ANNOUNCEMENTS") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)

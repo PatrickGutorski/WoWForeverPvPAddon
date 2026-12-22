@@ -1055,7 +1055,9 @@ local function avRow(c,m,index,x,y,w)
     if nameWidth<80 then
         text=({[1]="DB N",[2]="DB S",[7]="E FW",[8]="W FW",[9]="Aid",[15]="Relief"})[index] or shortNames[n.name] or text
     end
-    c:label(x,y,nameWidth,21,text,11,destroyed and "dim" or "white")
+    -- Contested bars show the attacker. Only confirmed control colors the name.
+    local owner=(n.state==A or n.state==H) and colors[n.state]
+    c:label(x,y,nameWidth,21,text,11,destroyed and "dim" or owner or "white")
     if timer then c:label(x+width-timerWidth,y,timerWidth,21,timer,11,"gold","RIGHT") end
     if contested and n.ends then
         c:bar(x,y+barTop,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
