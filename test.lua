@@ -109,7 +109,17 @@ b:Hide()
 cmd("minimap")
 assert(b:IsShown() and P.cfg.minimapAngle==nil)
 P.cfg.bgView=3
-local height=P.hud.h
+assert(P.hud.h==74)
+do
+    local team=P.d.team
+    for side,sky in pairs({[0]="HordeSky",[1]="AllianceSky"}) do
+        P.d.team=side
+        P.render()
+        assert(P.hud.ui.pools.tex[1].texturePath:find(sky..".tga",1,true))
+    end
+    P.d.team=team
+    P.render()
+end
 do
     local bar=P.UI.bar
     local announcements=P.cfg.showAnnouncements
@@ -125,13 +135,20 @@ do
                 checked=checked+1
             elseif scene=="av" and h==2 then
                 assert(x==12 or x==194)
-                centers[x+w+6]=9-y
+                centers[x+w+6]=11-y
                 checked=checked+1
             end
             return bar(self,x,y,w,h,...)
         end
         cmd("test "..scene)
         assert(checked>0,scene)
+        if scene=="ab" then
+            assert(buttons.Stables.rgb=="83bfff" and buttons.Farm.rgb=="ff8995")
+            assert(buttons["Lumber Mill"].rgb=="ffffff")
+        elseif scene=="di" then
+            assert(buttons["Shipwreck Cove"].rgb=="ff8995" and buttons.Camp.rgb=="83bfff")
+            assert(buttons.Ruins.rgb=="ffffff" and buttons[P.preview.nodes[5].name].rgb=="ffffff")
+        end
         for x,center in pairs(centers) do
             local aligned=false
             for _,hit in ipairs(P.hud.ui.pools.hits) do
@@ -152,6 +169,14 @@ do
     end
     GetBattlefieldTimeWaited=function(i) if i==1 then return ms end end
     event("UPDATE_BATTLEFIELD_STATUS")
+    for _,mode in ipairs({1,3}) do
+        P.view=mode
+        P.render()
+        assert(P.hud.h==150)
+        for _,t in ipairs(P.hud.ui.pools.tex) do
+            if t.visible and t.height==30 then assert(-t.y+t.height<=P.hud.h-6) end
+        end
+    end
     now=now+10
     status,ms="confirm",0
     event("UPDATE_BATTLEFIELD_STATUS")
@@ -227,7 +252,7 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
         assert(not (label.visible and label.x>=228 and label.y==-13 and label.text==title))
     end
     local close=P.window.closeButton
-    assert(P.window.characterButton.x==10 and P.window.characterButton.y==-74)
+    assert(P.window.characterButton.x==10 and P.window.characterButton.y==-70 and P.window.characterButton.height==56)
     assert(close.visible and close.x+close.width==P.window.width-7 and close.y==-7)
     assert(P.window.characterButton.width==184 and P.nav[1].width==184)
     local title
@@ -283,8 +308,12 @@ do
     click(P.nav[1]); click(f.characterButton)
     local menu=f.characterMenu
     local hits=menu.ui.pools.hits
+    assert(menu.y==-132 and hits[1].height==40 and hits[1].width==252)
     assert(hits.used==3 and hits[1].tip:find("Alliance") and hits[2].tip:find("Horde") and hits[3].tip:find("Unknown faction"))
+    assert(f.profileUI.pools.tex[1].texturePath:find("AllianceSky.tga",1,true))
     click(hits[2])
+    assert(f.profileUI.pools.tex[1].texturePath:find("HordeSky.tga",1,true))
+    assert(P.hud.ui.pools.tex[1].texturePath:find("Pines.tga",1,true))
     assert(P.d==live and not menu:IsShown() and buttons["Offline • saved"].visible and buttons["7,654"].visible)
     assert(buttons["9,876"].visible and buttons["17"].visible and buttons["50.0%"].visible)
     for _,value in ipairs({"500 / 1,000","50.0%"}) do
@@ -297,6 +326,7 @@ do
         if b.visible and b.tip=="Favorites" then b.action(); break end
     end
     click(f.characterButton); click(hits[3]); assert(buttons.Old.visible)
+    assert(f.profileUI.pools.tex[1].texturePath:find("Citadel.tga",1,true))
     assert(buttons.Favorites.visible and f.rankInfo.tip=="Rank progress unavailable")
     click(f.characterButton); click(hits[1]); assert(P.d==live and buttons[live.displayName].text==live.displayName and not menu:IsShown())
     P.db.characters.Other=nil; P.db.characters["Old-"]=nil
@@ -853,7 +883,10 @@ points=4876
 cmd("session")
 assert(P.earned==0 and P.earnedRP==0)
 cmd("live") -- Dismiss the previous match before checking queue content.
-assert(shown("To rank 7   13.6%") and shown("225 / 1,650"))
+assert(P.hud.h==74 and shown("13.6%") and not shown("To rank 7   13.6%"))
+for _,hit in ipairs(P.hud.ui.pools.hits) do
+    assert(not hit.visible or hit.tip~="Expand or collapse")
+end
 now=now+1800
 points=points+600
 rank.renownReputationEarned=325
@@ -861,7 +894,17 @@ P.tick()
 
 assert(shown("Rank 6") and shown("19.7%") and shown("5,476"))
 assert(shown("12") and shown("8") and shown("0") and shown("20"))
-assert(shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
+do
+    local marks=0
+    for _,hit in ipairs(P.hud.ui.pools.hits) do
+        if hit.visible and hit.y==-31 and hit.width==20 then
+            assert(hit.x==135+marks*50)
+            marks=marks+1
+        end
+    end
+    assert(marks==4)
+end
+assert(P.hud.h==116 and shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
 assert(shown("+600") and shown("1,200/h") and shown("+100") and shown("200/h"))
 points=points-1200
 balance=100
@@ -1371,6 +1414,30 @@ do
     assert(buttons["DB South"].rgb=="83bfff" and buttons["Aid Station"].rgb=="83bfff")
     assert(buttons["West Frostwolf"].rgb=="ff8995" and buttons["Relief Hut"].rgb=="ff8995")
     assert(buttons["DB North"].rgb=="839bb9" and buttons["Tower Point"].rgb=="ffffff")
+    local function checkColumns()
+        assert(buttons["Towers"].y==buttons["Bunkers"].y)
+        assert(buttons["DB South"].y==buttons["Tower Point"].y)
+        local matches=0
+        for _,label in ipairs(P.hud.ui.pools.text) do
+            if label.visible and label.text=="Iceblood" then
+                matches=matches+1
+                local graveyard=label.y==buttons["Aid Station"].y
+                assert(graveyard or label.y==buttons["DB North"].y)
+                assert(label.height==26 and label.rgb==(graveyard and "83bfff" or "ff8995"))
+            end
+        end
+        assert(matches==2)
+        assert(buttons["Tower Point"].rgb=="ffffff")
+    end
+    checkColumns()
+    game.nodes[12].state="Horde"
+    game.team=1; P.render()
+    checkColumns()
+    assert(buttons["Snowfall Graveyard"].rgb=="ff8995")
+    game.nodes[12].state="Contested"
+    game.nodes[12].side="Alliance"
+    game.team=0; P.render()
+    assert(buttons["Snowfall Graveyard"].rgb=="ffffff")
     assert(O.report(game,"TP 2 incoming","Scout"))
     P.render()
     assert(shown("2 incoming") and shown("Team announcements") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
@@ -1679,6 +1746,11 @@ do
             assert(P.window:IsShown() and buttons["End preview"].visible)
             assert((announcementCount()==4)==(i==7 or i==8),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
+            local centered=false
+            for _,t in ipairs(P.hud.ui.pools.tex) do
+                if t.visible and t.width==1 and t.height==14 and t.x==O.hudWidth/2 then centered=true end
+            end
+            assert(centered,"Missing centered HUD divider")
             assert(P.view==(i==5 and 1 or i==6 and 4 or i>=11 and 3 or 2))
             if i==6 then
                 assert(shown("Alliance") and shown("Horde") and not shown("Estimate"))

@@ -116,16 +116,32 @@ end
 local function resultColor(r)
     return r=="Win" and "mint" or r=="Loss" and "red" or "sub"
 end
-local function tiles(c,y,items)
-    local w=112
-    for i,t in ipairs(items) do
-        local x=10+(i-1)*118
-        c:card(x,y,w,53,"raised")
-        c:label(x,y+5,w,22,t[2],17,t[3],"CENTER")
-        c:label(x,y+27,w,20,t[1],11,"sub","CENTER")
-        if t[4] then c:hit(x,y,w,53,nil,t[4]) end
+local function matchStats(c,y,m,value)
+    local width=O.hudWidth-20
+    local third=width/3
+    local deaths=math.max(m.deaths or 0,m.observedDeaths or 0)
+    c:card(10,y,width,48,"card")
+    local function stat(i,label,count,color)
+        local x=10+i*third
+        if i>0 then c:art("Tile",x,y+9,1,30,"track",-2) end
+        c:label(x,y+3,third,24,count,18,color,"CENTER")
+        c:label(x,y+27,third,18,label,11,"sub","CENTER")
     end
-    return y+60
+    stat(0,"Final blows",value(m.killingBlows,"killingBlows"),"gold")
+    stat(1,"Honor kills",value(m.honorableKills,"honorableKills"),"mint")
+    stat(2,"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),"red")
+    c:hit(10+third,y,third,48,nil,"Honorable kills include shared credit.")
+
+    local half=(width-6)/2
+    local function total(x,icon,label,key,color)
+        c:card(x,y+54,half,45,"dark")
+        c:icon(icon,x+12,y+68,17,color)
+        c:label(x+40,y+57,half-46,16,label,11,"sub")
+        c:label(x+40,y+73,half-46,23,digits(value(m[key],key)),16,"text")
+    end
+    total(10,"Battle","Damage","damageDone","gold")
+    total(10+half+6,"Plus","Healing","healingDone","mint")
+    return y+99
 end
 local bannerHeight,stripHeight=74,20
 local stripY=bannerHeight-stripHeight
@@ -133,7 +149,7 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
     local iconY=y+(stripHeight-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
         or " gained this session. Hourly rate includes queues and idle time."
-    local divider=timer and 140 or O.hudWidth/2
+    local divider=O.hudWidth/2
     local function metric(x,right,icon,title,gain,tint)
         local width=right-x
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
@@ -209,22 +225,24 @@ local function rankHeader(c,d)
     local maximum=P.rank and P.rank>=14
     local pct=maximum and 1 or fraction(P.step,P.threshold)
     if pct then pct=math.max(0,math.min(1,pct)) end
-    c:label(10,3,73,24,"Rank "..val(P.rank),16)
-    local start,finish=90,O.hudWidth-144
+    c:label(12,3,84,24,"Rank "..val(P.rank),16)
+    local start,finish=98,O.hudWidth-108
     c:bar(start,12,finish-start,8,pct,"mint",1)
-    c:label(finish+9,3,65,24,pct and fmt("%.1f%%",pct*100):gsub("%.0%%","%%") or "—",12,"mint","LEFT",true)
+    c:label(finish+9,3,60,24,pct and fmt("%.1f%%",pct*100):gsub("%.0%%","%%") or "—",13,"mint","LEFT",true)
     c:hit(10,3,finish+64,24,nil,maximum and "Maximum rank" or
         (pct and digits(P.step).." / "..digits(P.threshold).." rank points to next rank" or "Rank progress unavailable"))
-    c:icon("Honor",12,32,14,"gold")
-    c:label(33,29,60,20,digits(d.honor),12,"gold")
-    c:hit(12,29,82,20,nil,"Current honor")
-    c:art("Strip",98,32,1,14,"track")
-    local step=(O.hudWidth-120)/#markOrder
+    c:art("Strip",0,28,O.hudWidth,26,"card",-5,.48)
+    c:icon("Honor",12,33,16,"gold")
+    c:label(34,30,66,22,digits(d.honor),13,"gold")
+    c:hit(12,30,88,22,nil,"Current honor")
+    c:art("Strip",102,33,1,16,"track")
+    local step=50
+    local first=102+(O.hudWidth-102-step*#markOrder)/2
     for i,scene in ipairs(markOrder) do
-        local x=108+(i-1)*step
+        local x=first+(i-1)*step
         local id=markIDs[scene]
-        c:item(x,29,20,id,nil,false,true)
-        c:label(x+22,29,step-22,20,digits(markCount(id)),11,"text","LEFT",true)
+        c:item(x,31,20,id,nil,false,true)
+        c:label(x+22,30,step-22,22,digits(markCount(id)),13,"text","LEFT",true)
     end
 end
 local show,toggle
@@ -400,6 +418,7 @@ local function endPreview()
     if not P.d.live then P.view=3 end
     P.render()
 end
+local factionSky={[1]="AllianceSky",[0]="HordeSky"}
 -- Keep existing saved IDs for Small and Objectives. View 3 is the match summary.
 local viewNames={[1]="Small",[4]="Score",[2]="Objectives"}
 local function nextView(current)
@@ -445,14 +464,20 @@ local function hud()
     local title=m and m.map or P.duel and "Duel" or P.encounter and "World PvP" or "Forever PvP"
     local live=m and not m.result
     local bars=live and m.bars
-    local view=P.view==1 and 1 or (live and 2 or 3)
+    local view=(not m or P.view==1) and 1 or (live and 2 or 3)
     local small=view==1
     local scoreOnly=live and P.view==4
     local timer,tint
     -- Folding only changes the content below the banner.
     local valley=live and scenic(title)=="Frost"
     local titleTop=(not live or bars or valley) and 3 or 9
-    c:art(scenic(title),0,0,O.hudWidth,bannerHeight,"white",-6)
+    if m then c:art(scenic(title),0,0,O.hudWidth,bannerHeight,"white",-6)
+    else
+        local sky=factionSky[d.team]
+        local art=c:art(sky or "Watch",0,0,O.hudWidth,bannerHeight,"white",-7)
+        if sky then art:SetTexCoord(0,1,.10,.96) end
+        c:art("Strip",0,0,O.hudWidth,bannerHeight,"bg",-6,sky and .64 or .44)
+    end
     local idle=not (m or P.duel or P.encounter)
     if idle then rankHeader(c,d)
     else c:label(10,titleTop,P.preview and 254 or 282,24,(P.preview and "Test • " or "")..title,16) end
@@ -474,9 +499,13 @@ local function hud()
             end
         end
         if m.result then
-            c:icon("Clock",x,top+3,13,tint)
-            c:label(x+18,top,64,19,timer,12,tint)
-            c:label(x+83,top,98,19,m.result,12,resultColor(m.result))
+            local color=resultColor(m.result)
+            local w=(m.result=="Win" or m.result=="Loss") and 54 or 78
+            c:card(x,top,w,21,"dark")
+            c:art("Tile",x,top,2,21,color,-2)
+            c:label(x,top,w,21,m.result,13,color,"CENTER")
+            c:icon("Clock",x+w+11,top+4,13,"sub")
+            c:label(x+w+29,top,96,21,clock(m.duration),12,"text")
             timer=nil
         end
     else
@@ -502,7 +531,7 @@ local function hud()
         hud()
     end
     local tip=live and ("Show "..viewNames[nextView(P.view)]) or "Expand or collapse"
-    tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip)
+    if m then tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip) end
     if live and not P.preview then tool(335,"Battle",openTeams,"Team composition")
     else tool(335,"Overview",toggle,"Open journal") end
     local y=bannerHeight+6
@@ -553,38 +582,25 @@ local function hud()
                 end
             end
         end
-        if view==3 then
-            local deaths=math.max(m.deaths or 0,m.observedDeaths or 0)
-            y=tiles(c,y+5,{{"Final blows",value(m.killingBlows,"killingBlows"),"gold"},{"Honor kills",value(m.honorableKills,"honorableKills"),"mint","Honorable kills include shared credit."},{"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),"red"}})
-            row("Damage",digits(value(m.damageDone,"damageDone")),nil,"Battle")
-            row("Healing",digits(value(m.healingDone,"healingDone")),nil,"Plus")
-        end
+        if view==3 then y=matchStats(c,y,m,value) end
     else
         if P.duel or P.encounter then row(GetRealZoneText(),clock(time()-(P.duel or P.encounter))) end
         for _,q in ipairs(P.queues) do
             c:card(10,y,348,30,q.ready and "active" or "card")
             c:icon("Clock",18,y+7,16,"mint")
-            c:label(41,y,200,30,q.map,12,"text")
-            c:label(242,y,106,30,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),12,"mint","RIGHT")
+            c:label(41,y,166,30,q.map,12,"text")
+            c:label(210,y,138,30,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),12,"mint","RIGHT")
             y=y+34
         end
     end
-    if view==3 and not m then
-        if P.threshold and P.threshold>0 and P.step and (not P.rank or P.rank<14) then
-            local pct=math.min(1,P.step/P.threshold)
-            local target=P.rank and "To rank "..(P.rank+1) or "Next rank"
-            row(target..fmt("   %.1f%%",100*pct),digits(P.step).." / "..digits(P.threshold),"mint","Ranks")
-            c:bar(12,y+2,344,5,pct,"mint")
-            c:hit(12,y-22,344,30,nil,fmt("%.1f%% complete. %s rank points to go.",100*pct,digits(math.max(0,P.threshold-P.step))))
-            y=y+14
-        end
-        if P.cap and P.cap>0 then row("Weekly rank points",val(P.week).." / "..P.cap) end
-        local s=A.summary(1)
-        row("Session  "..clock(time()-P.start),s.w+s.l>0 and record(s) or nil,"sub","Clock")
-    end
     c:finish()
     O.endCalls()
-    f:SetHeight(small and y-6 or y+6)
+    if not m then
+        -- Each queue advances four pixels past its card. Leave six below the last one.
+        f:SetHeight(#P.queues>0 and y+2 or (P.duel or P.encounter) and y+6 or bannerHeight)
+    else
+        f:SetHeight(small and y-6 or y+6)
+    end
 end
 
 local profile,profileKey
@@ -2035,13 +2051,14 @@ function G.sidebar(f)
     elseif page==5 then options("Relationship",{"Everyone","Allies","Opponents"},"relation","Players",{"Characters","Gear","Battle"}) end
 end
 
-local function portrait(ui,x,y,d)
+local function portrait(ui,x,y,d,size)
     local atlas=d.race and (d.sex==2 or d.sex==3) and "raceicon-"..d.race:lower().."-"..(d.sex==3 and "female" or "male")
     if atlas and read(C_Texture and C_Texture.GetAtlasInfo,atlas) then
-        local t=ui:art("Characters",x,y,22,22,"white")
+        local t=ui:art("Characters",x,y,size,size,"white")
         t:SetAtlas(atlas,false)
-    else ui:icon("Characters",x+3,y+3,16,d.team==1 and "blue" or d.team==0 and "red" or "sub") end
+    else ui:icon("Characters",x+size/8,y+size/8,size*.75,d.team==1 and "blue" or d.team==0 and "red" or "sub") end
 end
+local selectorY,selectorHeight=70,56
 local function toggleCharacters()
     local f=P.window
     if f.classMenu then f.classMenu:Hide() end
@@ -2064,7 +2081,7 @@ local function toggleCharacters()
         menu:SetScript("OnHide",function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
     end
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT",10,-130)
+    menu:SetPoint("TOPLEFT",10,-selectorY-selectorHeight-6)
     local keys={}
     for key in pairs(P.db.characters) do keys[#keys+1]=key end
     table.sort(keys,function(a,b)
@@ -2081,26 +2098,26 @@ local function toggleCharacters()
             end
         end
     end
-    local start,limit=1,15
+    local start,limit,rowHeight=1,13,40
     local function draw()
         local ui=menu.ui
         ui:begin()
         local more=#rows>limit
-        local height=8+math.min(#rows,limit)*32+(more and 22 or 0)
+        local height=8+math.min(#rows,limit)*rowHeight+(more and 22 or 0)
         menu:SetSize(260,height)
         G.dropdownPanel(ui,0,0,260,height)
         for i=start,math.min(#rows,start+limit-1) do
             local row=rows[i]
-            local y=4+(i-start)*32
+            local y=4+(i-start)*rowHeight
             local d=row.d
             if d then
                 if d==character() then
-                    ui:card(4,y,252,32,"active")
-                    ui:icon("Check",232,y+9,14,"mint")
+                    ui:card(4,y,252,rowHeight,"active")
+                    ui:icon("Check",232,y+13,14,"mint")
                 end
-                portrait(ui,12,y+5,d)
-                ui:label(41,y,184,32,displayName(d,row.key),13,classColors[classIndex[d.classToken]] or "text")
-                ui:hit(4,y,252,32,function()
+                portrait(ui,12,y+6,d,28)
+                ui:label(50,y,174,rowHeight,displayName(d,row.key),13,classColors[classIndex[d.classToken]] or "text")
+                ui:hit(4,y,252,rowHeight,function()
                     menu:Hide()
                     if d==character() then return end
                     profile,profileKey=nil,nil
@@ -2115,7 +2132,7 @@ local function toggleCharacters()
                     view.zone=nil
                     show(page==4 and 3 or page,state)
                 end,row.group.." • "..displayName(d,row.key).."|n"..(d==P.d and "Currently playing" or "Saved character data"))
-            else ui:label(14,y,225,32,row.title,12,row.color) end
+            else ui:label(14,y,225,rowHeight,row.title,12,row.color) end
         end
         if more then ui:label(12,height-24,235,21,"Scroll for more",11,"sub","CENTER") end
         ui:finish()
@@ -2198,8 +2215,10 @@ local function profileHeader(f)
     local ui,d,r=f.profileUI,character(),profile or P
     local name=displayName(d,profileKey or P.key)
     ui:begin()
-    ui:art("Dusk",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"white",-7):SetTexCoord(.025,.975,.35,.65)
-    ui:art("Strip",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"bg",-6,.72)
+    local sky=factionSky[d.team]
+    local art=ui:art(sky or "Citadel",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"white",-7)
+    if sky then art:SetTexCoord(0,1,.28,.70) end
+    ui:art("Strip",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"bg",-6,sky and .68 or .38)
     for _,x in ipairs({sidebarWidth+378,sidebarWidth+680,dashboardWidth-48}) do
         ui:art("Strip",x,14,1,44,"track",-3)
     end
@@ -2207,13 +2226,19 @@ local function profileHeader(f)
     f.closeButton=ui:hit(dashboardWidth-41,7,34,34,function() f:Hide() end,"Close")
     ui:art("Strip",sidebarWidth,71,dashboardWidth-sidebarWidth,1,"track")
     ui:art("Strip",sidebarWidth-1,0,1,72,"track")
-    ui:icon("Battle",21,23,26,"mint")
-    ui:label(57,17,123,38,"Forever PvP",17)
-    G.dropdownPanel(ui,10,74,navWidth,50,"card")
-    portrait(ui,17,88,d)
-    ui:label(45,82,navWidth-43,18,name,12,classColors[classIndex[d.classToken]] or "text")
-    ui:label(45,100,navWidth-43,16,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
-    f.characterButton=ui:hit(10,74,navWidth,50,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
+    ui:icon("Battle",23,20,26,"mint")
+    ui:label(59,14,123,38,"Forever PvP",17)
+    local y=selectorY
+    G.dropdownPanel(ui,10,y,navWidth,selectorHeight,"card")
+    portrait(ui,18,y+10,d,36)
+    local title=ui:label(62,y+10,navWidth-60,18,name,13,classColors[classIndex[d.classToken]] or "text")
+    for size=12,11,-1 do
+        if not title:IsTruncated() then break end
+        local font=title:GetFont()
+        title:SetFont(font,size,"")
+    end
+    ui:label(62,y+28,navWidth-60,16,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
+    f.characterButton=ui:hit(10,y,navWidth,selectorHeight,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
     local capped=r.rank==14
     local pct=capped and 1 or fraction(r.step,r.threshold)
     ui:label(sidebarWidth+24,11,170,24,"Rank "..val(r.rank),16)
@@ -2483,7 +2508,7 @@ local function diagnostics()
         for _,k in ipairs(keys) do values[#values+1]=row[k] or 0 end
         out[#out+1]=table.concat(values,",")
     end
-    copyReport("Forever PvP 0.3.87  •  Performance per minute, newest first",out)
+    copyReport("Forever PvP 0.3.88  •  Performance per minute, newest first",out)
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)

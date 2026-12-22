@@ -1,17 +1,16 @@
 # Changelog
 
-This initial changelog summarizes the repository's recorded development history.
-The current addon version is 0.3.87. Earlier changes are grouped because not every
-commit has a separately documented release version.
+## 0.3.88
 
-## Unreleased
+- Grouped the four battleground marks more closely beside honor and increased count readability.
+- Kept the outside HUD compact and fixed queue rows extending beyond its background.
+- Added faction backgrounds for the HUD and dashboard and enlarged character portraits.
+- Balanced the timer and honor columns and simplified the post-match combat summary.
+- Aligned Alterac Valley rows and added faction colors for captured bases in Arathi Basin and Darkspear Islands.
 
-### Documentation
+## 0.3.87
 
-- Added step-by-step installation, update, and troubleshooting instructions.
-- Added this changelog.
-
-## 0.3.87 — Current development snapshot
+- Added installation, update and troubleshooting instructions and the project changelog.
 
 The following changes accumulated after the initial repository import:
 

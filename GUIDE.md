@@ -1,4 +1,4 @@
-# Forever PvP 0.3.87
+# Forever PvP 0.3.88
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
@@ -50,7 +50,7 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 Click the crossed swords on the minimap to open or close the journal. Right-click for settings. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
-Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid cycles through **Small**, **Score** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battle the two original sizes remain available.
+Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid cycles through **Small**, **Score** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battlegrounds the HUD stays compact and grows to fit active queues. Hover over the rank bar for exact progress. The HUD uses your active faction’s artwork. The dashboard follows the selected character.
 
 - **Small** keeps the banner, clock, honor and optional reputation bar.
 - **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and announcements.

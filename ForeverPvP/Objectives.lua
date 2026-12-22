@@ -1025,10 +1025,14 @@ local function scoreHeader(c,m,scene,y,a,b)
     c:art("Strip",12,y+57,innerWidth,1,"track",-2,.85)
     return y+65
 end
-local function nodeRow(c,m,n,y,icon)
+local function ownerColor(n)
+    if n.state==A or n.state==H then return colors[n.state] end
+end
+local function nodeRow(c,m,n,y,icon,resource)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
-    local status=(n.state==A or n.state==H) and "" or n.state
+    local owner=ownerColor(n)
+    local status=owner and "" or n.state
     local fill=1
     if unclaimed(m,n) then
         status,tint,fill="","dim",0
@@ -1044,7 +1048,7 @@ local function nodeRow(c,m,n,y,icon)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
-    c:label(left,y,split-left,21,n.name,12,"white")
+    c:label(left,y,split-left,21,n.name,12,resource and owner or "white")
     c:label(split,y,right-split,21,status,11,n.ends and "gold" or tint,"RIGHT")
     c:bar(left,y+barTop,right-left,2,fill,tint)
     callButton(c,m,n,right+buttonGap,y,buttonSize)
@@ -1075,11 +1079,11 @@ local function avRow(c,m,index,x,y,w)
         text=({[1]="DB N",[2]="DB S",[7]="E FW",[8]="W FW",[9]="Aid",[15]="Relief"})[index] or shortNames[n.name] or text
     end
     -- Contested bars show the attacker. Only confirmed control colors the name.
-    local owner=(n.state==A or n.state==H) and colors[n.state]
-    c:label(x,y,nameWidth,21,text,11,destroyed and "dim" or owner or "white")
-    if timer then c:label(x+width-timerWidth,y,timerWidth,21,timer,11,"gold","RIGHT") end
+    local owner=ownerColor(n)
+    c:label(x,y,nameWidth,buttonSize,text,11,destroyed and "dim" or owner or "white")
+    if timer then c:label(x+width-timerWidth,y,timerWidth,buttonSize,timer,11,"gold","RIGHT") end
     if contested and n.ends then
-        c:bar(x,y+barTop,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
+        c:bar(x,y+buttonSize-2,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
     local bx=x+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
@@ -1090,13 +1094,12 @@ local function valley(c,m,y)
     local own,enemy=valleySides(m)
     local width=columnWidth
     local first=y+22
-    local snowfall=first+7*rowStep+30
+    local snowfall=first+8*rowStep
     for col=0,1 do
         local side=col==0 and own or enemy
         local x=col==0 and 12 or rightColumn
-        c:art("Strip",x,first+4*rowStep+1,width,1,"track",-2,.85)
         for j,index in ipairs(homeRows[side]) do
-            local top=first-22+(j-1)*rowStep+(j>4 and 30 or 0)
+            local top=first-22+(j>4 and j or j-1)*rowStep
             if j==1 or j==5 then
                 c:icon(symbol("Frost",index),x,top+3,13,"sub")
                 c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",11,"sub")
@@ -1104,7 +1107,6 @@ local function valley(c,m,y)
             avRow(c,m,index,x,top+22,width)
         end
     end
-    c:art("Strip",O.hudWidth/2,first-22,1,snowfall-(first-22)-1,"track",-2,.75)
     -- Snowfall belongs to neither home column. Use the same plain row.
     avRow(c,m,12,12,snowfall,innerWidth)
     return snowfall+rowStep
@@ -1163,7 +1165,7 @@ function O.draw(c,m,y,scoreOnly)
     if scoreOnly then return y end
     if scene=="Frost" then return inlineAnnouncements(c,m,valley(c,m,y)) end
     for i,n in ipairs(m.nodes) do
-        y=nodeRow(c,m,n,y,symbol(scene,i))
+        y=nodeRow(c,m,n,y,symbol(scene,i),resource)
     end
     if resource then
         local result,seconds,reason,needed=O.forecast(m,a,b)
