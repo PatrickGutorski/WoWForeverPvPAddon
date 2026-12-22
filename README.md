@@ -26,9 +26,10 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 Click the crossed swords on the minimap to open or close the journal. Right-click for settings. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
-Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid switches between **Small** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battle the two original sizes remain available.
+Drag the HUD to move it. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid cycles through **Small**, **Score** and **Objectives** with either mouse button. **Settings → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battle the two original sizes remain available.
 
 - **Small** keeps the banner, clock, honor and optional reputation bar.
+- **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and announcements, including the separate panel.
 - **Objectives** adds objective status, timers and predictions when available.
 
 **Settings → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Objectives shows one set of sample calls. Choose **Announcements → Preview loop** to repeat the countdown for any map, even with live announcements off. The preview leaves your saved preference unchanged. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview at the bottom of HUD debug or the HUD close button to exit.
@@ -41,7 +42,7 @@ Objective timers appear in gold beside the name, with a thin progress bar undern
 
 In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name.
 
-**Team announcements** appear below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 10 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Turn it off under Settings → Gameplay HUD → Team announcements. It defaults to on. **Announcement placement** switches between the default inline list and a separate panel that also works in Small view. Drag its heading to move it. Gameplay HUD settings show a drag handle even without calls. Reset position restores both panels. Calls stay in memory and never change ownership or capture times.
+**Team announcements** appear below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 10 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Turn it off under Settings → Gameplay HUD → Team announcements. It defaults to on. **Announcement placement** switches between the default inline list and a separate panel that also works in Small view. Drag its heading to move it. Gameplay HUD settings show the panel heading even without calls. Reset position restores both panels. Calls stay in memory and never change ownership or capture times.
 
 **Other addons** can trigger announcements through readable instance chat, including leader messages. Supported English patterns include BG Defender Forever, Incoming-BG, IncBGS, Incoming and IncCaller callouts. Examples include `ST - 3 incoming`, `GM clear` and `Attack Farm - 2 defenders`. SAFE and All Clear appear as Clear. OMW appears as On my way. Warsong FC and EFC directions identify the flag being carried. Custom formats and private addon messages are outside this parser.
 
@@ -90,7 +91,7 @@ Run luajit test.lua from the project root for the simulated checks. They don't v
 
 ## Battleground updates
 
-During a battle both sizes show the clock on the left and honor gained with the hourly rate on the right. Rank points return after the match. Live honor uses increases since entering the match when the currency is available. The final summary also checks scoreboard honor. This estimate can include other gains while inside the battleground.
+During a battle all three sizes show the clock on the left and honor gained with the hourly rate on the right. Rank points return after the match. Live honor uses increases since entering the match when the currency is available. The final summary also checks scoreboard honor. This estimate can include other gains while inside the battleground.
 
 Forever PvP requests a score refresh every five seconds when supported, listens for UPDATE_BATTLEFIELD_SCORE, and checks both the personal record and your roster row. The server controls delivery. After 20 seconds without a score event or changed values, the expanded panel shows the age of the last update and suppresses unconfirmed zeroes. If WoW withholds values, the addon cannot recover them. Compare with the native scoreboard and the final totals.
 

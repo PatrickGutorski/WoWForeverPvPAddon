@@ -400,9 +400,16 @@ local function endPreview()
     if not P.d.live then P.view=3 end
     P.render()
 end
+-- Keep existing saved IDs for Small and Objectives. View 3 is the match summary.
+local viewNames={[1]="Small",[4]="Score",[2]="Objectives"}
+local function nextView(current)
+    if current==1 then return 4 end
+    if current==4 then return 2 end
+    return 1
+end
 local function detachedAnnouncements()
     local f=P.announcementPanel
-    if not P.cfg.separateAnnouncements then f:Hide(); return end
+    if not P.cfg.separateAnnouncements or P.view==4 then f:Hide(); return end
     local placing=P.window.placingCalls==true and P.window:IsShown()
     if f.placing~=placing then
         f.placing=placing
@@ -414,7 +421,7 @@ local function detachedAnnouncements()
     local height=m and not m.result and O.drawAnnouncements(ui,m,0) or 0
     if height==0 and placing and P.cfg.showAnnouncements~=false then
         ui:icon("Call",20,10,14,"sub")
-        ui:label(40,0,310,34,"Team announcements  •  Drag to move",12,"white")
+        ui:label(40,0,310,34,"Team announcements",12,"white")
         height=34
     end
     if height>0 then f:SetHeight(height) end
@@ -436,7 +443,7 @@ local function hud()
     local bars=live and m.bars
     local view=P.view==1 and 1 or (live and 2 or 3)
     local small=view==1
-    local medium=view==2
+    local scoreOnly=live and P.view==4
     local timer,tint
     -- Folding only changes the content below the banner.
     local valley=live and scenic(title)=="Frost"
@@ -483,15 +490,15 @@ local function hud()
     end
     local function switch()
         if live then
-            P.view=small and 2 or 1
+            P.view=nextView(P.view)
             if not P.preview then P.cfg.bgView=P.view end
         else
             P.view=small and 3 or 1
         end
         hud()
     end
-    local tip=live and (small and "Show objectives" or "Collapse to Small") or "Expand or collapse"
-    tool(306,small and "Plus" or "Minus",switch,tip)
+    local tip=live and ("Show "..viewNames[nextView(P.view)]) or "Expand or collapse"
+    tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip)
     if live and not P.preview then tool(335,"Battle",openTeams,"Team composition")
     else tool(335,"Overview",toggle,"Open journal") end
     local y=bannerHeight+6
@@ -524,8 +531,8 @@ local function hud()
             if small or scenic(title)=="Dusk" then c:label(10,27,175,19,bars,12,"gold") end
         end
         local hasPanel=live and not small and scenic(title)~="Dusk"
-        if hasPanel then y=O.draw(c,m,y) end
-        if medium and not hasPanel then
+        if hasPanel then y=O.draw(c,m,y,scoreOnly) end
+        if view==2 and not scoreOnly and not hasPanel then
             local hint,objective=advice(m.map)
             if m.alliance or m.horde then row("Alliance / Horde",val(m.alliance).."  /  "..val(m.horde),"blue","Players") end
             if not hasPanel then row(objective,nil,"gold","Maps") end
@@ -1575,21 +1582,21 @@ function G.previewHUD(arg,state)
         elseif state=="Inactive" then m.warning="PvP! 00:20"
         elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
     end
-    P.view=m.result and 3 or state=="Small" and 1 or 2
+    P.view=m.result and 3 or state=="Small" and 1 or state=="Score" and 4 or 2
     if state then P.render() end
 end
 
 function G.debugHUD()
     if P.preview then c:button(X+W-145,592,145,32,"End preview",endPreview,true) end
-    local states={"Waiting","Estimated","Countdown","Starting","Small","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
+    local states={"Waiting","Estimated","Countdown","Starting","Small","Score","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
     for i,state in ipairs(states) do
-        c:label(X+12,153+(i-1)*33,112,30,state,12)
+        c:label(X+12,153+(i-1)*31,112,28,state,12)
     end
     for j,map in ipairs({{"ab","Arathi Basin"},{"av","Alterac Valley"},{"wsg","Warsong Gulch"},{"di","Darkspear Islands"}}) do
         local x=X+124+(j-1)*149
         c:label(x,116,145,30,map[2],13,"gold","CENTER")
         for i,state in ipairs(states) do
-            c:button(x,153+(i-1)*33,145,30,state=="Announcements" and "Preview loop" or "Preview",function() G.previewHUD(map[1],state) end)
+            c:button(x,153+(i-1)*31,145,28,state=="Announcements" and "Preview loop" or "Preview",function() G.previewHUD(map[1],state) end)
         end
     end
 end
@@ -1598,14 +1605,14 @@ local function settings()
     local options={
         {"Gear","Lock position","Keep the gameplay panel from moving when dragged.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
         {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
-        {"Ranks","Battleground reputation","Show faction progress above time and honor in both sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
+        {"Ranks","Battleground reputation","Show faction progress above time and honor in all three sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
         {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
             local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
         {"Maps","Reset position","Restore the gameplay and announcement panels to their default positions.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
         {"Battle","Practice view","Show a sample battle without saving results.",P.preview and "End preview" or "Preview",function()
             if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
-        {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",P.cfg.bgView==1 and "Small" or "Objectives",function()
-            P.cfg.bgView=P.cfg.bgView==1 and 2 or 1
+        {"Scoreboard","Battleground view","Choose the starting size. Click the banner control to cycle in battle.",viewNames[P.cfg.bgView] or "Objectives",function()
+            P.cfg.bgView=nextView(P.cfg.bgView)
             if P.d.live or P.preview then P.view=P.cfg.bgView end
         end},
         {"Call","Team announcements","Show calls for 10 seconds in Objectives. Try HUD debug → Announcements.",P.cfg.showAnnouncements==false and "Off" or "On",function()

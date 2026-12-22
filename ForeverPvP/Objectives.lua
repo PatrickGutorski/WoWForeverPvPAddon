@@ -1076,7 +1076,7 @@ end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
     local width=columnWidth
-    local first=scoreHeader(c,m,"Frost",y)+22
+    local first=y+22
     local snowfall=first+7*rowStep+30
     for col=0,1 do
         local side=col==0 and own or enemy
@@ -1130,7 +1130,7 @@ local function inlineAnnouncements(c,m,y)
     return O.drawAnnouncements(c,m,y)
 end
 
-function O.draw(c,m,y)
+function O.draw(c,m,y,scoreOnly)
     local scene=prepare(m)
     if not scene then return y end
     local resource=scene=="Basin" or scene=="Isles"
@@ -1139,8 +1139,9 @@ function O.draw(c,m,y)
         a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
         a,b=tonumber(a),tonumber(b)
     end
-    if scene=="Frost" then return inlineAnnouncements(c,m,valley(c,m,y)) end
     y=scoreHeader(c,m,scene,y,a,b)
+    if scoreOnly then return y end
+    if scene=="Frost" then return inlineAnnouncements(c,m,valley(c,m,y)) end
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i))
     end

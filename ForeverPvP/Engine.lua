@@ -233,7 +233,7 @@ local function begin(map,id)
     pendingStart=nil
     d.live=m
     P.summary=nil
-    P.view=P.cfg.bgView==1 and 1 or 2
+    P.view=P.cfg.bgView==4 and 4 or P.cfg.bgView==1 and 1 or 2
     P.preview=nil
 end
 

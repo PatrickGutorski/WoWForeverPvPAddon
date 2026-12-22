@@ -1564,13 +1564,17 @@ do
     end
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
-        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,"Team announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            click(nil,576+(j-1)*149,-153-(i-1)*33)
+        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Team announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
+            click(nil,576+(j-1)*149,-153-(i-1)*31)
             assert(P.window:IsShown() and buttons["End preview"].visible)
-            assert((announcementCount()==4)==(i==6 or i==7),map)
+            assert((announcementCount()==4)==(i==7 or i==8),map)
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
-            assert(P.view==(i==5 and 1 or i>=10 and 3 or 2))
-            if i>=10 then
+            assert(P.view==(i==5 and 1 or i==6 and 4 or i>=11 and 3 or 2))
+            if i==6 then
+                assert(shown("Alliance") and shown("Horde") and not shown("Estimate"))
+                assert(not shown(P.preview.nodes[1].name) and not shown("Bunkers") and not shown("Team announcements"))
+            end
+            if i>=11 then
                 assert(shown("Healing") and shown("Damage") and shown("Deaths") and shown("Final blows"))
                 assert(not shown("On this map") and not shown("Weekly rank points"))
             end
@@ -1585,12 +1589,12 @@ do
                 error("Missing preview exit")
             end
             stop(P.window.ui)
-            click(nil,576+(j-1)*149,-153-(i-1)*33)
+            click(nil,576+(j-1)*149,-153-(i-1)*31)
             stop(P.hud.ui,"End practice view")
         end
     end
     P.cfg.showAnnouncements=false
-    click(nil,576,-153-6*33)
+    click(nil,576,-153-7*31)
     assert(announcementCount()==4 and not P.cfg.showAnnouncements)
     local oldTime=GetTime
     local start=GetTime and GetTime() or time()
@@ -1620,6 +1624,9 @@ do
     assert(panel.ui.pools.text[1].text=="Team announcements" and panel.ui.pools.text.used==13)
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==13)
+    P.view=4; P.render()
+    assert(not panel:IsShown() and not shown("Team announcements"))
+    P.view=1; P.render()
     local w,h=UIParent.GetWidth,UIParent.GetHeight
     UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
     panel.GetScale,panel.GetCenter,panel.GetTop=const(1),const(660),const(510)
@@ -1629,9 +1636,17 @@ do
     P.view=2
     toggleCalls("Announcement placement")
     assert(not panel:IsShown() and announcementCount()==4)
+    local previous=P.cfg.bgView
+    P.cfg.bgView=2
+    for _,mode in ipairs({1,4,2}) do
+        toggleCalls("Battleground view")
+        assert(P.cfg.bgView==mode and P.view==mode)
+    end
+    P.cfg.bgView=previous
     cmd("live")
     toggleCalls("Announcement placement")
     assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
+    assert(panel.ui.pools.text[1].text=="Team announcements")
     click("HUD debug")
     assert(not panel:IsShown())
     click("Gameplay HUD")
@@ -1659,13 +1674,16 @@ local function switch(button)
     end
     error("Missing view control")
 end
-local middle=P.hud.h
+local fullHeight=P.hud.h
 assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
 assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage"))
 assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
 switch("LeftButton"); assert(P.view==1 and P.hud.h==74 and not shown("Stables"))
-switch("RightButton"); assert(P.view==2 and P.hud.h==middle)
+switch("RightButton"); assert(P.view==4 and P.hud.h>74 and P.hud.h<fullHeight)
+assert(shown("1240") and shown("980") and not shown("Stables") and not shown("Estimate") and not shown("Team announcements"))
+switch("LeftButton"); assert(P.view==2 and P.hud.h==fullHeight)
 switch("RightButton"); assert(P.view==1)
+switch("LeftButton"); assert(P.view==4)
 switch("LeftButton"); assert(P.view==2 and not shown("Damage"))
 assert(P.cfg.bgView==saved)
 cmd("live")
