@@ -1324,7 +1324,29 @@ do
     P.preview=game
     P.view=1; P.render()
     assert(shown("4 / 3") and not shown("Destroyed") and not shown("Graveyards"))
-    P.view=2; P.render()
+    local function checkScores(left,right,icons)
+        local bar,icon=P.UI.bar,P.UI.icon
+        local scores,assets={},{}
+        local top
+        function P.UI:bar(x,y,w,h,progress,color,...)
+            if h==3 and w==162 then
+                scores[x]=progress
+                top=y+11
+            end
+            return bar(self,x,y,w,h,progress,color,...)
+        end
+        function P.UI:icon(asset,x,y,size,color)
+            if top and (y==top or y==top-3) then
+                assets[#assets+1]=asset=="Clock" and "*" or asset=="Close" and "X" or color=="dim" and "?" or "T"
+            end
+            return icon(self,asset,x,y,size,color)
+        end
+        P.view=2; P.render()
+        P.UI.bar,P.UI.icon=bar,icon
+        assert(scores[12]==left and scores[194]==right)
+        assert(table.concat(assets)==icons,table.concat(assets))
+    end
+    checkScores(1,.75,"TT*TTXTTT")
     assert(shown("3/4") and shown("4/4") and not shown("4 / 3") and shown("Snowfall Graveyard"))
     assert(shown("Towers") and shown("Bunkers") and shown("05:01"))
     assert(O.report(game,"TP 2 incoming","Scout"))
@@ -1337,7 +1359,7 @@ do
     P.view=3; P.render()
     assert(not shown("3 / 4") and shown("3/4") and shown("4/4"))
     for i=1,6 do game.nodes[i].state="Destroyed" end
-    P.view=2; P.render()
+    checkScores(0,.5,"XXXXXXTT")
     assert(shown("0/4") and shown("2/4") and not shown("4/4"))
     P.view=1; P.render()
     assert(shown("0 / 2"))
@@ -1345,6 +1367,10 @@ do
     assert(shown("2 / 0"))
     game.nodes[7].state="Unknown"; P.render()
     assert(shown("1+ / 0"))
+    checkScores(.25,0,"XX?TXXXX")
+    assert(shown("1+/4"))
+    for i=5,8 do game.nodes[i].state="Unknown" end
+    checkScores(0,0,"????XXXX")
     P.preview,P.view=preview,view
 end
 local di={map="Darkspear Islands",opening=true,team=1}

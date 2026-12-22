@@ -936,18 +936,50 @@ local innerWidth=O.hudWidth-24
 local columnWidth=(innerWidth-20)/2
 local rightColumn=O.hudWidth-12-columnWidth
 local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
-local function factionScore(c,x,y,side,value,progress,width)
-    width=width or columnWidth
+-- Group by home territory, so a change of control never moves a button.
+local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
+local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
+    "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
+local function remainingForts(m,side)
+    local lost,unknown=0,0
+    for j=1,4 do
+        local state=m.nodes[homeRows[side][j]].state
+        if state=="Destroyed" then lost=lost+1 elseif state=="Unknown" then unknown=unknown+1 end
+    end
+    local remaining=4-lost-unknown
+    if unknown==4 then return "—",0 end
+    return tostring(remaining)..(unknown>0 and "+" or ""),remaining/4
+end
+local function valleySides(m)
+    if (m.team or P.team)==1 then return A,H end
+    return H,A
+end
+local function factionScore(c,x,y,side,value,progress)
+    local width=columnWidth
     c:label(x,y,width-60,22,side,13,colors[side])
     c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
-    if progress~=nil then c:bar(x,y+24,width,3,progress,colors[side]) end
+    c:bar(x,y+24,width,3,progress,colors[side])
 end
 local function scoreHeader(c,m,scene,y,a,b)
-    for _,side in ipairs({A,H}) do
-        local x=side==A and 12 or rightColumn
+    local left,right=A,H
+    if scene=="Frost" then left,right=valleySides(m) end
+    for col,side in ipairs({left,right}) do
+        local x=col==1 and 12 or rightColumn
         local points=side==A and a or b
         local tint=colors[side]
-        if scene=="Pines" then
+        if scene=="Frost" then
+            local count,progress=remainingForts(m,side)
+            factionScore(c,x,y,side,count=="—" and count or count.."/4",progress)
+            c:hit(x,y,columnWidth,28,nil,side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
+            for j=1,4 do
+                local node=m.nodes[homeRows[side][j]]
+                local pos=x+(j-1)*26
+                local destroyed=node.state=="Destroyed"
+                local color=(destroyed or node.state=="Unknown") and "dim" or tint
+                objectiveIcon(c,destroyed and "Close" or "Tower",pos,y+35,color,node.state=="Contested")
+                c:hit(pos,y+31,22,23,nil,node.name.." • "..node.state..(node.side and " • "..node.side or ""))
+            end
+        elseif scene=="Pines" then
             factionScore(c,x,y,side,points and points.."/3",points and points/3 or 0)
             for i=1,3 do
                 local pos=x+(i-1)*26
@@ -1003,23 +1035,6 @@ local function nodeRow(c,m,n,y,icon)
         or n.name.." • "..status)
     return y+rowStep
 end
--- Group by home territory, so a change of control never moves a button.
-local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
-local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
-    "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
-local function remainingForts(m,side)
-    local lost,unknown=0,0
-    for j=1,4 do
-        local state=m.nodes[homeRows[side][j]].state
-        if state=="Destroyed" then lost=lost+1 elseif state=="Unknown" then unknown=unknown+1 end
-    end
-    if unknown==4 then return "—" end
-    return tostring(4-lost-unknown)..(unknown>0 and "+" or "")
-end
-local function valleySides(m)
-    if (m.team or P.team)==1 then return A,H end
-    return H,A
-end
 function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
@@ -1053,15 +1068,11 @@ end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
     local width=columnWidth
-    local first=y+54
+    local first=scoreHeader(c,m,"Frost",y)+22
     local snowfall=first+7*rowStep+30
     for col=0,1 do
         local side=col==0 and own or enemy
         local x=col==0 and 12 or rightColumn
-        local count=remainingForts(m,side)
-        factionScore(c,x,y,side,count=="—" and count or count.."/4",nil,width)
-        c:hit(x,y,width,23,nil,side..(col==0 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
-        c:art("Strip",x,y+25,width,1,"track",-2,.85)
         c:art("Strip",x,first+4*rowStep+1,width,1,"track",-2,.85)
         for j,index in ipairs(homeRows[side]) do
             local top=first-22+(j-1)*rowStep+(j>4 and 30 or 0)
@@ -1072,7 +1083,7 @@ local function valley(c,m,y)
             avRow(c,m,index,x,top+22,width)
         end
     end
-    c:art("Strip",O.hudWidth/2,y+26,1,snowfall-(y+26)-1,"track",-2,.75)
+    c:art("Strip",O.hudWidth/2,first-22,1,snowfall-(first-22)-1,"track",-2,.75)
     -- Snowfall belongs to neither home column. Use the same plain row.
     avRow(c,m,12,12,snowfall,innerWidth)
     return snowfall+rowStep
