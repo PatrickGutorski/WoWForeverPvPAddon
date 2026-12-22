@@ -409,7 +409,7 @@ local function nextView(current)
 end
 local function detachedAnnouncements()
     local f=P.announcementPanel
-    if not P.cfg.separateAnnouncements or P.view==4 then f:Hide(); return end
+    if not P.cfg.separateAnnouncements then f:Hide(); return end
     local placing=P.window.placingCalls==true and P.window:IsShown()
     if f.placing~=placing then
         f.placing=placing
@@ -419,7 +419,7 @@ local function detachedAnnouncements()
     local ui=f.ui
     ui:begin()
     local height=m and not m.result and O.drawAnnouncements(ui,m,0) or 0
-    if height==0 and placing and P.cfg.showAnnouncements~=false then
+    if height==0 and P.cfg.showAnnouncements~=false then
         ui:icon("Call",20,10,14,"sub")
         ui:label(40,0,310,34,"Team announcements",12,"white")
         height=34

@@ -1630,7 +1630,7 @@ do
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==13)
     P.view=4; P.render()
-    assert(not panel:IsShown() and not shown("Team announcements"))
+    assert(panel:IsShown() and not shown("Team announcements"))
     P.view=1; P.render()
     local w,h=UIParent.GetWidth,UIParent.GetHeight
     UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
@@ -1653,7 +1653,7 @@ do
     assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
     assert(panel.ui.pools.text[1].text=="Team announcements")
     click("HUD debug")
-    assert(not panel:IsShown())
+    assert(panel:IsShown() and panel.h==34)
     click("Gameplay HUD")
     toggleCalls("Announcement placement")
     assert(not panel:IsShown())
