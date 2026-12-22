@@ -1178,17 +1178,27 @@ O.announcementWidth=272
 O.announcementHeaderHeight=22
 function O.announcementHeader(c,y,compact)
     local height=compact and O.announcementHeaderHeight or 28
-    local x=compact and 8 or 20
+    local x=compact and 8 or 18
+    c:card(compact and 0 or 12,y,compact and O.announcementWidth or innerWidth,height,"raised",-4)
     local muted=P.announcementsMuted()
     c:icon("Call",x,y+(height-14)/2,14,muted and "dim" or "mint")
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
-    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Announcements",12,"white")
+    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Announcements",12,"sub")
     if not c.readOnly then
         c:hit(x-5,y,24,height,function()
             P.toggleAnnouncementAudio()
             if P.window:IsShown() then P.refresh() end
             P.render()
         end,muted and "Unmute announcements" or "Mute announcements")
+    end
+end
+-- Match the estimate value, shrinking longer calls to fit the available column.
+local function announcementText(c,x,y,width,r)
+    local label=c:label(x,y,width,24,r.tag,13,r.tint)
+    for size=12,11,-1 do
+        if not label:IsTruncated() then break end
+        local font=label:GetFont()
+        label:SetFont(font,size,"")
     end
 end
 function O.drawAnnouncements(c,m,y,compact)
@@ -1214,11 +1224,11 @@ function O.drawAnnouncements(c,m,y,compact)
         local remaining=r.expires-now
         c:art("Tile",20,y+4,2,16,r.tint,-1)
         if not r.name or r.tag:match("^E?FC ") then
-            c:label(28,y,messageEnd-32,24,r.tag,12,r.tint)
+            announcementText(c,28,y,messageEnd-32,r)
         else
             local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
             c:label(28,y,messageX-34,24,name,12,"white")
-            c:label(messageX,y,messageEnd-messageX-4,24,r.tag,12,r.tint)
+            announcementText(c,messageX,y,messageEnd-messageX-4,r)
         end
         if not compact then c:bar(width-80,y+11,30,2,remaining/lifetime,r.tint) end
         c:label(width-49,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")

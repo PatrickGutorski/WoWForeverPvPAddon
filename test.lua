@@ -2195,6 +2195,8 @@ do
     assert(O.report(P.d.live,"Farm 3 incoming","Scout"))
     P.render()
     assert(panel.ui.pools.text.used==7 and panel.ui.pools.text[3].text=="3 incoming")
+    local labels=panel.ui.pools.text
+    assert(labels[1].font==12 and labels[2].font==12 and labels[3].font==13 and labels[4].font==11)
     local arrival=GetTime and GetTime() or time()
     GetTime=function() return arrival+4.9 end; P.render()
     assert(panel.ui.pools.text.used==7)
