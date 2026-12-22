@@ -1904,8 +1904,9 @@ function G.settingsPreview(tab)
         end
     end
     local left,space=X+474,W-474
-    c:card(left,120,space,502,"nav")
-    c:card(left,120,space,34,"card",-4)
+    -- Sample the opaque center so the tile's corner mask doesn't stretch across the preview.
+    c:card(left,120,space,502,"nav"):SetTexCoord(.25,.75,.25,.75)
+    c:card(left,120,space,34,"card",-4):SetTexCoord(.25,.75,.25,.75)
     c:label(left+14,120,190,34,title,14)
     if not height then
         ui:finish()

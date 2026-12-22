@@ -131,6 +131,11 @@ do
     end
     cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock=1,2,true,false
     P.refresh()
+    local background
+    for _,tex in ipairs(P.window.ui.pools.tex) do
+        if tex.visible and tex.height==502 then background=tex end
+    end
+    assert(background and table.concat(background.uv,",")=="0.25,0.75,0.25,0.75")
     for _,size in ipairs({1.2,.8,1}) do
         press("Panel size")
         assert(f.scale==size and P.hud.scale==size)
