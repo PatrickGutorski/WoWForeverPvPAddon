@@ -1580,6 +1580,9 @@ local function settings()
             P.cfg.bgView=P.cfg.bgView==1 and 2 or 1
             if P.d.live or P.preview then P.view=P.cfg.bgView end
         end},
+        {"Call","Team announcements","Show each team call below battleground objectives for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+            P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
+        end},
         {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
         {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
     }
@@ -1587,7 +1590,7 @@ local function settings()
     G.banner("Dusk",view.categories[view.settings],displayName(character(),profileKey or P.key))
     if view.settings==4 then return G.debugHUD() end
     if view.settings==1 then
-        options={options[1],options[2],options[3],options[4],options[5],options[6],options[7]}
+        options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8]}
     elseif view.settings==2 then
         options={}
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
@@ -1595,7 +1598,7 @@ local function settings()
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
         end
     else
-        for i=1,7 do table.remove(options,1) end
+        for i=1,8 do table.remove(options,1) end
     end
     list(#options,120,55,1,function(i,y)
         local o=options[i]

@@ -669,15 +669,18 @@ local shortNames={
     ["Iceblood Graveyard"]="IBGY", ["Frostwolf Graveyard"]="FWGY",
     ["Frostwolf Relief Hut"]="Relief Hut",
 }
--- Only hold the newest readable team report per objective, outside saved data.
+-- Keep chat out of saved match data. Each call expires independently.
+local lifetime=10
 local reports=setmetatable({},{__mode="k"})
 local function normalize(s)
     return s:lower():gsub("[^%w+]+"," "):match("^%s*(.-)%s*$")
 end
-local function currentReport(node)
-    local r=reports[node]
-    if r and time()-r.at<30 then return r end
-    reports[node]=nil
+local function activeReports(m,now)
+    local list=reports[m]
+    if list then
+        while list[1] and list[1].expires<=now do table.remove(list,1) end
+    end
+    return list
 end
 -- Match whole calls only. A source in "(from Lumber Mill)" is never the target.
 local reportNames={}
@@ -703,16 +706,17 @@ local function reportText(text)
         :gsub("more than 5","5+")
 end
 local function reportTag(rest)
-    if rest=="clear" or rest=="safe" then return "clear" end
-    if rest=="help" or rest=="omw" then return rest:upper() end
-    if rest=="attack" then return "Attack" end
+    if rest=="clear" or rest=="safe" then return "Clear","mint" end
+    if rest=="help" then return "Help" end
+    if rest=="omw" then return "On my way","blue" end
+    if rest=="attack" then return "Attack","red" end
     local defenders=rest:match("^attack (%d%d?%+?) defenders?$")
-    if defenders then return "ATK "..defenders end
-    if rest=="inc" or rest=="incoming" then return "INC" end
+    if defenders then return "ATK "..defenders,"red" end
+    if rest=="inc" or rest=="incoming" then return "Incoming" end
     local count=rest:match("^(%d%d?%+?) inc$") or rest:match("^(%d%d?%+?) incoming$")
         or rest:match("^inc (%d%d?%+?)$") or rest:match("^incoming (%d%d?%+?)$")
         or rest:match("^([1-9]%+?)$")
-    if count then return count.." INC" end
+    if count then return count.." incoming" end
 end
 local lanes={mid="Mid",ramp="Ramp",gy="GY",tunnel="Tun",tun="Tun"}
 local function flagReport(m,s)
@@ -729,15 +733,18 @@ local function flagReport(m,s)
     return m.nodes[alliance and 1 or 2],carrier:upper().." "..label
 end
 function O.report(m,text,author)
-    if type(text)~="string" or (not m.nodes and not prepare(m)) then return end
+    if P.cfg.showAnnouncements==false or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
     if not names then return end
     local s=reportText(text)
-    local function record(node,tag)
-        if tag=="clear" then reports[node]=nil; return true end
-        if tag=="OMW" and currentReport(node) then return end
-        reports[node]={at=time(),tag=tag,tip=(author or "Teammate").." • "..text}
+    local function record(node,tag,tint)
+        local now=GetTime and GetTime() or time()
+        local list=activeReports(m,now) or {}
+        reports[m]=list
+        author=author or "Teammate"
+        list[#list+1]={expires=now+lifetime,name=node.name,tag=tag,tint=tint or "gold",author=author,
+            tip=node.name.." • "..author.."|n"..text}
         return true
     end
     if scene=="Pines" then
@@ -749,19 +756,12 @@ function O.report(m,text,author)
             local rest=s:match("^"..token.." (.+)$") or s:match("^(.+) "..token.."$")
             local defenders=s:match("^attack "..token.." (%d%d?%+? defenders?)$")
             if defenders then rest="attack "..defenders end
-            local tag=rest and reportTag(rest)
-            if tag then return record(node,tag) end
+            if rest then
+                local tag,tint=reportTag(rest)
+                if tag then return record(node,tag,tint) end
+            end
         end
     end
-end
-local function badge(c,node,x,y)
-    local r=currentReport(node)
-    if not r then return end
-    local tint="gold"
-    c:art("Tile",5,y+1,2,19,tint,-1)
-    c:art("Tile",x,y+1,58,19,"49351f",-1)
-    c:label(x,y+1,58,19,r.tag,11,tint,"CENTER")
-    c:hit(x,y,58,21,nil,r.tip)
 end
 local function enemyHeld(m,node)
     local team=m.team or P.team
@@ -993,19 +993,14 @@ local function nodeRow(c,m,n,y,icon)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
-    local report=currentReport(n)
-    local bx=right-58-(n.ends and 50 or 0)
-    local name=report and #n.name>14 and (shortNames[n.name] or n.name) or n.name
-    c:label(left,y,(report and bx-3 or split)-left,21,name,12,"white")
-    local statusX=report and right-46 or split
-    c:label(statusX,y,right-statusX,21,report and (not n.ends and "" or status=="Confirming" and "…" or status) or status,11,n.ends and "gold" or tint,"RIGHT")
+    c:label(left,y,split-left,21,n.name,12,"white")
+    c:label(split,y,right-split,21,status,11,n.ends and "gold" or tint,"RIGHT")
     c:bar(left,y+barTop,right-left,2,fill,tint)
     callButton(c,m,n,right+buttonGap,y,buttonSize)
     c:hit(11,y,right-10,buttonSize,nil,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
         or n.state=="Contested" and "Assault in progress. Start time unknown."
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
         or n.name.." • "..status)
-    if report then badge(c,n,bx,y) end
     return y+rowStep
 end
 -- Group by home territory, so a change of control never moves a button.
@@ -1031,24 +1026,21 @@ function O.avHeader(c,m)
     c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
     c:hit(10,27,125,19,nil,"Fortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
--- Keep call targets stationary when a timer or report appears.
+-- Keep call targets stationary when a timer appears.
 local function avRow(c,m,index,x,y,w)
     local n=m.nodes[index]
     local destroyed=n.state=="Destroyed"
     local contested=n.state=="Contested"
     local tint=colors[n.side or n.state] or "dim"
-    local report=not destroyed and currentReport(n)
     local timer=contested and (n.ends and clock(n.ends-time()) or "…")
     local width=w-buttonSize-buttonGap
     local timerWidth=timer and 38 or 0
-    local reportWidth=report and 48 or 0
-    local nameWidth=width-timerWidth-reportWidth
+    local nameWidth=width-timerWidth
     local text=avNames[index]
     if nameWidth<80 then
         text=({[1]="DB N",[2]="DB S",[7]="E FW",[8]="W FW",[9]="Aid",[15]="Relief"})[index] or shortNames[n.name] or text
     end
     c:label(x,y,nameWidth,21,text,11,destroyed and "dim" or "white")
-    if report then c:label(x+nameWidth,y,reportWidth,21,report.tag,10,"gold","CENTER") end
     if timer then c:label(x+width-timerWidth,y,timerWidth,21,timer,11,"gold","RIGHT") end
     if contested and n.ends then
         c:bar(x,y+barTop,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
@@ -1056,7 +1048,7 @@ local function avRow(c,m,index,x,y,w)
     local bx=x+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
     else callButton(c,m,n,bx,y,buttonSize) end
-    c:hit(x,y,width,buttonSize,nil,n.name.." • "..n.state..(n.side and " • "..n.side or "")..(report and "|n"..report.tip or ""))
+    c:hit(x,y,width,buttonSize,nil,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
 end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
@@ -1085,6 +1077,32 @@ local function valley(c,m,y)
     avRow(c,m,12,12,snowfall,innerWidth)
     return snowfall+rowStep
 end
+local function announcements(c,m,y)
+    if P.cfg.showAnnouncements==false then return y end
+    local now=GetTime and GetTime() or time()
+    local list=activeReports(m,now)
+    if not list or #list==0 then return y end
+    c:card(12,y,innerWidth,32+#list*24)
+    c:icon("Call",20,y+7,14,"sub")
+    c:label(40,y,210,28,"TEAM ANNOUNCEMENTS",11,"white")
+    c:label(250,y,98,28,#list.." active",11,"sub","RIGHT")
+    y=y+28
+    for i=#list,1,-1 do
+        local r=list[i]
+        local remaining=r.expires-now
+        local name=#r.name>12 and shortNames[r.name] or r.name
+        c:art("Tile",20,y+4,2,16,r.tint,-1)
+        c:label(28,y,88,24,name,12,"white")
+        c:label(118,y,98,24,r.tag,12,r.tint)
+        c:label(218,y,68,24,r.author,11,"sub")
+        c:bar(288,y+11,30,2,remaining/lifetime,r.tint)
+        c:label(319,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
+        c:hit(12,y,innerWidth,24,nil,r.tip)
+        y=y+24
+    end
+    return y+10
+end
+
 function O.draw(c,m,y)
     local scene=prepare(m)
     if not scene then return y end
@@ -1094,11 +1112,12 @@ function O.draw(c,m,y)
         a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
         a,b=tonumber(a),tonumber(b)
     end
-    if scene=="Frost" then return valley(c,m,y) end
+    if scene=="Frost" then return announcements(c,m,valley(c,m,y)) end
     y=scoreHeader(c,m,scene,y,a,b)
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i))
     end
+    y=announcements(c,m,y)
     if resource then
         local result,seconds,reason,needed=O.forecast(m,a,b)
         local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"

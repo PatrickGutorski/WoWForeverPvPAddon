@@ -205,6 +205,18 @@ end
 for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[7]="Field log",[8]="Gear",[11]="Settings"}) do
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
+    if idx==11 then
+        assert(P.cfg.showAnnouncements~=false and buttons["Team announcements"].visible)
+        for _,enabled in ipairs({false,true}) do
+            for _,hit in ipairs(P.window.ui.pools.hits) do
+                if hit.visible and hit.y==buttons["Team announcements"].y+4 then
+                    hit.scripts.OnClick(hit,"LeftButton")
+                    break
+                end
+            end
+            assert(P.cfg.showAnnouncements==enabled)
+        end
+    end
     for _,label in ipairs(P.window.ui.pools.text) do
         assert(not (label.visible and label.x>=208 and label.y==-13 and label.text==title))
     end
@@ -1313,7 +1325,7 @@ do
     assert(shown("Towers") and shown("Bunkers") and shown("05:01"))
     assert(O.report(game,"TP 2 incoming","Scout"))
     P.render()
-    assert(shown("2 INC") and shown("TP") and buttons["TP"].y==buttons["2 INC"].y)
+    assert(shown("2 incoming") and shown("TEAM ANNOUNCEMENTS") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
     game.team=1; P.render()
     assert(shown("Alliance") and shown("Horde"))
     P.view=1; P.render()
@@ -1724,28 +1736,33 @@ choices[66].scripts.OnEnter()
 assert(buttons["3 def"])
 choices[66].scripts.OnLeave()
 local match=P.d.live
+P.cfg.showAnnouncements=false
+assert(not O.report(match,"Farm 3 incoming","Scout"))
+P.render()
+assert(not shown("TEAM ANNOUNCEMENTS"))
+P.cfg.showAnnouncements=true
 -- Common addon messages go through the same instance-chat path as typed calls.
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm 3 incoming.","Scout")
 advance(.21)
-assert(shown("3 INC"))
+assert(shown("3 incoming"))
 event("CHAT_MSG_INSTANCE_CHAT_LEADER","BG Defender: On my way to Farm.","Helper")
 advance(.21)
-assert(shown("3 INC") and not shown("OMW"))
+assert(shown("3 incoming") and shown("On my way") and shown("Helper"))
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm is safe.","Scout")
 advance(.21)
-assert(not shown("3 INC"))
+assert(shown("3 incoming") and shown("Clear"))
 assert(O.report(match,"3 incoming at Blacksmith (from Lumber Mill)","Scout"))
 assert(O.report(match,"SAFE LM","Scout"))
 P.render()
-assert(shown("3 INC"))
+assert(shown("3 incoming"))
 assert(O.report(match,"All clear at BS","Scout"))
 P.render()
-assert(not shown("3 INC"))
+assert(shown("3 incoming") and shown("Clear"))
 for _,msg in ipairs({"2 INC @ Stables!","INCOMING 3 - Lumber Mill","INC 5+ GM","3 INC BS","[BG Defender] {skull} Help at Farm!","3 ST"}) do
     assert(O.report(match,msg,"Scout"),msg)
 end
 P.render()
-assert(shown("HELP") and shown("5+ INC"))
+assert(shown("Help") and shown("5+ incoming"))
 for _,base in ipairs({"ST","LM","GM","BS","Farm"}) do assert(O.report(match,base.." safe","Scout")) end
 assert(not O.report(match,"BG Defender: Farm is not safe.","Scout"))
 assert(not O.report(match,"3 incoming at nowhere (from Stables)","Scout"))
@@ -1757,14 +1774,16 @@ assert(not O.report(match,"please don't attack farm","Kira"))
 assert(not O.report(match,"incoming elsewhere","Kira"))
 event("CHAT_MSG_INSTANCE_CHAT",secret,secret)
 P.render()
-assert(shown("3 INC") and not shown("Clear") and not shown("0s") and shown("5+ INC") and shown("00:28"))
+assert(shown("3 incoming") and shown("Clear") and not shown("0s") and shown("5+ incoming") and shown("00:28"))
+advance(2)
 event("CHAT_MSG_INSTANCE_CHAT","ST - 4 incoming","Other")
 advance(.21)
-assert(shown("4 INC") and not shown("7 INC"))
-now=now+29; P.render()
-assert(not shown("29s") and shown("4 INC"))
-now=now+1; P.render()
-assert(not shown("4 INC"))
+assert(shown("4 incoming") and not shown("7 incoming"))
+assert(shown("10s") and shown("8s") and buttons["4 incoming"].y>buttons["5+ incoming"].y)
+advance(8); P.render()
+assert(shown("1 active") and shown("2s") and not shown("3 incoming"))
+advance(2); P.render()
+assert(not shown("4 incoming") and not shown("TEAM ANNOUNCEMENTS"))
 locked=true
 match.nodes[1].state="Horde"
 P.render()
@@ -1796,21 +1815,21 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
             assert(shown("EFC GY") and shown("FC Mid"))
             assert(O.report(other,faction==1 and "A flag safe" or "H flag safe","Scout"))
             P.render()
-            assert(not shown("EFC GY") and shown("FC Mid"))
+            assert(shown("EFC GY") and shown("FC Mid") and shown("Clear"))
             assert(O.report(other,faction==1 and "H flag safe" or "A flag safe","Scout"))
         end
         other.team=team
     end
     event("CHAT_MSG_INSTANCE_CHAT","BG Defender: "..target.." 2 incoming.","Other")
     advance(.21)
-    assert(shown("2 INC"))
+    assert(shown("2 incoming"))
     event("CHAT_MSG_INSTANCE_CHAT_LEADER",target.." clear","Other")
     advance(.21)
-    assert(not shown("Clear") and not shown("2 INC"))
+    assert(shown("Clear") and shown("2 incoming"))
     assert(O.report(other,"Attack "..target.." - 3 defenders","Other"))
     P.render()
     assert(shown("ATK 3"))
-    now=now+31
+    advance(10)
     P.render()
     assert(not shown("ATK 3"))
     local found=false
