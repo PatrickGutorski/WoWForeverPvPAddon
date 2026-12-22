@@ -204,12 +204,14 @@ local function announcement(m,message)
     if text:find("has begun") or text:find("hat begonnen") then
         if m then started(m) end
         pendingStart=nil
+        return "Battle started"
     elseif text:find("until the battle") or text:find("will begin") or text:find("begins in")
         or text:find("beginnt in") or text:find("bis zum beginn") then
         local n=tonumber(text:match("(%d+)%s*minute")) or ((text:find("one minute") or text:find("einer minute")) and 1)
         local seconds=(n or 0)*60+(tonumber(text:match("(%d+)%s*sec") or text:match("(%d+)%s*sek")) or 0)
         if seconds>0 then
             if m then countdown(m,time()+seconds) else pendingStart=time()+seconds end
+            return seconds.."s start warning"
         end
     end
 end
@@ -778,13 +780,17 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
     elseif event:find("CHAT_MSG_BG_SYSTEM") and clean(a) then
         if not m then announcement(nil,a); return end
         bounded(m.events,{at=time(),text=a},40)
-        P.objectives.message(m,event,a)
-        announcement(m,a)
+        local summary=announcement(m,a)
+        P.objectives.message(m,event,a,summary)
         schedule(m,"chat")
     elseif event=="PLAYER_REGEN_ENABLED" and m then P.render()
     elseif event=="DUEL_INBOUNDS" then P.duel=P.duel or time()
     elseif event=="DUEL_FINISHED" then journal("Duel","Ended"); P.duel=nil
     elseif event=="CHAT_MSG_SYSTEM" and clean(a) then
+        if m and (a:lower():find("battle") or a:lower():find("schlacht")) then
+            local summary=announcement(m,a)
+            if summary then P.objectives.message(m,event,a,summary); schedule(m,"chat") end
+        end
         for _,fmt in pairs({DUEL_WINNER_KNOCKOUT,DUEL_WINNER_RETREAT}) do
             local pattern=fmt:gsub("%%[12]%$s","%%s"):gsub("([%.%-%+%?%(%)%[%]%*%^%$])","%%%1"):gsub("%%s","(.-)")
             local winner,loser=a:match("^"..pattern.."$")

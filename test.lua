@@ -163,11 +163,11 @@ do
     local speak=P.speakPlayer
     P.speakPlayer=function() error("Unexpected sample audio") end
     tab("Announcements")
-    assert(sampleHas("Team announcements") and sampleHas("Arathi Basin") and sampleHas("3 incoming"))
+    assert(sampleHas("Announcements") and sampleHas("Arathi Basin") and sampleHas("3 incoming"))
     assert((f.height-f.y)*f.scale<=622)
     press("Announcement placement")
     assert(f.width==P.objectives.announcementWidth and sampleHas("3 incoming") and not sampleHas("Arathi Basin"))
-    press("Team announcements")
+    press("Announcements")
     assert(not f:IsShown())
     P.speakPlayer=speak
     tab("Gameplay HUD")
@@ -397,10 +397,10 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
         for _,h in ipairs(P.window.ui.pools.hits) do
             if h.visible and h.tip=="Announcements" then h.action(); break end
         end
-        assert(P.cfg.showAnnouncements~=false and buttons["Team announcements"].visible)
+        assert(P.cfg.showAnnouncements~=false and buttons["Announcements"].visible)
         for _,enabled in ipairs({false,true}) do
             for _,hit in ipairs(P.window.ui.pools.hits) do
-                if hit.visible and hit.y==buttons["Team announcements"].y+10 then
+                if hit.visible and hit.y==buttons["Announcements"].y+10 then
                     hit.scripts.OnClick(hit,"LeftButton")
                     break
                 end
@@ -1313,7 +1313,7 @@ for view=1,3 do
 end
 now=now+46; elapsed=60; P.tick()
 event("CHAT_MSG_BG_SYSTEM_NEUTRAL","The Battle for Arathi Basin will begin in 1 minute.")
-assert(shown("01:00") and not P.d.live.estimatedStart)
+assert(shown("01:00") and not P.d.live.estimatedStart and shown("60s start warning"))
 now=now+30; elapsed=90; P.tick()
 assert(shown("00:30"))
 event("CHAT_MSG_BG_SYSTEM_NEUTRAL","The Battle for Arathi Basin will begin in 30 seconds.")
@@ -1506,6 +1506,10 @@ do
     local west=game.nodes[8]
     local deadline=now+301
     assert(west.ends==deadline and west.side=="Alliance" and shown("05:01"))
+    assert(shown("Game") and shown("West FW • under attack"))
+    event("CHAT_MSG_RAID_BOSS_EMOTE",yell)
+    P.render()
+    assert(announcementCount()==1)
     game.markers={{name=west.name,state="Horde",explicit=true}}
     now=now+12; O.update(game,true)
     event("CHAT_MSG_RAID_BOSS_EMOTE",yell)
@@ -1628,7 +1632,7 @@ do
     assert(buttons["Snowfall Graveyard"].rgb=="ffffff")
     assert(O.report(game,"TP 2 incoming","Scout"))
     P.render()
-    assert(shown("2 incoming") and shown("Team announcements") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
+    assert(shown("2 incoming") and shown("Announcements") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
     game.team=1; P.render()
     assert(shown("Alliance") and shown("Horde"))
     P.view=1; P.render()
@@ -1930,7 +1934,7 @@ do
     click("Tools")
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
-        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Team announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
+        for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
             click(nil,352+(j-1)*205,-153-(i-1)*31)
             assert(P.window:IsShown() and buttons["End preview"].visible)
             assert((announcementCount()==4)==(i==7 or i==8),map)
@@ -1943,7 +1947,7 @@ do
             assert(P.view==(i==5 and 1 or i==6 and 4 or i>=11 and 3 or 2))
             if i==6 then
                 assert(shown("Alliance") and shown("Horde") and not shown("Estimate"))
-                assert(not shown(P.preview.nodes[1].name) and not shown("Bunkers") and not shown("Team announcements"))
+                assert(not shown(P.preview.nodes[1].name) and not shown("Bunkers") and not shown("Announcements"))
             end
             if i>=11 then
                 assert(shown("Healing") and shown("Damage") and shown("Deaths") and shown("Final blows"))
@@ -1977,7 +1981,7 @@ do
     click("Announcements")
     local function toggleCalls(setting)
         for _,label in ipairs(P.window.ui.pools.text) do
-            if label.visible and label.text==(setting or "Team announcements") then
+            if label.visible and label.y<=-120 and label.text==(setting or "Announcements") then
                 return click(nil,label.x-58,label.y+10)
             end
         end
@@ -1986,7 +1990,7 @@ do
     toggleCalls()
     assert(P.cfg.showAnnouncements and announcementCount()==4)
     toggleCalls()
-    assert(not shown("Team announcements"))
+    assert(not shown("Announcements"))
     toggleCalls()
     assert(announcementCount()==4 and not shown("4 active"))
     assert(buttons["End preview"].x>204)
@@ -1996,8 +2000,8 @@ do
     P.render()
     assert(not panel:IsShown() and not P.hud:IsShown())
     toggleUI()
-    assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Team announcements"))
-    assert(panel.ui.pools.text[1].text=="Team announcements" and panel.ui.pools.text.used==13)
+    assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Announcements"))
+    assert(panel.ui.pools.text[1].text=="Announcements" and panel.ui.pools.text.used==13)
     local card=panel.ui.pools.tex[1]
     assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
     assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
@@ -2005,7 +2009,7 @@ do
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==13)
     P.view=4; P.render()
-    assert(panel:IsShown() and not shown("Team announcements"))
+    assert(panel:IsShown() and not shown("Announcements"))
     P.view=1; P.render()
     local w,h=UIParent.GetWidth,UIParent.GetHeight
     UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
@@ -2035,7 +2039,16 @@ do
     assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
     assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
     assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
-    assert(panel.ui.pools.text[1].text=="Team announcements")
+    assert(panel.ui.pools.text[1].text=="Announcements")
+    event("CHAT_MSG_SYSTEM","A duel has begun.")
+    P.render()
+    assert(panel.ui.pools.text.used==1)
+    event("CHAT_MSG_BG_SYSTEM_ALLIANCE","The Alliance has taken the Farm!")
+    P.render()
+    assert(panel.ui.pools.text[2].text=="Game" and panel.ui.pools.text[3].text=="Farm • Alliance control")
+    assert(O.report(P.d.live,"Farm 3 incoming","Scout"))
+    P.render()
+    assert(panel.ui.pools.text.used==7 and panel.ui.pools.text[3].text=="3 incoming")
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
     P.d.live=nil
@@ -2077,7 +2090,7 @@ assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage")
 assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
 switch("LeftButton"); assert(P.view==1 and P.hud.h==74 and not shown("Stables"))
 switch("RightButton"); assert(P.view==4 and P.hud.h>74 and P.hud.h<fullHeight)
-assert(shown("1240") and shown("980") and not shown("Stables") and not shown("Estimate") and not shown("Team announcements"))
+assert(shown("1240") and shown("980") and not shown("Stables") and not shown("Estimate") and not shown("Announcements"))
 switch("LeftButton"); assert(P.view==2 and P.hud.h==fullHeight)
 switch("RightButton"); assert(P.view==1)
 switch("LeftButton"); assert(P.view==4)
@@ -2110,20 +2123,20 @@ end
 cmd("test ab")
 assert(shown("1240") and shown("980") and shown("Win  07:36"))
 assert(announcementCount()==4 and shown("10s") and shown("8s") and shown("5s") and shown("2s"))
-assert(buttons["Team announcements"].y<buttons["Estimate"].y)
+assert(shown("Announcements") and buttons["Battle started"].y<buttons["Estimate"].y)
 assert(not shown("4 active") and not shown("Kira") and not shown("Thorn"))
-assert(shown("On my way") and shown("Clear") and shown("Attack"))
+assert(shown("On my way") and shown("Battle started") and shown("Attack"))
 advance(2); P.render()
 assert(announcementCount()==3 and not shown("Rowan") and shown("8s"))
 advance(7); P.render()
 assert(announcementCount()==1 and shown("1s") and shown("3 incoming"))
 advance(1); P.render()
-assert(not shown("Team announcements"))
+assert(not shown("Announcements"))
 cmd("test ab")
 assert(announcementCount()==4)
 P.cfg.showAnnouncements=false
 cmd("test ab")
-assert(not shown("Team announcements"))
+assert(not shown("Announcements"))
 P.cfg.showAnnouncements=true
 press("Farm")
 advance(1)
@@ -2273,8 +2286,9 @@ choices[66].scripts.OnLeave()
 local match=P.d.live
 P.cfg.showAnnouncements=false
 assert(not O.report(match,"Farm 3 incoming","Scout"))
+event("CHAT_MSG_BG_SYSTEM_NEUTRAL","The Horde is near victory!")
 P.render()
-assert(not shown("Team announcements"))
+assert(not shown("Announcements"))
 P.cfg.showAnnouncements=true
 -- Common addon messages go through the same instance-chat path as typed calls.
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm 3 incoming.","Scout")
@@ -2318,7 +2332,7 @@ assert(shown("10s") and shown("8s") and buttons["4 incoming"].y>buttons["5+ inco
 advance(8); P.render()
 assert(announcementCount()==1 and shown("2s") and not shown("3 incoming"))
 advance(2); P.render()
-assert(not shown("4 incoming") and not shown("Team announcements"))
+assert(not shown("4 incoming") and not shown("Announcements"))
 locked=true
 match.nodes[1].state="Horde"
 P.render()

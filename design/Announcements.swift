@@ -51,7 +51,7 @@ for (i,name) in ["Stables","Blacksmith","Lumber Mill","Gold Mine","Farm"].enumer
 }
 box(10,283,348,130,0x121f32)
 icon("Call",18,291,15,sub)
-label("TEAM ANNOUNCEMENTS",39,298,11,white,true)
+label("ANNOUNCEMENTS",39,298,11,white,true)
 label("4 active",348,298,11,sub,false,true)
 let calls=[("Stables","3 incoming","Kira",10,gold),("Stables","On my way","Thorn",8,blue),("Farm","Attack","Luna",5,red),("Gold Mine","Clear","Rowan",2,mint)]
 for (i,call) in calls.enumerated() {

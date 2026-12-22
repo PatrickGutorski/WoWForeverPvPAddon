@@ -124,14 +124,14 @@ local function flag(m,scene,s,side)
         elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then set(node,"Carried",side); return node.name,"picked up" end
     end
 end
-function O.message(m,event,text)
+local function objectiveMessage(m,event,text)
     local s=text:lower()
     local scene=prepare(m)
     if not scene then return end
     local channel=event=="CHAT_MSG_BG_SYSTEM_ALLIANCE" and A or event=="CHAT_MSG_BG_SYSTEM_HORDE" and H or nil
     if scene=="Pines" or (scene=="Isles" and s:find("flag")) then
         local name,action=flag(m,scene,s,channel)
-        if name then P.speakCall(m,"gameVoice",name,action) end
+        if name then return name,action,channel end
         return
     end
     local i=identify(scene,s:match("has [a-z]+ the (.+)") or s:match("claims the (.+)") or s)
@@ -163,8 +163,7 @@ function O.message(m,event,text)
             action=contains(s,{"defended","verteidigt"}) and "defended" or side.." control"
         end
     else return end
-    if action then P.speakCall(m,"gameVoice",node.name,action) end
-    return true
+    if action then return node.name,action,node.side or node.state end
 end
 local function openingBase(m,node)
     if node.announced or m.joinedLate or (m.bars and m.bars:find("[1-9]")) then return false end
@@ -753,6 +752,37 @@ end
 local function announcementsEnabled(m)
     return P.cfg.showAnnouncements~=false or (m==P.preview and m.debugAnnouncements)
 end
+local function addReport(m,row,age)
+    if not announcementsEnabled(m) then return end
+    local now=GetTime and GetTime() or time()
+    local list=activeReports(m,now) or {}
+    -- Herald yells and battleground channels can echo the same event.
+    if row.game then
+        for i=#list,1,-1 do
+            local prior=list[i]
+            if prior.expires<now+lifetime-2 then break end
+            if prior.game and prior.tag==row.tag then return end
+        end
+    end
+    row.expires=now+lifetime-(age or 0)
+    list[#list+1]=row
+    reports[m]=list
+end
+local function gameReport(m,text,summary,side,age)
+    addReport(m,{game=true,tag=summary or text,tint=colors[side] or "mint",tip="Game|n"..text},age)
+end
+function O.message(m,event,text,summary)
+    local name,action,side=objectiveMessage(m,event,text)
+    if name then
+        P.speakCall(m,"gameVoice",name,action)
+        local label=#name>14 and shortNames[name] or name
+        summary=action and label.." • "..action or name
+    elseif not summary and not event:find("CHAT_MSG_BG_SYSTEM",1,true) then
+        return
+    end
+    gameReport(m,text,summary,side)
+    return true
+end
 function O.report(m,text,_,sampleAge)
     if (not announcementsEnabled(m) and not P.cfg.playerVoice) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
@@ -761,12 +791,7 @@ function O.report(m,text,_,sampleAge)
     local s=reportText(text)
     local function record(node,tag,tint)
         if not sampleAge then P.speakPlayer(m,node.name,tag) end
-        if not announcementsEnabled(m) then return true end
-        local now=GetTime and GetTime() or time()
-        local list=activeReports(m,now) or {}
-        reports[m]=list
-        list[#list+1]={expires=now+lifetime-(sampleAge or 0),name=node.name,tag=tag,tint=tint or "gold",
-            tip=node.name.."|n"..text}
+        addReport(m,{name=node.name,tag=tag,tint=tint or "gold",tip=node.name.."|n"..text},sampleAge)
         return true
     end
     if scene=="Pines" then
@@ -1134,15 +1159,20 @@ function O.drawAnnouncements(c,m,y,compact)
     local headerHeight=compact and 22 or 28
     c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
     c:icon("Call",compact and 14 or 20,y+(headerHeight-14)/2,14,"sub")
-    c:label(compact and 32 or 40,y,width-(compact and 44 or 56),headerHeight,"Team announcements",12,"white")
+    c:label(compact and 32 or 40,y,width-(compact and 44 or 56),headerHeight,"Announcements",12,"white")
     y=y+headerHeight
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
-        local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
         c:art("Tile",20,y+4,2,16,r.tint,-1)
-        c:label(28,y,messageX-34,24,name,12,"white")
-        c:label(messageX,y,messageEnd-messageX-4,24,r.tag,12,r.tint)
+        if r.game then
+            c:label(28,y,38,24,"Game",11,r.tint)
+            c:label(68,y,messageEnd-72,24,r.tag,compact and 11 or 12,"white")
+        else
+            local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
+            c:label(28,y,messageX-34,24,name,12,"white")
+            c:label(messageX,y,messageEnd-messageX-4,24,r.tag,12,r.tint)
+        end
         if not compact then c:bar(width-80,y+11,30,2,remaining/lifetime,r.tint) end
         c:label(width-49,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
         c:hit(inset,y,width-2*inset,24,nil,r.tip)
@@ -1200,17 +1230,17 @@ end
 function O.previewAnnouncements(m)
     reports[m]=nil
     local samples={
-        Basin={"GM clear","Attack Farm","OMW ST","ST 3 incoming"},
-        Frost={"SPGY clear","Attack TP","OMW IWB","IWB 3 incoming"},
-        Isles={"Camp clear","Attack SC","OMW AT","AT 3 incoming"},
-        Pines={"A flag clear","FC mid","EFC our GY","A flag 3 incoming"},
+        Basin={"Attack Farm","OMW ST","ST 3 incoming"},
+        Frost={"Attack TP","OMW IWB","IWB 3 incoming"},
+        Isles={"Attack SC","OMW AT","AT 3 incoming"},
+        Pines={"FC mid","EFC our GY","A flag 3 incoming"},
     }
     local calls=samples[O.scene(m.map)]
     if not calls then return end
-    O.report(m,calls[1],nil,8)
-    O.report(m,calls[2],nil,5)
-    O.report(m,calls[3],nil,2)
-    O.report(m,calls[4],nil,0)
+    gameReport(m,"The battle has begun!","Battle started",nil,8)
+    O.report(m,calls[1],nil,5)
+    O.report(m,calls[2],nil,2)
+    O.report(m,calls[3],nil,0)
 end
 
 -- Use the same category switches and voice queue as live events.

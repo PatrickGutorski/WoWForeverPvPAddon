@@ -501,7 +501,7 @@ local function detachedAnnouncements()
     if height==0 and P.cfg.showAnnouncements~=false then
         ui:card(6,6,O.announcementWidth-12,22)
         ui:icon("Call",14,10,14,"sub")
-        ui:label(32,6,O.announcementWidth-44,22,"Team announcements",12,"white")
+        ui:label(32,6,O.announcementWidth-44,22,"Announcements",12,"white")
         height=34
     end
     if height>0 then f:SetHeight(height) end
@@ -1901,7 +1901,7 @@ function G.settingsPreview(tab)
     c:label(left+14,125,200,24,title,14)
     if not height then
         ui:finish()
-        c:label(left+10,330,space-20,32,tab=="Announcements" and "Team announcements are off" or "Nearby enemies are off",14,"sub","CENTER")
+        c:label(left+10,330,space-20,32,tab=="Announcements" and "Announcements are off" or "Nearby enemies are off",14,"sub","CENTER")
         return
     end
     -- Fit tall lists in the dashboard without changing the saved HUD scale.
@@ -1953,7 +1953,7 @@ local function settings()
         }
     elseif tab=="Announcements" then
         options={
-            {"Call","Team announcements","Show team calls for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
+            {"Call","Announcements","Show player and game calls for 10 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
                 P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
                 local m=P.preview
                 if m and m.sampleCalls then
