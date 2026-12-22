@@ -82,7 +82,7 @@ function W.settings()
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
     switch("nearby","Nearby enemies","Enable enemy nameplates in WoW for better coverage.")
     option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
-    option("Placement","Drag the separate panel by its heading.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
+    option("Placement","Drag the separate panel by its ::: bar.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
     option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
         P.cfg.worldRows=({[8]=4,[4]=6,[6]=10,[10]=8})[P.cfg.worldRows or 8]
     end)
@@ -162,6 +162,7 @@ local function row(ui,e,y,w,preview)
 end
 function W.draw()
     local f=W.panel
+    f:updateDragBar()
     local rows=W.tick()
     local now=time()
     local preview=W.preview and now<W.preview and not P.d.live and not P.preview
@@ -178,7 +179,7 @@ function W.draw()
         if P.d.live or P.preview then W.menu:Hide() end
         return
     end
-    if not W.drag then
+    if not f.dragging then
         f:ClearAllPoints()
         f:SetScale(P.cfg.scale or 1)
         if P.cfg.worldFree or not P.hud:IsShown() then
@@ -210,16 +211,6 @@ function W.setup(panel)
     f.ui=P.UI.canvas(f,true)
     f:Hide()
     f:SetFrameStrata("HIGH")
-    f:SetScript("OnDragStart",function()
-        if P.cfg.worldFree then W.drag=true; f:StartMoving() end
-    end)
-    f:SetScript("OnDragStop",function()
-        if not W.drag then return end
-        f:StopMovingOrSizing()
-        W.drag=nil
-        P.cfg.worldX=f:GetCenter()-UIParent:GetWidth()/(2*f:GetScale())
-        P.cfg.worldY=f:GetTop()-UIParent:GetHeight()/(2*f:GetScale())
-    end)
     W.menu=panel("ForeverPvPEnemyMenu",210,140)
     W.menu.ui=P.UI.canvas(W.menu,true)
     W.menu:SetFrameStrata("FULLSCREEN_DIALOG")

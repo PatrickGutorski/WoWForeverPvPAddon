@@ -69,24 +69,61 @@ local function panel(name,w,h)
     local f=CreateFrame("Frame",name,UIParent)
     f:SetSize(w,h); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart",function(self) if self~=P.hud or not P.cfg.lock then self:StartMoving() end end)
-    f:SetScript("OnDragStop",function(self)
-        self:StopMovingOrSizing()
-        if self==P.hud or self==P.announcementPanel then
-            local x=self:GetCenter()-UIParent:GetWidth()/(2*self:GetScale())
-            local y=self:GetTop()-UIParent:GetHeight()/(2*self:GetScale())
-            if self==P.hud then
-                P.cfg.x,P.cfg.y=x,y
-            else
-                P.cfg.callX,P.cfg.callY=x,y
-            end
-            self:ClearAllPoints()
-            self:SetPoint("TOP",UIParent,"CENTER",x,y)
-        end
-    end)
+    f:SetScript("OnDragStart",function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
     local bg=box(f,0,0,w,h,.032,.054,.084,.94); bg:SetAllPoints()
     bg:SetColorTexture(.043,.071,.125,.99)
     return f
+end
+-- Anchor outside the content so locking never shifts rows or their click targets.
+local function addDragBar(f,canMove,xKey,yKey)
+    local bar=CreateFrame("Frame",nil,f)
+    f.dragBar=bar
+    f.dragging=false
+    bar:SetPoint("BOTTOMLEFT",f,"TOPLEFT")
+    bar:SetPoint("BOTTOMRIGHT",f,"TOPRIGHT")
+    bar:SetHeight(14)
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    local bg=bar:CreateTexture(nil,"BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(.08,.14,.22,.97)
+    local grip=bar:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    grip:SetPoint("CENTER")
+    grip:SetText(":::")
+    grip:SetTextColor(.68,.77,.88)
+    bar:SetScript("OnEnter",function() grip:SetTextColor(.38,.91,.76) end)
+    bar:SetScript("OnLeave",function() grip:SetTextColor(.68,.77,.88) end)
+    local function start()
+        if not canMove() or f.dragging then return end
+        f.dragging=true
+        f:StartMoving()
+    end
+    local function stop()
+        if not f.dragging then return end
+        f.dragging=false
+        f:StopMovingOrSizing()
+        local scale=f:GetScale()
+        local x=f:GetCenter()-UIParent:GetWidth()/(2*scale)
+        local y=f:GetTop()-UIParent:GetHeight()/(2*scale)
+        P.cfg[xKey],P.cfg[yKey]=x,y
+        f:ClearAllPoints()
+        f:SetPoint("TOP",UIParent,"CENTER",x,y)
+    end
+    for _,target in ipairs({f,bar}) do
+        target:SetScript("OnDragStart",start)
+        target:SetScript("OnDragStop",stop)
+    end
+    bar:SetScript("OnHide",stop)
+    local enabled
+    function f:updateDragBar()
+        local movable=not not canMove()
+        if enabled==movable then return end
+        enabled=movable
+        self:SetClampRectInsets(0,0,movable and 14 or 0,0)
+        if movable then bar:Show() else stop(); bar:Hide() end
+    end
+    f:updateDragBar()
 end
 local function button(f,x,y,w,title,fn)
     local b=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
@@ -452,6 +489,8 @@ local function detachedAnnouncements()
     if height>0 then f:Show() else f:Hide() end
 end
 local function hud()
+    P.hud:updateDragBar()
+    P.announcementPanel:updateDragBar()
     detachedAnnouncements()
     local f,d=P.hud,P.d
     O.beginCalls()
@@ -1738,7 +1777,7 @@ end
 
 local function settings()
     local options={
-        {"Gear","Lock position","Keep the gameplay panel from moving when dragged.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
+        {"Gear","Lock position","Lock the HUD to hide its ::: drag bar.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
         {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
         {"Ranks","Battleground reputation","Show faction progress above time and honor in all three sizes.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
         {"Settings","Panel size","Click to cycle between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
@@ -1758,7 +1797,7 @@ local function settings()
                 if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
             end
         end},
-        {"Overview","Announcement placement","Drag the separate panel by its heading. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
+        {"Overview","Announcement placement","Drag the separate panel by its ::: bar. Its position is saved.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
             P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
         end},
         {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
@@ -1791,7 +1830,7 @@ local function settings()
     end
     list(#options,120,view.settings==1 and 51 or 55,1,function(i,y)
         local o=options[i]
-        local action=o[5] and function() o[5](); P.refresh(); hud() end
+        local action=o[5] and function() o[5](); P.refresh(); P.render() end
         entry(y,o[1],o[2],o[3],o[4],action and "mint" or "dim",not o[6] and action or nil,nil,o[6])
         if o[6] then
             c:hit(X,y,W-220,49,action)
@@ -2455,6 +2494,9 @@ function P.setup()
     body:SetSize(dashboardWidth,642)
     f.body=body
     P.world.setup(panel)
+    addDragBar(h,function() return not P.cfg.lock end,"x","y")
+    addDragBar(calls,function() return P.cfg.separateAnnouncements end,"callX","callY")
+    addDragBar(P.world.panel,function() return P.cfg.worldFree end,"worldX","worldY")
     f.profileUI=UI.canvas(f,true)
     c=UI.canvas(body); f.ui=c
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()

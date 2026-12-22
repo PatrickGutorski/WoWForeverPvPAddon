@@ -108,6 +108,45 @@ assert(math.abs(P.cfg.minimapAngle-math.pi/2)<0.001 and not b.scripts.OnUpdate)
 b:Hide()
 cmd("minimap")
 assert(b:IsShown() and P.cfg.minimapAngle==nil)
+do
+    local h,w=P.hud,P.world.panel
+    local lock,free=P.cfg.lock,P.cfg.worldFree
+    local width,height=UIParent.GetWidth,UIParent.GetHeight
+    UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
+    P.cfg.lock,P.cfg.worldFree=true,false
+    P.world.preview=time()+15
+    P.render()
+    assert(w:IsShown() and not w.dragBar:IsShown() and not h.dragBar:IsShown())
+    for _,f in ipairs({h,w}) do
+        f.dragBar.scripts.OnDragStart()
+        f.scripts.OnDragStart(f)
+        assert(not f.dragging)
+    end
+    P.cfg.lock,P.cfg.worldFree=false,true
+    P.render()
+    for _,f in ipairs({h,w}) do
+        assert(f.dragBar:IsShown() and f.dragBar.h==14)
+        f.GetScale=const(f==h and .8 or 1.2)
+        f.GetCenter,f.GetTop=const(800),const(600)
+        f.dragBar.scripts.OnDragStart()
+        P.render()
+        assert(f.dragging)
+        f.dragBar.scripts.OnDragStop()
+        assert(not f.dragging)
+        f.GetScale,f.GetCenter,f.GetTop=nil,nil,nil
+    end
+    assert(P.cfg.x==50 and P.cfg.y==100)
+    assert(P.cfg.worldX==300 and math.abs(P.cfg.worldY-800/3)<.001)
+    P.cfg.worldFree=false
+    P.render()
+    assert(not w.dragBar:IsShown() and h.dragBar:IsShown())
+    P.cfg.x,P.cfg.y,P.cfg.worldX,P.cfg.worldY=nil,nil,nil,nil
+    P.cfg.lock,P.cfg.worldFree=lock,free
+    P.world.preview=nil
+    UIParent.GetWidth,UIParent.GetHeight=width,height
+    P.place()
+    P.render()
+end
 P.cfg.bgView=3
 assert(P.hud.h==74)
 do
@@ -1816,12 +1855,14 @@ do
     local w,h=UIParent.GetWidth,UIParent.GetHeight
     UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
     panel.GetScale,panel.GetCenter,panel.GetTop=const(1),const(660),const(510)
-    panel.scripts.OnDragStop(panel)
+    assert(panel.dragBar:IsShown())
+    panel.dragBar.scripts.OnDragStart()
+    panel.dragBar.scripts.OnDragStop()
     assert(P.cfg.callX==60 and P.cfg.callY==110)
     UIParent.GetWidth,UIParent.GetHeight=w,h
     P.view=2
     toggleCalls("Announcement placement")
-    assert(not panel:IsShown() and announcementCount()==4)
+    assert(not panel:IsShown() and not panel.dragBar:IsShown() and announcementCount()==4)
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
