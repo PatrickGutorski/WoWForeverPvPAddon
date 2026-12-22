@@ -6,6 +6,8 @@
 Engine.lua
 Rewards.lua
 Widgets.lua
+VoiceClips.lua
+Voice.lua
 Objectives.lua
 Analytics.lua
 Display.lua

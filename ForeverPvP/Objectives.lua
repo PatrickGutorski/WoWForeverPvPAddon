@@ -109,12 +109,13 @@ local function flag(m,scene,s,side)
     end
     if scene=="Pines" and contains(s,{"placed at their bases","flags are now","flaggen sind"}) then
         for _,node in ipairs(m.nodes) do set(node,"Home") end
+        return "Flags reset"
     elseif i then
         local node=m.nodes[i]
-        if contains(s,{"dropped","fallen gelassen","fallengelassen"}) then set(node,"Dropped",nil,10)
-        elseif contains(s,{"returned","reset","respawned","zurückgebracht"}) then set(node,"Home")
-        elseif contains(s,{"captured","erobert"}) then set(node,"Resetting",nil,scene=="Pines" and 21 or nil)
-        elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then set(node,"Carried",side) end
+        if contains(s,{"dropped","fallen gelassen","fallengelassen"}) then set(node,"Dropped",nil,10); return node.name,"dropped"
+        elseif contains(s,{"returned","reset","respawned","zurückgebracht"}) then set(node,"Home"); return node.name,"returned"
+        elseif contains(s,{"captured","erobert"}) then set(node,"Resetting",nil,scene=="Pines" and 21 or nil); return node.name,"captured"
+        elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then set(node,"Carried",side); return node.name,"picked up" end
     end
 end
 function O.message(m,event,text)
@@ -123,7 +124,8 @@ function O.message(m,event,text)
     if not scene then return end
     local channel=event=="CHAT_MSG_BG_SYSTEM_ALLIANCE" and A or event=="CHAT_MSG_BG_SYSTEM_HORDE" and H or nil
     if scene=="Pines" or (scene=="Isles" and s:find("flag")) then
-        flag(m,scene,s,channel)
+        local name,action=flag(m,scene,s,channel)
+        if name then P.speakCall(m,"gameVoice",name,action) end
         return
     end
     local i=identify(scene,s:match("has [a-z]+ the (.+)") or s:match("claims the (.+)") or s)
@@ -131,24 +133,31 @@ function O.message(m,event,text)
     local node=m.nodes[i]
     if scene=="Frost" and i<=8 and node.state=="Destroyed" then return end
     local side=faction(s:match("unchecked,(.*)") or s:match("unchallenged,(.*)") or s) or channel
+    local action
     if contains(s,{"destroyed","zerstört"}) then
         set(node,"Destroyed")
-    elseif contains(s,{"assault","under attack","claims ","claimed ","unchallenged","angegriffen","beansprucht","unangefochten"}) then
+        action="destroyed"
+    elseif contains(s,{"assault","under attack","attacked","claims ","claimed ","unchallenged","angegriffen","beansprucht","unangefochten"}) then
         if not side and (node.state==A or node.state==H) then side=node.state==A and H or A end
         if node.state~="Contested" or (side and node.side and node.side~=side) or not node.ends then
             set(node,"Contested",side or node.side,scene=="Frost" and avSeconds or 60)
         elseif side then node.side=side end
         node.announced=time()
+        action="under attack"
     elseif scene=="Frost" and contains(s,{"was saved","has been saved","is safe","was defended","has defended","has been defended","verteidigt"}) then
         local owner=i<=8 and initial(scene,i) or side or (node.side==A and H or node.side==H and A)
-        if owner then set(node,owner); node.announced=time() end
+        if owner then set(node,owner); node.announced=time(); action="defended" end
     elseif contains(s,{"has taken","have taken","controls ","defended","was taken by","was defended by","captured","erobert","verteidigt","übernommen"}) then
         if not side and node.state=="Contested" then
             side=node.side
             if side and contains(s,{"defended","verteidigt"}) then side=side==A and H or A end
         end
-        if side then set(node,side); node.announced=time() end
+        if side then
+            set(node,side); node.announced=time()
+            action=contains(s,{"defended","verteidigt"}) and "defended" or side.." control"
+        end
     else return end
+    if action then P.speakCall(m,"gameVoice",node.name,action) end
     return true
 end
 local function openingBase(m,node)
@@ -736,12 +745,14 @@ local function announcementsEnabled(m)
     return P.cfg.showAnnouncements~=false or (m==P.preview and m.debugAnnouncements)
 end
 function O.report(m,text,_,sampleAge)
-    if not announcementsEnabled(m) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
+    if (not announcementsEnabled(m) and not P.cfg.playerVoice) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
     if not names then return end
     local s=reportText(text)
     local function record(node,tag,tint)
+        if not sampleAge then P.speakPlayer(m,node.name,tag) end
+        if not announcementsEnabled(m) then return true end
         local now=GetTime and GetTime() or time()
         local list=activeReports(m,now) or {}
         reports[m]=list

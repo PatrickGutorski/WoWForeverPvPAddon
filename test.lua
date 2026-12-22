@@ -62,7 +62,7 @@ issecretvalue=function(x) return x==secret end
 local row={guid="ID",faction=1,honorGained=secret,damageDone=secret,name="Player"}
 C_PvP={GetScoreInfoByPlayerGuid=const(row),GetScoreInfo=function(i) if i==1 then return row end end}
 C_Item={}
-for _,file in ipairs({"Engine","Rewards","Widgets","Objectives","Analytics","Display"}) do assert(loadfile("ForeverPvP/"..file..".lua"))("ForeverPvP",P) end
+for _,file in ipairs({"Engine","Rewards","Widgets","VoiceClips","Voice","Objectives","Analytics","Display"}) do assert(loadfile("ForeverPvP/"..file..".lua"))("ForeverPvP",P) end
 -- Check the actual text rectangles emitted by each page and HUD state.
 -- The mock cannot measure the glyph widths of fonts in the game client.
 do
@@ -1566,6 +1566,40 @@ do
             if h.visible and (tip and h.tip==tip or h.x==x and h.y==y) then h.action(); return end
         end
         error("Missing HUD debug control")
+    end
+    click("Announcement audio")
+    do
+        local oldSound,oldAfter=PlaySoundFile,C_Timer.After
+        local played={}
+        PlaySoundFile=function(path,channel)
+            assert(channel=="SFX")
+            played[#played+1]=path:match("Voices\\(.*)%.wav$")
+        end
+        C_Timer.After=function(_,fn) fn() end
+        local function press(title)
+            local label=buttons[title]
+            click(nil,label.x-58,label.y+4)
+        end
+        assert(not P.cfg.playerVoice and not P.cfg.gameVoice)
+        press("Play sample")
+        press("Voice"); press("Play sample")
+        assert(played[1]=="Male\\sample" and played[2]=="Female\\sample")
+        local m={map="Arathi Basin",opening=true,events={}}
+        P.d.live=m
+        P.objectives.report(m,"ST 3 incoming","Scout")
+        P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
+        assert(#played==2)
+        press("Player announcements")
+        P.objectives.report(m,"ST 3 incoming","Scout")
+        P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
+        assert(#played==5 and played[4]=="Female\\3" and played[5]=="Female\\incoming")
+        press("Player announcements"); press("Game objective updates")
+        P.objectives.report(m,"ST 3 incoming","Scout")
+        P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
+        assert(#played==7 and played[6]=="Female\\stables" and played[7]=="Female\\underattack")
+        P.d.live=nil
+        press("Game objective updates"); press("Voice")
+        PlaySoundFile,C_Timer.After=oldSound,oldAfter
     end
     click("HUD debug")
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do

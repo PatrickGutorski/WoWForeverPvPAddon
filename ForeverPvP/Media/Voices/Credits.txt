@@ -1,0 +1,5 @@
+Synthetic English speech generated from CMU ARCTIC BDL (male) and SLT (female) with FestVox Flite. The recordings were generated for Forever PvP and trimmed.
+Flite source and bundled SLT voice: https://github.com/festvox/flite
+BDL voice: https://distfiles.gentoo.org/distfiles/b8/cmu_us_bdl.flitevox
+CMU ARCTIC project: http://festvox.org/cmu_arctic/
+See Flite-LICENSE.txt for copyright notices, terms and disclaimer.

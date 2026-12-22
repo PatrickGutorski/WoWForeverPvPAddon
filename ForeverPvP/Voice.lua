@@ -1,0 +1,55 @@
+local addon,P=...
+local queue,busy={},false
+
+local function voice()
+    return P.cfg.femaleVoice and "Female" or "Male"
+end
+
+local function playNext()
+    local call=queue[1]
+    if not call then busy=false; return end
+    if call.match~=(P.preview or P.d.live) or call.match.result or not P.cfg[call.category]
+        or (call.index==1 and time()-call.at>=10) then
+        table.remove(queue,1)
+        return playNext()
+    end
+    local word=call.words[call.index]
+    local duration=P.voiceClips[call.voice][word]
+    if not duration then table.remove(queue,1); return playNext() end
+    local path="Interface\\AddOns\\"..addon.."\\Media\\Voices\\"..call.voice.."\\"..word:lower():gsub("[^a-z0-9]","")..".wav"
+    PlaySoundFile(path,"SFX")
+    call.index=call.index+1
+    if call.index>#call.words then table.remove(queue,1) end
+    busy=true
+    C_Timer.After(duration+.04,playNext)
+end
+
+function P.speakCall(m,category,...)
+    if not P.cfg[category] or not PlaySoundFile or not C_Timer or not C_Timer.After or #queue>=8 then return end
+    queue[#queue+1]={match=m,category=category,words={...},index=1,at=time(),voice=voice()}
+    if not busy then playNext() end
+end
+
+function P.playVoiceSample()
+    if PlaySoundFile then
+        PlaySoundFile("Interface\\AddOns\\"..addon.."\\Media\\Voices\\"..voice().."\\sample.wav","SFX")
+    end
+end
+
+function P.speakPlayer(m,name,tag)
+    if not P.cfg.playerVoice then return end
+    local count=tag:match("^(%d+%+?) incoming$") or tag:match("^ATK (%d+%+?)$")
+    if count then
+        local n=tonumber(count:match("%d+"))
+        local words={name}
+        if n>19 and n%10~=0 then words[#words+1]=tostring(n-n%10); n=n%10 end
+        words[#words+1]=tostring(n)
+        if count:find("+",1,true) then words[#words+1]="or more" end
+        words[#words+1]=tag:match("^ATK") and "Defenders" or "Incoming"
+        P.speakCall(m,"playerVoice",unpack(words))
+    else
+        local lane=tag:match("^E?FC (%a+)$")
+        local routes={Mid="Midfield",Ramp="Ramp",GY="Graveyard",Tun="Tunnel"}
+        P.speakCall(m,"playerVoice",name,routes[lane] or tag)
+    end
+end

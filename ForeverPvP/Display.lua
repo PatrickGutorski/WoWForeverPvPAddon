@@ -1637,6 +1637,13 @@ local function settings()
     if view.settings==4 then return G.debugHUD() end
     if view.settings==1 then
         options={options[1],options[2],options[3],options[4],options[5],options[6],options[7],options[8],options[9]}
+    elseif view.settings==5 then
+        options={
+            {"Call","Player announcements","Speak recognized calls from battleground instance chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
+            {"Maps","Game objective updates","Speak objective assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
+            {"Players","Voice","Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
+            {"Call","Play sample","Hear the selected voice say Stables under attack.","Play",P.playVoiceSample},
+        }
     elseif view.settings==2 then
         options={}
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
@@ -1816,8 +1823,8 @@ function G.sidebar(f)
         end
     end
     if page==11 then
-        view.categories={"Gameplay HUD","Gear preferences","Activity & export","HUD debug"}
-        options("Preferences",view.categories,"settings","Settings",{"Overview","Gear","Ledger","Battle"})
+        view.categories={"Gameplay HUD","Gear preferences","Activity & export","HUD debug","Announcement audio"}
+        options("Preferences",view.categories,"settings","Settings",{"Overview","Gear","Ledger","Battle","Call"})
         return
     elseif page==4 then
         options("Team",{"Both teams","Alliance","Horde"},"team","Players",{"Characters","Gear","Battle"})
