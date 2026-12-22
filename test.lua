@@ -1734,6 +1734,7 @@ do
     assert(panel.ui.pools.text[1].text=="Team announcements" and panel.ui.pools.text.used==13)
     local card=panel.ui.pools.tex[1]
     assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
+    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
     for _,tex in ipairs(panel.ui.pools.tex) do assert(not (tex.visible and tex.height==2)) end
     P.view=1; P.render()
     assert(panel:IsShown() and panel.ui.pools.text.used==13)
@@ -1761,8 +1762,9 @@ do
     assert(not panel:IsShown())
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
-    assert(panel:IsShown() and panel.h==46 and panel.ui.pools.text.used==1)
+    assert(panel:IsShown() and panel.h==34 and panel.ui.pools.text.used==1)
     assert(card.x==6 and card.y==-6 and panel.width-card.width==12 and panel.h-card.height==12)
+    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==32)
     assert(panel.ui.pools.text[1].text=="Team announcements")
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
@@ -1770,7 +1772,7 @@ do
     click("HUD debug")
     assert(not panel:IsShown())
     click(nil,576,-153)
-    assert(panel:IsShown() and panel.h==46)
+    assert(panel:IsShown() and panel.h==34)
     cmd("live")
     assert(not panel:IsShown())
     click("Gameplay HUD")

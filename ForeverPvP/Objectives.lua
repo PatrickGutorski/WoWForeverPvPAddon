@@ -1125,10 +1125,11 @@ function O.drawAnnouncements(c,m,y,compact)
     local messageEnd=compact and width-49 or width-80
     local inset=compact and 6 or 12
     if compact then y=y+6 end
-    c:card(inset,y,width-2*inset,32+#list*24)
-    c:icon("Call",20,y+7,14,"sub")
-    c:label(40,y,width-56,28,"Team announcements",12,"white")
-    y=y+28
+    local headerHeight=compact and 22 or 28
+    c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
+    c:icon("Call",compact and 14 or 20,y+(headerHeight-14)/2,14,"sub")
+    c:label(compact and 32 or 40,y,width-(compact and 44 or 56),headerHeight,"Team announcements",12,"white")
+    y=y+headerHeight
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
