@@ -661,9 +661,9 @@ local mapFilter,gear
 local G={}
 G.tools={name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export","Diagnostics"}}
 G.settingsGroups={
-    {name="Gameplay HUD",panel=1,banner="Basin",icon="Overview",tabs={"Gameplay HUD"},note="Choose what appears on your HUD and where it is visible."},
-    {name="Announcements",panel=2,banner="Watch",icon="Call",tabs={"Panel","Announcement pings"}},
-    {name="Nearby enemies",panel=3,banner="Pines",icon="Field",tabs={"Panel","Tracking","Enemy alerts"}},
+    {name="Battle HUD",panel=1,banner="Basin",icon="Overview",tabs={"Battle HUD"},note="Choose what appears on your HUD and where it is visible."},
+    {name="Battle Alerts",panel=2,banner="Watch",icon="Call",tabs={"Panel","Ping sounds"}},
+    {name="Threat Tracker",panel=3,banner="Pines",icon="Field",tabs={"Panel","Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
     G.tools,
 }
@@ -1763,12 +1763,12 @@ local function settings()
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
         }
-    elseif tab=="Announcement pings" then
+    elseif tab=="Ping sounds" then
         G.pingControls()
         options={
-            {"Call","Player announcements","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
+            {"Call","Player calls","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
             {"Maps","Game objective updates","Ping for assaults, captures, defenses and flag updates.",P.cfg.gamePing and "On" or "Off",function() P.cfg.gamePing=not P.cfg.gamePing end},
-            {"Call","Ping sound","Mute or unmute announcement pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
+            {"Call","Ping sound","Mute or unmute alert pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
             {"Call","Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
         }
     elseif tab=="Gear preferences" then

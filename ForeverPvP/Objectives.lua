@@ -1212,13 +1212,13 @@ function O.announcementHeader(c,y,compact)
     local muted=P.announcementsMuted()
     c:icon("Call",x,y+(height-14)/2,14,muted and "dim" or "mint")
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
-    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Announcements",12,"sub")
+    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Battle Alerts",12,"sub")
     if not c.readOnly then
         c:hit(x-5,y,24,height,function()
             P.toggleAnnouncementAudio()
             if P.window:IsShown() then P.refresh() end
             P.render()
-        end,muted and "Unmute announcements" or "Mute announcements")
+        end,muted and "Unmute alert pings" or "Mute alert pings")
     end
 end
 -- Match the estimate value, shrinking longer calls to fit the available column.

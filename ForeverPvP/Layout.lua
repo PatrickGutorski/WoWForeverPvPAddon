@@ -46,9 +46,9 @@ local gridStep=32
 local keys={"snapGrid","snapPanels","hudScale","callScale","worldScale","x","y",
     "callX","callY","worldX","worldY"}
 local panels={
-    {name="HUD",scale="hudScale",x="x",y="y"},
-    {name="Calls",scale="callScale",x="callX",y="callY",free="separateAnnouncements"},
-    {name="Enemies",scale="worldScale",x="worldX",y="worldY",free="worldFree"},
+    {name="Battle",scale="hudScale",x="x",y="y"},
+    {name="Alerts",scale="callScale",x="callX",y="callY",free="separateAnnouncements"},
+    {name="Threats",scale="worldScale",x="worldX",y="worldY",free="worldFree"},
 }
 -- Old profiles store a single scale. Leave it as the fallback for untouched panels.
 function L.scale(i,cfg)
@@ -60,7 +60,7 @@ local maps={
     {"wsg","Warsong Gulch","Flag returned","2 / 1"},
     {"di","Darkspear Islands","Battle has begun"},
 }
-local states={"Small","Score","Objectives","Announcements","Waiting","Estimated",
+local states={"Small","Score","Objectives","Battle Alerts","Waiting","Estimated",
     "Countdown","Starting","AFK","Inactive","Win","Loss","Partial","Unknown","Outside battle"}
 -- Saved IDs predate Score. View 3 is the match summary.
 L.views={[1]="Small",[4]="Score",[2]="Objectives"}
@@ -81,7 +81,7 @@ local function sample(map,state,cfg)
         m.previewSeconds=m.estimatedStart and 60 or state=="Countdown" and 45 or state=="Starting" and 8 or nil
     else
         O.preview(m)
-        m.debugAnnouncements=state=="Announcements"
+        m.debugAnnouncements=state=="Battle Alerts"
         if state=="Objectives" or m.debugAnnouncements then O.previewAnnouncements(m) end
         if state=="AFK" then m.warning="AFK est. 00:45"
         elseif state=="Inactive" then m.warning="PvP! 00:20"
@@ -238,7 +238,7 @@ local function openPicker(key)
     if key==L.picking then closePicker(); return end
     L.picking=key
     local map=key=="Map"
-    local values=map and maps or L.selected==2 and {"Objectives","Announcements"} or states
+    local values=map and maps or L.selected==2 and {"Objectives","Battle Alerts"} or states
     local cols=map and 1 or 2
     local rows=math.ceil(#values/cols)
     local w=map and 188 or 358
@@ -292,7 +292,7 @@ local function controls()
     end
     if i==3 then
         ui:card(16,80,358,36,"card")
-        ui:label(27,80,336,36,"Open world   •   Nearby enemies",13)
+        ui:label(27,80,336,36,"Open world   •   Threats",13)
     else
         picker("Map",16,188,maps[L.map][2])
         picker("State",212,162,L.state)
@@ -350,8 +350,8 @@ local function controls()
         end
         ui:button(288,274,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
     else
-        ui:label(22,274,226,32,"Follows the HUD.",12,"sub")
-        ui:button(252,274,122,32,"Select HUD",change(function() L.selected=1 end))
+        ui:label(22,274,226,32,"Follows Battle HUD.",12,"sub")
+        ui:button(252,274,122,32,"Select Battle",change(function() L.selected=1 end))
     end
     switch(16,316,80,34,"Grid",L.showGrid,function()
         L.showGrid=not L.showGrid
@@ -367,7 +367,7 @@ local function controls()
     end)
     ui:art("Strip",16,368,358,1,"track")
     local hint=free(i) and "Drag a panel to move it or its corner to resize."
-        or (i==2 and "Choose Separate in Settings → Announcements." or "Choose Separate in Settings → Nearby enemies.")
+        or (i==2 and "Choose Separate in Settings → Battle Alerts." or "Choose Separate in Settings → Threat Tracker.")
     ui:label(16,378,358,22,hint,12,"sub","CENTER")
     ui:button(16,408,175,38,"Cancel",function() L.close(false) end)
     ui:button(199,408,175,38,"Save",function() L.close(true) end,true)

@@ -152,7 +152,7 @@ local function hasSetting(title)
 end
 P.nav[13].action()
 assert(hasSetting("Track encounters") and not hasSetting("Visible rows"))
-assert(hasSetting("Nearby enemies"))
+assert(hasSetting("Threat Tracker"))
 click(P.window.ui,"Enemy alerts")
 assert(hasSetting("Stealth warnings") and hasSetting("Stealth sound"))
 P.nav[14].action()
@@ -280,7 +280,7 @@ assert(W.near["Player-1"].guild=="Watch" and W.near["Player-20"] and groupScans=
 W.draw()
 W.draw()
 assert(scans==1 and healthReads==0 and label("Targets you"))
-assert(label("Nearby enemies").font==12 and label("Shadow Fang").font==13)
+assert(label("Threat Tracker").font==12 and label("Shadow Fang").font==13)
 assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
 assert(not next(P.d.encounters))
@@ -380,24 +380,24 @@ do
     P.cfg.separateAnnouncements=true
     check(true,true,false)
     P.nav[12].action()
-    click(P.window.ui,"Battlegrounds • Announcements")
+    click(P.window.ui,"Battlegrounds • Battle Alerts")
     check(true,false,false)
     P.cfg.separateAnnouncements=false
     P.objectives.report(P.d.live,"Farm 3 incoming","Scout")
     local function inline()
         for _,label in ipairs(P.hud.ui.pools.text) do
-            if label.visible and label.text=="Announcements" then return true end
+            if label.visible and label.text=="Battle Alerts" then return true end
         end
     end
     P.render()
     assert(not inline())
-    click(P.window.ui,"Battlegrounds • Announcements")
+    click(P.window.ui,"Battlegrounds • Battle Alerts")
     assert(inline())
-    click(P.window.ui,"Battlegrounds • Announcements")
+    click(P.window.ui,"Battlegrounds • Battle Alerts")
     assert(not inline())
     P.nav[13].action()
     click(P.window.ui,"Panel")
-    click(P.window.ui,"Battlegrounds • Nearby enemies")
+    click(P.window.ui,"Battlegrounds • Threat Tracker")
     add(1)
     check(true,false,true)
     emit("PARTY_KILL",P.guid,"Player-1")
@@ -408,7 +408,7 @@ do
     press(P.window.ui,"Show all everywhere")
     assert(P.cfg.showAnnouncements and P.cfg.nearby and not P.cfg.hidden)
     P.nav[11].action()
-    click(P.window.ui,"Battlegrounds • Gameplay HUD")
+    click(P.window.ui,"Battlegrounds • Battle HUD")
     add(1)
     check(false,true,true)
     P.d.live=nil
