@@ -674,6 +674,7 @@ function O.endCalls()
         if b.buildReport then
             b:Hide()
             b.buildReport,b.tip=nil,nil
+            b:SetAttribute("macrotext1",nil)
         end
     end
     for i=used+1,#slots do
@@ -1039,31 +1040,29 @@ local function factionScore(c,x,y,side,value,progress)
     c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
     c:bar(x,y+24,width,3,progress,colors[side])
 end
--- Dynamic reports use the same /i action as the wheel. Build the message
--- at click time so a timer never posts the value from the previous redraw.
+-- Configure the native action during rendering, just like wheel choices.
+-- Refresh only if the timer or match changed between the draw and click.
+local function updateReport(b)
+    local text=b.buildReport and b.buildReport()
+    local macro=text and "/i "..text or nil
+    if b:GetAttribute("macrotext1")~=macro then b:SetAttribute("macrotext1",macro) end
+end
 local function makeReportButton()
     if not reportLayer then
         reportLayer=CreateFrame("Frame",nil,UIParent,"SecureHandlerStateTemplate")
         reportLayer:SetAllPoints(UIParent)
         reportLayer:SetFrameStrata("MEDIUM")
         reportLayer:SetFrameLevel(70)
-        -- Protected macros cannot be updated in combat. Expose the draft
-        -- click underneath instead of leaving a stale timer over the HUD.
+        -- Never leave a frozen countdown clickable during combat.
         RegisterStateDriver(reportLayer,"visibility","[combat] hide; show")
     end
     local b=CreateFrame("Button",nil,reportLayer,"SecureActionButtonTemplate")
     P.UI.highlight(b)
     b:RegisterForClicks("LeftButtonDown","LeftButtonUp")
+    b:SetFrameLevel(80)
+    b:SetAttribute("type1","macro")
     b:SetScript("PreClick",function(self,button)
-        if InCombatLockdown() then return end
-        local text=button=="LeftButton" and self.buildReport and self.buildReport()
-        self:SetAttribute("type1",text and "macro" or nil)
-        self:SetAttribute("macrotext1",text and "/i "..text or nil)
-    end)
-    b:SetScript("PostClick",function(self)
-        if InCombatLockdown() then return end
-        self:SetAttribute("type1",nil)
-        self:SetAttribute("macrotext1",nil)
+        if button=="LeftButton" and not InCombatLockdown() then updateReport(self) end
     end)
     return b
 end
@@ -1073,11 +1072,11 @@ local function reportHit(c,m,x,y,w,h,build,tip)
     local function current()
         if m==P.d.live and not m.ended and not m.result then return build(m) end
     end
-    c:hit(x,y,w,h,function(button)
-        local text=button=="LeftButton" and current()
-        if text then deliver(m,{message=text}) end
-    end,tip.."|nPress Enter to send a chat draft.")
-    if not RegisterStateDriver or InCombatLockdown() or m~=P.d.live then return end
+    -- A normal HUD click must never open or submit a tainted chat draft.
+    if not RegisterStateDriver or m~=P.d.live then return end
+    if InCombatLockdown() then
+        return c:hit(x,y,w,h,nil,"Live reports unavailable during combat.|nUse the callout wheel for announcements.")
+    end
     local hud=P.hud
     local left,top=hud:GetLeft(),hud:GetTop()
     if not left or not top then return end
@@ -1085,6 +1084,7 @@ local function reportHit(c,m,x,y,w,h,build,tip)
     local b=reportButtons[reportCount] or makeReportButton()
     reportButtons[reportCount]=b
     b.buildReport,b.tip=current,tip
+    updateReport(b)
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
     if b.reportX~=left+x or b.reportY~=top-y or b.reportScale~=scale then
         b.reportX,b.reportY,b.reportScale=left+x,top-y,scale

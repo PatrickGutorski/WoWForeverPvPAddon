@@ -2370,15 +2370,14 @@ RegisterStateDriver=function(frame,key,condition)
 end
 local function reportClick(b,button)
     assert(b.menu.hideInCombat==true)
+    if locked or not b.visible then return end
     b.scripts.PreClick(b,button)
     local text=b:GetAttribute("macrotext1")
-    assert(b:GetAttribute("type1")==(text and "macro" or nil))
-    if text then
+    assert(b:GetAttribute("type1")=="macro")
+    if button=="LeftButton" and text then
         assert(text:sub(1,3)=="/i ")
         messages[#messages+1]=text:sub(4)
     end
-    b.scripts.PostClick(b,button)
-    assert(not b:GetAttribute("type1") and not b:GetAttribute("macrotext1"))
 end
 InCombatLockdown=function() return locked end
 SecureHandlerWrapScript=function(frame,event,control,body)
@@ -2426,6 +2425,7 @@ do
     assert(#messages==0)
     simulateMatch("ab")
     local h=assert(timerHit())
+    assert(h.type1=="macro" and h.macrotext1:find("^/i Lumber Mill contested"))
     local node=P.d.live.nodes[3]
     local ends=node.ends
     node.ends=time()+17
@@ -2433,19 +2433,23 @@ do
     assert(#messages==0)
     reportClick(h,"LeftButton")
     assert(table.remove(messages)=="Lumber Mill contested by Horde - 00:17 remaining")
-    local draft
-    ChatFrameUtil={OpenChat=function(text) draft=text end}
+    assert(h.macrotext1=="/i Lumber Mill contested by Horde - 00:17 remaining")
     locked=true
     P.render()
+    reportClick(h,"LeftButton")
+    local combatTip=false
     for _,hit in ipairs(P.hud.ui.pools.hits) do
-        if hit.visible and type(hit.tip)=="string" and hit.tip:find("^Announce|nPress") then
-            hit.action("LeftButton")
-            break
+        if hit.visible and type(hit.tip)=="string" and hit.tip:find("^Live reports unavailable") then
+            assert(not rawget(hit,"action"))
+            combatTip=true
         end
     end
-    assert(draft=="/i Lumber Mill contested by Horde - 00:17 remaining")
+    assert(combatTip and #messages==0)
     locked=false
-    ChatFrameUtil=nil
+    node.ends=time()+12
+    event("PLAYER_REGEN_ENABLED")
+    h=assert(timerHit())
+    assert(h.macrotext1=="/i Lumber Mill contested by Horde - 00:12 remaining")
     node.ends=time()
     reportClick(h,"LeftButton")
     P.render()
