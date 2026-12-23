@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.99
 
 - The minimap button now uses the Battle HUD helmet.
 - Added a play icon and a brief highlight to sound preview buttons.
