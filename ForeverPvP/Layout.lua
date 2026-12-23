@@ -118,18 +118,6 @@ local function follows(i,id,cfg)
     end
     return false
 end
-local function owner(i,cfg)
-    local id=parent(i,cfg)
-    return id and owner(id,cfg) or i
-end
-function L.description(i,cfg)
-    local id=parent(i,cfg)
-    local mode=i==1 and "Independent" or not id and "Separate" or
-        i==2 and not cfg.separateAnnouncements and "Inline with Battle HUD" or
-        "Attached to "..({"Battle HUD","Battle Alerts","Threat Tracker"})[id]
-    return mode,L.scale(owner(i,cfg),cfg)
-end
-
 local sides={"Top","Right","Bottom","Left"}
 local alignments={"Start","Center","End"}
 local opposite={Top="Bottom",Right="Left",Bottom="Top",Left="Right"}

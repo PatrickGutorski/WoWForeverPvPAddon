@@ -1858,11 +1858,6 @@ function G.panelSettings(group)
         switch(right+20,170+(n-1)*52,W-536,area[2]..(current==id and "   •   Current" or ""),
             L.enabled(i,id),function() L.toggleArea(cfg,i,id) end,area[2].." • "..group.name)
     end
-    c:card(X,462,W,90,"dark")
-    c:label(X+20,476,620,28,"Position and size",16)
-    local mode,scale=L.description(i,cfg)
-    c:label(X+20,508,700,24,fmt("%s    •    Scale %.0f%%",mode,scale*100),13,"sub")
-    c:button(X+W-194,486,174,40,"Edit HUD",function() L.open(i) end,true).tip="Edit "..group.name
 end
 
 -- Store feedback by sound, since dashboard redraws reuse button frames.
