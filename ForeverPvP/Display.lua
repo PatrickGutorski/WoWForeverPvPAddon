@@ -120,7 +120,7 @@ local function matchStats(c,y,m,value)
         c:label(x,y+3,third,24,count,18,color,"CENTER")
         c:label(x,y+27,third,18,label,11,"sub","CENTER")
     end
-    stat(0,"Final blows",value(m.killingBlows,"killingBlows"),"gold")
+    stat(0,"Final blows",value(m.killingBlows,"killingBlows"),"violet")
     stat(1,"Honor kills",value(m.honorableKills,"honorableKills"),"mint")
     stat(2,"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),"red")
     c:hit(10+third,y,third,48,nil,"Honorable kills include shared credit.")
@@ -135,7 +135,7 @@ local function matchStats(c,y,m,value)
         c:icon(icon,center-32,top+28,12,color)
         c:label(center-15,top+25,half/2+11,18,label,11,"sub")
     end
-    total(10,"Battle","Damage","damageDone","gold")
+    total(10,"Battle","Damage","damageDone","blue")
     total(10+half+6,"Plus","Healing","healingDone","mint")
     return y+99
 end
