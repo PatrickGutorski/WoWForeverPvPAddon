@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.105
+
+- Arrange Battle Alerts and Threat Tracker from **Edit HUD** in the sidebar. Drag a parent to move its group, slide attached panels along edges, or pull away to detach. Position options let you adjust alignment, offset and gap.
+- **Grid** shows the grid and snaps the top-left corner. **Off** hides it. Previous Panels snapping defaults to Off and separate panels stay independent.
+- Inline Battle Alerts stays visible between calls. Standalone alerts share the Threat Tracker header style, and alert indicators now use the same inset in every placement.
+- Renamed Maps to **Battlegrounds** and added a flag icon. The attack wheel now shows **Cancel** in the center.
+- Objective reports use prepared instance chat macros outside combat. During combat, use the callout wheel. Objective clicks no longer open blocked chat drafts.
+
 ## 0.3.104
 
 - Edit HUD keeps Battle HUD, Battle Alerts and Threat Tracker visible together in every sample state.
