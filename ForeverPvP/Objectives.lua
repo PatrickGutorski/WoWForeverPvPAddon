@@ -1222,7 +1222,7 @@ local function nodeRow(c,m,n,y,icon,resource)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
-    c:label(left,y,split-left,21,n.name,12,resource and owner or "white")
+    c:label(left,y,split-left,21,n.name,11,resource and owner or "white")
     local showChat=objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
         or n.state=="Contested" and "Assault in progress. Start time unknown."
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."

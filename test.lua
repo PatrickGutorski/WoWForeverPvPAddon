@@ -290,6 +290,7 @@ do
                 local labels=self.pools.text
                 local name,status=labels[labels.used-1],labels[labels.used]
                 assert(name.x==x and status.x+status.width==x+w)
+                assert(name.font==11 and status.font==11,scene)
                 centers[x+w+6]=9-y
                 checked=checked+1
             elseif scene=="av" and h==2 then
