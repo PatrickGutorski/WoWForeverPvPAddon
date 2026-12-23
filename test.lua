@@ -17,6 +17,8 @@ local buttons={}
 function widget:SetText(t) self.text=t; buttons[t]=self end
 function widget:SetTextColor(r,g,b) self.rgb=string.format("%02x%02x%02x",r*255,g*255,b*255) end
 function widget:GetText() return self.text end
+function widget:GetStringWidth() return #self.text*7 end
+function widget:SetJustifyH(align) self.align=align end
 function widget:Show() self.visible=true end
 function widget:Hide() self.visible=false end
 function widget:IsShown() return self.visible==true end
@@ -1187,6 +1189,21 @@ do
         end
         error(title)
     end
+    local function checkCenter(mid)
+        for _,name in ipairs({"Mage","Warlock"}) do
+            local label=buttons[name]
+            assert(label.align=="CENTER")
+            local center=label.x+label.width/2
+            local half=label:GetStringWidth()/2
+            local icon
+            for _,t in ipairs(f.ui.pools.tex) do
+                if t.visible and t.width==18 and t.y-9==label.y-label.height/2 then icon=t end
+            end
+            assert(icon and center-half-icon.x-icon.width==5)
+            assert((icon.x+center+half)/2==mid)
+        end
+    end
+    checkCenter(520)
     assert(f:IsShown() and has("Priest (1)") and has("Mage (1)") and has("YOU"))
     assert(has("11") and has("Rank") and has("1 / 10") and not has("Performance") and not has("Dmg"))
     hit(f.ui,"Filter by Mage")()
@@ -1205,6 +1222,7 @@ do
     P.render()
     assert(not has("+1") and has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
     click("Overview")
+    checkCenter(190)
     assert(f.width==380 and has("Full roster") and not has("YOU") and has("1 / 10"))
     P.teamRows={}
     P.render()

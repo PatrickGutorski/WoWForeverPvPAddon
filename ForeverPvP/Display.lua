@@ -377,8 +377,12 @@ local function composition()
             local mid=x+w/2
             if filter==j then c:card(x+2,y,w-4,step,"active",-4)
             elseif j%2==0 then c:card(x+2,y,w-4,step,"dark",-4) end
-            classIcon(c,j,mid-40,y+step/2-9,18)
-            c:label(mid-17,y,68,step,name,13,classColors[j],"LEFT")
+            -- Center the icon, gap and rendered name as a single unit.
+            local iconSize,gap=18,5
+            local prefix=iconSize+gap
+            local label=c:label(mid+prefix/2-40,y,80,step,name,13,classColors[j],"CENTER")
+            local iconX=mid-(prefix+label:GetStringWidth())/2
+            classIcon(c,j,iconX,y+(step-iconSize)/2,iconSize)
             for s,t in ipairs(teams) do
                 local n=#t[j]
                 local left=s==1
