@@ -368,23 +368,30 @@ local function composition()
         end
         local step=compact and 32 or 50
         local barWidth=(w-162)/2
+        local comparable=teams[1].total>0 and teams[2].total>0
+            and #teams[1][unknown]==0 and #teams[2][unknown]==0
+        local barY=compact and 15 or 22
         for j,name in ipairs(classNames) do
             local y=(compact and 106 or 100)+(j-1)*step
             local mid=x+w/2
             if filter==j then c:card(x+2,y,w-4,step,"active",-4)
             elseif j%2==0 then c:card(x+2,y,w-4,step,"dark",-4) end
-            classIcon(c,j,mid-48,y+step/2-9,18)
-            c:label(mid-26,y,76,step,name,13,classColors[j],"CENTER")
+            classIcon(c,j,mid-40,y+step/2-9,18)
+            c:label(mid-17,y,68,step,name,13,classColors[j],"LEFT")
             for s,t in ipairs(teams) do
                 local n=#t[j]
                 local left=s==1
                 local bx=left and x+27 or mid+54
                 local known=n>0 or (t.total>0 and #t[unknown]==0)
                 c:label(left and x or x+w-27,y,27,step,known and n or "—",14,known and tints[s] or "sub","CENTER")
-                c:art("Strip",bx,y+step/2-3,barWidth,6,"track",-2,known and 1 or .35)
+                c:art("Strip",bx,y+barY,barWidth,6,"track",-2,known and 1 or .35)
                 if n>0 then
                     local fill=barWidth*n/teams.peak
-                    c:art("Strip",left and bx+barWidth-fill or bx,y+step/2-3,fill,6,tints[s],-1)
+                    c:art("Strip",left and bx+barWidth-fill or bx,y+barY,fill,6,tints[s],-1)
+                    local lead=n-#teams[3-s][j]
+                    if comparable and lead>0 then
+                        c:label(bx,y+barY-14,barWidth,13,"+"..lead,12,tints[s],"CENTER")
+                    end
                 end
             end
             local clear=not compact and filter==j

@@ -1195,7 +1195,7 @@ do
     hit(f.ui,"Collapse Priest")()
     assert(not has("YOU") and has("Priest (1)"))
     hit(f.ui,"Expand Priest")()
-    assert(has("YOU") and not has("Role") and not has("Healer") and not has("+1"))
+    assert(has("YOU") and not has("Role") and not has("Healer") and has("+1"))
     click("Collapse all")
     assert(not has("YOU") and not has("11"))
     click("Expand all")
@@ -1203,7 +1203,7 @@ do
     local rows=P.teamRows
     P.teamRows={rows[2]}
     P.render()
-    assert(has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
+    assert(not has("+1") and has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
     click("Overview")
     assert(f.width==380 and has("Full roster") and not has("YOU") and has("1 / 10"))
     P.teamRows={}
@@ -1212,8 +1212,12 @@ do
     P.teamRows={{side=1,name="Missing class"}}
     P.render()
     assert(has("1 / 10") and not has("0"))
+    P.teamRows={rows[1],rows[2],{side=1,name="Missing class"}}
+    P.render()
+    assert(not has("+1"))
     P.teamRows=rows
     P.render()
+    assert(has("+1"))
     hit(f.ui,"Filter by Priest")()
     assert(f.width==1040 and has("YOU") and not has("Mage (1)"))
     hit(f.ui,"Show all classes")()
@@ -1231,7 +1235,8 @@ do
         end
         error(title)
     end
-    assert(not has("Rank"))
+    assert(has("+3") and buttons["+3"].x==574 and buttons["+3"].rgb=="ff8995")
+    assert(not has("+0") and not has("Rank"))
     for _,x in ipairs({56,721}) do
         local n=x==56 and 3 or 6
         local y=headingY(x,"Hunter ("..n..")")
@@ -1246,6 +1251,9 @@ do
     hit(f.ui,"Filter by Hunter")()
     assert(has("Hunter (3)") and has("Hunter (6)") and not has("MAGE1") and has("8 / 10"))
     hit(f.ui,"Clear class filter")()
+    P.teamRows={{side=1,name="A",class="MAGE"},{side=1,name="B",class="MAGE"},{side=0,name="C",class="ROGUE"}}
+    P.render()
+    assert(has("+2") and buttons["+2"].x==402 and buttons["+2"].rgb=="83bfff")
     P.teamRows={
         {side=1,name="Сноу Феникс",class="DRUID",role=0,damage=100,healing=9000},
         {side=1,name="Test ~ Tank",class="WARRIOR",spec="Protection",damage=15000,healing=0},
@@ -1270,6 +1278,7 @@ do
         if l.visible then assert(l.fontPath~="Fonts\\ARIALN.TTF") end
     end
     local left,right=unpack(f.panes)
+    assert(not has("+0") and not has("+1"))
     assert(has("40") and left.rowSlider:IsShown() and right.rowSlider:IsShown() and not has("Test80"))
     assert(f.height+left.y-left.rowSlider.length==10)
     right.IsMouseOver=const(true)
