@@ -1112,9 +1112,10 @@ local function reportHit(c,m,x,y,w,h,build,tip,timerNode)
     return true
 end
 local function objectiveHit(c,m,n,x,y,width,tip,height)
-    if c.readOnly then return end
+    local active=n.ends and n.ends>time() and not m.ended and not m.result
+    if c.readOnly then return active end
     local state=n.state
-    if not n.ends or n.ends<=time() or m.ended or m.result then
+    if not active then
         c:hit(x,y,width,height or buttonSize,nil,tip)
         return
     end
@@ -1127,13 +1128,13 @@ local function objectiveHit(c,m,n,x,y,width,tip,height)
     end,"Click to announce timer in instance chat",n)
 end
 
-local timerWidth=56
+local timerWidth=53
 local function chatTimer(c,n,right,y,height,text)
     local x,top=right-timerWidth,y+math.floor((height-19)/2)
     local report=timerReports[n]
     local checked=report and report.checkedUntil and report.checkedUntil>GetTime()
     c:icon(checked and "Check" or "Chat",x+4,top+3,13,checked and "mint" or "gold")
-    c:label(x+18,top,timerWidth-21,19,text,11,"gold","RIGHT")
+    c:label(x+18,top,timerWidth-18,19,text,11,"gold","RIGHT")
 end
 local function fortReport(m)
     return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"

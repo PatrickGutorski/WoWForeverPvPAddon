@@ -2209,6 +2209,13 @@ do
             assert(not L.picker:IsShown() and L.state==states[i] and P.cfg.bgView==remembered)
             assert(not P.window:IsShown() and not P.hud:IsShown() and sample:IsShown() and not P.preview)
             assert(sampleShown("Battle Alerts") and L.frames[3]:IsShown() and not L.frames[2]:IsShown(),map)
+            if states[i]=="Objectives" then
+                local chat
+                for _,tex in ipairs(sample.ui.pools.tex) do
+                    if tex.visible and tex.texturePath:find("Chat.tga",1,true) then chat=true end
+                end
+                assert(chat,map)
+            end
             if i==8 then
                 local bottom,header
                 for _,l in ipairs(sample.ui.pools.text) do
