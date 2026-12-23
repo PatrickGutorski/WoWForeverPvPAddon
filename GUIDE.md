@@ -78,9 +78,9 @@ Nearby enemies appear when detected. Instance contacts stay out of World PvP enc
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Click a sample or choose a tab to change its settings.
 
-- **HUD** controls visibility and the reputation bar. Drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size on all three panels. Save keeps it.
-- **Calls** shows announcements below objectives or in a separate panel.
-- **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
+- **HUD** controls visibility and the reputation bar. Drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size on the selected panel only. Save keeps it.
+- **Calls** uses the HUD scale when inline. Choose **Separate** to set its own size.
+- **Enemies** has its own scale even when attached. It shows the outside-battle HUD and nearby players. Choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 
 Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
 

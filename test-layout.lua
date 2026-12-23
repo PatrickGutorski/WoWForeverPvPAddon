@@ -191,6 +191,11 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
     assert(L.draft.snapPanels and not L.draft.snapGrid)
     drop(188,214)
     assert(math.abs(L.draft.callX-183)<.001 and math.abs(L.draft.callY-217)<.001)
+    L.draft.hudScale=scale*.75
+    L.refresh()
+    drop(174,162)
+    assert(math.abs(L.draft.callX-171.25)<.001 and math.abs(L.draft.callY-162.75)<.001)
+    L.draft.hudScale=nil
     press("Snap to grid")
     assert(L.draft.snapGrid and not L.draft.snapPanels)
     drop(301,-71)
@@ -255,6 +260,30 @@ press("Battlegrounds")
 press("Save")
 assert(L.enabled(1,"party") and not L.enabled(2,"pvp") and L.enabled(3,"raid"))
 cfg.visibility=nil
+cfg.scale=1.15
+cmd("edit")
+local function resize(v)
+    L.scaleSlider.scripts.OnValueChanged(L.scaleSlider,v)
+end
+resize(95)
+press("Calls")
+assert(not L.scaleSlider:IsShown())
+press("Separate")
+assert(calls.scale==1.15 and hud.scale==.95)
+resize(125)
+press("Enemies")
+resize(80)
+assert(enemies.scale==.8 and hud.scale==.95)
+press("Save")
+assert(cfg.hudScale==.95 and cfg.callScale==1.25 and cfg.worldScale==.8)
+cmd("edit")
+press("Calls")
+assert(calls.scale==1.25 and hud.scale==.95)
+resize(110)
+press("Cancel")
+assert(cfg.callScale==1.25)
+cfg.scale,cfg.hudScale,cfg.callScale,cfg.worldScale,cfg.separateAnnouncements=nil,nil,nil,nil,nil
+P.place()
 P.ping=ping
 cfg.playerPing=nil
 return press

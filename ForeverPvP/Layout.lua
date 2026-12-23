@@ -44,14 +44,18 @@ end
 -- Layout drafts contain only these account settings. Combat, tracking, audio and
 -- other settings always use the saved table, even while a sample is on screen.
 local gridStep=32
-local keys={"snapGrid","snapPanels","scale","hidden","showReputation","x","y",
+local keys={"snapGrid","snapPanels","scale","hudScale","callScale","worldScale","hidden","showReputation","x","y",
     "showAnnouncements","separateAnnouncements","callX","callY",
     "nearby","worldFree","worldX","worldY","worldRows","onlyKos"}
 local panels={
-    {name="HUD",x="x",y="y"},
-    {name="Calls",x="callX",y="callY",free="separateAnnouncements"},
-    {name="Enemies",x="worldX",y="worldY",free="worldFree"},
+    {name="HUD",scale="hudScale",x="x",y="y"},
+    {name="Calls",scale="callScale",x="callX",y="callY",free="separateAnnouncements"},
+    {name="Enemies",scale="worldScale",x="worldX",y="worldY",free="worldFree"},
 }
+-- Old profiles store a single scale. Leave it as the fallback for untouched panels.
+function L.scale(i,cfg)
+    return cfg[panels[i].scale] or cfg.scale or 1
+end
 local maps={
     {"ab","Arathi Basin","Blacksmith defended","1240 / 980"},
     {"av","Alterac Valley","Tower Point assaulted"},
@@ -92,7 +96,7 @@ end
 function L.place(f,i,cfg,hud)
     local p=panels[i]
     f:ClearAllPoints()
-    f:SetScale(cfg.scale or 1)
+    f:SetScale(L.scale(i,cfg))
     if i==3 and not cfg.worldFree and hud:IsShown() and not cfg.hidden then
         f:SetPoint("TOP",hud,"BOTTOM",0,-4)
     elseif cfg[p.x] and cfg[p.y] then
@@ -208,7 +212,7 @@ local function finishInput(apply)
     local value=text:match("^%s*[+-]?%d+%.?%d*%s*$") and tonumber(text)
     if not value then return end
     if key=="scale" then
-        L.draft.scale=panelScale(value)
+        L.draft[panels[L.selected].scale]=panelScale(value)
         return true
     end
     local f,p=L.frames[L.selected],panels[L.selected]
@@ -228,7 +232,7 @@ local function editValue(n)
     field:ClearAllPoints()
     if n=="scale" then
         field:SetPoint("TOPLEFT",301,-261)
-        L.originalText=string.format("%.0f",(L.draft.scale or 1)*100)
+        L.originalText=string.format("%.0f",L.scale(L.selected,L.draft)*100)
     else
         field:SetPoint("TOPLEFT",46+(n-1)*136,-432)
         L.originalText=string.format("%.0f",n==1 and x or y)
@@ -359,21 +363,26 @@ local function controls()
         end
         ui:label(22,462,344,26,"The panel switch above applies to every area.",12,"sub")
     else
-        local percent=math.floor((cfg.scale or 1)*100+.5)
-        ui:label(22,y,103,30,"Panel scale",13,"sub")
-        L.scaleSlider.syncing=true
-        L.scaleSlider:SetValue(percent)
-        L.scaleSlider.syncing=false
-        L.scaleSlider:Show()
-        ui:card(301,y,70,30,"raised")
-        ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
-        ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
+        if i==2 and not cfg.separateAnnouncements then
+            L.scaleSlider:Hide()
+            ui:label(22,y,344,30,"Inline calls use the HUD scale.",13,"sub")
+        else
+            local percent=math.floor(L.scale(i,cfg)*100+.5)
+            ui:label(22,y,103,30,"Panel scale",13,"sub")
+            L.scaleSlider.syncing=true
+            L.scaleSlider:SetValue(percent)
+            L.scaleSlider.syncing=false
+            L.scaleSlider:Show()
+            ui:card(301,y,70,30,"raised")
+            ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
+            ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
+        end
         y=y+34
         if i==1 then
             toggle("Reputation",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
         elseif i==2 then
             choices("Placement",{{false,"Inline"},{true,"Separate"}},not not cfg.separateAnnouncements,function(v) cfg.separateAnnouncements=v end)
-            ui:label(22,y,344,30,cfg.separateAnnouncements and "Shown independently of the battle view." or "Inline calls appear below objectives.",12,"sub")
+            ui:label(22,y,344,30,cfg.separateAnnouncements and "Shown independently of the battle view." or "Choose Separate to resize calls independently.",12,"sub")
         else
             choices("Placement",{{false,"Attached"},{true,"Separate"}},not not cfg.worldFree,function(v) cfg.worldFree=v end)
             choices("Visible rows",{{4,"4"},{6,"6"},{8,"8"},{10,"10"}},cfg.worldRows or 8,function(v) cfg.worldRows=v end)
@@ -438,7 +447,7 @@ function L.refresh()
     controls()
 end
 
--- Work in panel coordinates. All three samples share the same scale.
+-- Compare edges in the moving panel’s coordinate system.
 local function align(center,size,other,span,limit,fallback)
     local best=fallback
     local function consider(target)
@@ -470,7 +479,9 @@ local function destination(f)
         for i,other in ipairs(L.frames) do
             if other~=f and other:IsShown() and free(i) then
                 local ox,oy=L.coordinates(other)
-                local ow,oh=other:GetWidth(),other:GetHeight()
+                local ratio=other:GetScale()/scale
+                ox,oy=ox*ratio,oy*ratio
+                local ow,oh=other:GetWidth()*ratio,other:GetHeight()*ratio
                 if math.abs(x-ox)<=(w+ow)/2+limit and math.abs(y-h/2-oy+oh/2)<=(h+oh)/2+limit then
                     sx=align(x,w,ox,ow,limit,sx)
                     sy=align(y-h/2,h,oy-oh/2,oh,limit,sy-h/2)+h/2
@@ -560,7 +571,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     slider:SetScript("OnValueChanged",function(self,v)
         if self.syncing or not L.draft then return end
         finishInput(true)
-        L.draft.scale=panelScale(v)
+        L.draft[panels[L.selected].scale]=panelScale(v)
         L.refresh()
     end)
     local input=CreateFrame("EditBox",nil,f)

@@ -201,7 +201,7 @@ local function bind(slots)
             end
             slot.name=name
             bindings[i]=slot
-            b:SetScale(P.cfg.scale or 1)
+            b:SetScale(f:GetScale())
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left+36,top-slot.y)
             b:SetSize(174,25)

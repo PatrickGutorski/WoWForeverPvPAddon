@@ -1684,7 +1684,8 @@ function G.layoutSettings()
         c:button(X+W-162,y+30,140,36,"Edit",function() L.open(i) end).tip="Edit "..p[2]
     end
     c:card(X,448,W,100,"dark")
-    c:label(X+18,459,W-36,26,fmt("All panels   •   %.0f%% scale",(cfg.scale or 1)*100),14,"gold")
+    c:label(X+18,459,W-36,26,fmt("HUD %.0f%%   •   Calls %s   •   Enemies %.0f%%",L.scale(1,cfg)*100,
+        cfg.separateAnnouncements and fmt("%.0f%%",L.scale(2,cfg)*100) or "inline",L.scale(3,cfg)*100),14,"gold")
     c:label(X+18,487,W-36,22,"Edit HUD hides the dashboard. Drag a sample or use the direction buttons to fine-tune its position.",13,"sub")
     c:label(X+18,510,W-36,22,"Save applies changes to all characters. Cancel or Escape discards them.",13,"sub")
 end
