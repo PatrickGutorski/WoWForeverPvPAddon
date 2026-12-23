@@ -25,10 +25,17 @@ function L.area()
     if (type(id)=="number" and id>=1453 and id<=1458) or capitals[P.read(GetRealZoneText)] then return "city" end
     return "world"
 end
-function L.enabled(i,area)
-    local overrides=P.cfg.visibility and P.cfg.visibility[area]
+function L.enabled(i,area,cfg)
+    local visibility=(cfg or P.cfg).visibility
+    local overrides=visibility and visibility[area]
     if overrides and overrides[i]~=nil then return overrides[i] end
     return defaults[area][i+2]
+end
+function L.toggleArea(cfg,i,area)
+    local enabled=L.enabled(i,area,cfg)
+    cfg.visibility=cfg.visibility or {}
+    cfg.visibility[area]=cfg.visibility[area] or {}
+    cfg.visibility[area][i]=not enabled
 end
 function L.visible(i)
     if P.preview then return i~=3 end
@@ -111,6 +118,16 @@ local function free(i)
 end
 local function copy(from,to)
     for _,key in ipairs(keys) do to[key]=from[key] end
+    -- Copy sparse overrides, including explicit false values, without aliasing saved rows.
+    to.visibility=nil
+    if from.visibility then
+        to.visibility={}
+        for area,row in pairs(from.visibility) do
+            local values={}
+            for i,on in pairs(row) do values[i]=on end
+            to.visibility[area]=values
+        end
+    end
 end
 local function selectPanel(i)
     L.selected=i
@@ -171,7 +188,11 @@ local function controls()
     local p=panels[i]
     ui:begin()
     ui:icon("Settings",16,16,18,"mint")
-    ui:label(44,8,178,34,"Edit HUD",18)
+    ui:label(44,8,91,34,"Edit HUD",18)
+    ui:button(138,11,94,28,L.showAreas and "Layout" or "Visibility",function()
+        L.showAreas=not L.showAreas
+        controls()
+    end).tip=L.showAreas and "Back to panel layout" or "Choose where this panel appears"
     ui:button(238,11,84,28,"Grid",function()
         L.showGrid=not L.showGrid
         if L.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
@@ -184,7 +205,7 @@ local function controls()
         ui:button(14+(n-1)*104,52,100,32,panel.name,change(function() selectPanel(n) end),i==n)
     end
     local y=94
-    local height=33
+    local height=L.showAreas and 27 or 33
     local function row(title,value,fn)
         ui:card(14,y,308,height,"card")
         ui:label(25,y,144,height,title,13)
@@ -195,32 +216,41 @@ local function controls()
     local function toggle(title,key,on)
         row(title,on and "On" or "Off",function() cfg[key]=not on end)
     end
-    row("All panel sizes",string.format("%.0f%%",(cfg.scale or 1)*100),function()
-        cfg.scale=cfg.scale==1.2 and .8 or cfg.scale==.8 and 1 or 1.2
-    end)
-    if i==1 then
-        row("Gameplay HUD",cfg.hidden and "Hidden" or "Visible",function() cfg.hidden=not cfg.hidden end)
-        row("Battle default",L.views[cfg.bgView] or "Objectives",function()
-            cfg.bgView=L.nextView(cfg.bgView)
-            L.state="Default view"
+    if not L.showAreas then
+        row("All panel sizes",string.format("%.0f%%",(cfg.scale or 1)*100),function()
+            cfg.scale=cfg.scale==1.2 and .8 or cfg.scale==.8 and 1 or 1.2
         end)
-        toggle("Reputation","showReputation",cfg.showReputation)
-    elseif i==2 then
-        toggle("Announcements","showAnnouncements",cfg.showAnnouncements~=false)
-        row("Placement",cfg.separateAnnouncements and "Separate" or "Below objectives",function()
-            cfg.separateAnnouncements=not cfg.separateAnnouncements
-        end)
-        if not cfg.separateAnnouncements then
-            local visible=not cfg.bgView or cfg.bgView==2
-            ui:label(18,y,300,32,visible and "Inline calls appear in Objectives view." or "Inline calls need Objectives view.",12,visible and "sub" or "gold")
+    end
+    if i==1 then row("Gameplay HUD",cfg.hidden and "Hidden" or "Visible",function() cfg.hidden=not cfg.hidden end)
+    elseif i==2 then toggle("Announcements","showAnnouncements",cfg.showAnnouncements~=false)
+    else toggle("Nearby enemies","nearby",cfg.nearby~=false) end
+    if L.showAreas then
+        for _,area in ipairs(L.areas) do
+            local key=area[1]
+            row(area[2],L.enabled(i,key,cfg) and "On" or "Off",function() L.toggleArea(cfg,i,key) end)
         end
     else
-        toggle("Nearby enemies","nearby",cfg.nearby~=false)
-        row("Placement",cfg.worldFree and "Separate" or "Attached to HUD",function() cfg.worldFree=not cfg.worldFree end)
-        row("Visible rows",tostring(cfg.worldRows or 8),function()
-            cfg.worldRows=({[4]=6,[6]=8,[8]=10,[10]=4})[cfg.worldRows or 8] or 8
-        end)
-        row("Show players",cfg.onlyKos and "Kill on Sight only" or "All enemies",function() cfg.onlyKos=not cfg.onlyKos end)
+        if i==1 then
+            row("Battle default",L.views[cfg.bgView] or "Objectives",function()
+                cfg.bgView=L.nextView(cfg.bgView)
+                L.state="Default view"
+            end)
+            toggle("Reputation","showReputation",cfg.showReputation)
+        elseif i==2 then
+            row("Placement",cfg.separateAnnouncements and "Separate" or "Below objectives",function()
+                cfg.separateAnnouncements=not cfg.separateAnnouncements
+            end)
+            if not cfg.separateAnnouncements then
+                local visible=not cfg.bgView or cfg.bgView==2
+                ui:label(18,y,300,32,visible and "Inline calls appear in Objectives view." or "Inline calls need Objectives view.",12,visible and "sub" or "gold")
+            end
+        else
+            row("Placement",cfg.worldFree and "Separate" or "Attached to HUD",function() cfg.worldFree=not cfg.worldFree end)
+            row("Visible rows",tostring(cfg.worldRows or 8),function()
+                cfg.worldRows=({[4]=6,[6]=8,[8]=10,[10]=4})[cfg.worldRows or 8] or 8
+            end)
+            row("Show players",cfg.onlyKos and "Kill on Sight only" or "All enemies",function() cfg.onlyKos=not cfg.onlyKos end)
+        end
     end
     ui:art("Strip",14,279,308,1,"track")
     if free(i) then
@@ -422,6 +452,7 @@ function L.open(i)
     if L.returnToTeams then P.teams:Hide() end
     if L.returnToCopy then P.copy:Hide() end
     L.live=P.d.live
+    L.showAreas=false
     L.draft={}
     copy(P.cfg,L.draft)
     L.map,L.state=1,"Default view"

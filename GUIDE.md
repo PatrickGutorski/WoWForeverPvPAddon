@@ -58,7 +58,9 @@ Click the crossed swords on the minimap to open or close the journal. Right-clic
 
 ### Panel visibility
 
-Open **Settings → HUD layout → Visibility**. Click a cell to change it immediately for all characters. The current area is highlighted.
+In **Edit HUD**, choose **Visibility** beside Grid. Select **HUD**, **Calls** or **Enemies** to see that panel’s master switch and five area switches. Switch panels to edit several at once. Choose **Layout** to return to positioning. **Save** applies all changes together. **Cancel** or Escape discards them. Samples stay available even when an area is off.
+
+For the full table, open **Settings → HUD layout → Visibility**. Click a cell to change it immediately for all characters. The current area is highlighted.
 
 | Area | Gameplay HUD | Announcements | Nearby enemies |
 |---|---|---|---|

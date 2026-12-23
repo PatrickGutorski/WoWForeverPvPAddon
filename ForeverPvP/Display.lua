@@ -1782,10 +1782,7 @@ function G.visibility()
         for i=1,3 do
             local on=L.enabled(i,key)
             c:button(X+264+(i-1)*228,y+8,214,34,on and "On" or "Off",function()
-                local cfg=P.cfg
-                cfg.visibility=cfg.visibility or {}
-                cfg.visibility[key]=cfg.visibility[key] or {}
-                cfg.visibility[key][i]=not on
+                L.toggleArea(P.cfg,i,key)
                 update()
             end,on).tip=area[2].." • "..names[i]
         end
