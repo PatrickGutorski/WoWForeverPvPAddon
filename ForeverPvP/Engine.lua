@@ -618,6 +618,7 @@ local function login()
     ForeverPvPDB=ForeverPvPDB or {version=1,characters={},settings={}}
     P.db=ForeverPvPDB
     P.cfg=P.db.settings
+    if P.cfg.showReputation==nil then P.cfg.showReputation=false end
     P.initPings()
     if P.cfg.bgView==3 then P.cfg.bgView=2 end
     P.guid=read(UnitGUID,"player")

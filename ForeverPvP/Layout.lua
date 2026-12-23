@@ -96,7 +96,7 @@ function L.place(f,i,cfg,hud)
     local p=panels[i]
     f:ClearAllPoints()
     f:SetScale(L.scale(i,cfg))
-    if i==3 and not cfg.worldFree and hud:IsShown() and not cfg.hidden then
+    if i==3 and not cfg.worldFree and hud:IsShown() and (cfg==L.draft or not cfg.hidden) then
         f:SetPoint("TOP",hud,"BOTTOM",0,-4)
     elseif cfg[p.x] and cfg[p.y] then
         f:SetPoint("TOP",UIParent,"CENTER",cfg[p.x],cfg[p.y])
@@ -190,7 +190,7 @@ local function scene()
 end
 
 local width,height=390,440
-local scaleY,positionY=236,278
+local scaleY,positionY=290,332
 local function closePicker()
     L.picker:Hide()
     L.picking=nil
@@ -201,6 +201,75 @@ local function clamp(f,sx,sy)
     local right=math.max(0,(UIParent:GetWidth()/scale-w)/2)
     local top=UIParent:GetHeight()/(2*scale)
     return math.max(-right,math.min(right,sx)),math.min(top,math.max(h-top,sy))
+end
+
+-- All offsets are measured in screen units, even across different panel scales.
+local function root(i)
+    return free(i) and i or 1
+end
+local function bounds(f)
+    local x,y=L.coordinates(f)
+    local scale=f:GetScale()
+    local w,h=f:GetWidth()*scale,f:GetHeight()*scale
+    return x*scale,y*scale-h/2,w,h
+end
+local function touching(a,b)
+    local x,y,w,h=bounds(a)
+    local u,v,r,t=bounds(b)
+    local dx=math.abs(x-u)-(w+r)/2
+    local dy=math.abs(y-v)-(h+t)/2
+    return (math.abs(dx)<.5 and dy<-.5) or (math.abs(dy)<.5 and dx<-.5)
+end
+local function connected(i,solo)
+    local group={[i]={dx=0,dy=0}}
+    if not L.draft.snapPanels or solo then return group end
+    local x,y=L.coordinates(L.frames[i])
+    local scale=L.frames[i]:GetScale()
+    local changed
+    repeat
+        changed=false
+        for j,a in ipairs(L.frames) do
+            if a:IsShown() and group[root(j)] then
+                for k,b in ipairs(L.frames) do
+                    local id=root(k)
+                    if b:IsShown() and not group[id] and touching(a,b) then
+                        local f=L.frames[id]
+                        local u,v=L.coordinates(f)
+                        group[id]={dx=u*f:GetScale()-x*scale,dy=v*f:GetScale()-y*scale}
+                        changed=true
+                    end
+                end
+            end
+        end
+    until not changed
+    return group
+end
+-- Clamp the whole snapped arrangement so followers keep their offsets at edges.
+local function fitGroup(f,x,y,group)
+    local scale=f:GetScale()
+    local left,right,bottom,top=-math.huge,math.huge,-math.huge,math.huge
+    local w,h=UIParent:GetWidth()/2,UIParent:GetHeight()/2
+    for id,offset in pairs(group) do
+        local frame=L.frames[id]
+        local half=frame:GetWidth()*frame:GetScale()/2
+        left=math.max(left,half-w-offset.dx)
+        right=math.min(right,w-half-offset.dx)
+        bottom=math.max(bottom,frame:GetHeight()*frame:GetScale()-h-offset.dy)
+        top=math.min(top,h-offset.dy)
+    end
+    if left<=right then x=math.max(left/scale,math.min(right/scale,x)) end
+    if bottom<=top then y=math.max(bottom/scale,math.min(top/scale,y)) end
+    return x,y
+end
+local function moveGroup(i,x,y,group)
+    local scale=L.frames[i]:GetScale()
+    group=group or connected(i)
+    if L.draft.snapPanels then x,y=fitGroup(L.frames[i],x,y,group) end
+    for id,offset in pairs(group) do
+        local p,f=panels[id],L.frames[id]
+        L.draft[p.x]=(x*scale+offset.dx)/f:GetScale()
+        L.draft[p.y]=(y*scale+offset.dy)/f:GetScale()
+    end
 end
 
 local minScale,maxScale=50,200
@@ -225,10 +294,10 @@ local function finishInput(apply)
         L.draft[panels[L.selected].scale]=panelScale(value)
         return true
     end
-    local f,p=L.frames[L.selected],panels[L.selected]
+    local f=L.frames[L.selected]
     local x,y=L.coordinates(f)
     if key==1 then x=value else y=value end
-    L.draft[p.x],L.draft[p.y]=clamp(f,x,y)
+    moveGroup(L.selected,clamp(f,x,y))
     L.place(f,L.selected,L.draft)
     return true
 end
@@ -301,7 +370,7 @@ local function placement(i,separate)
         local ratio=source:GetScale()/L.scale(i,cfg)
         x,y=x*ratio,y*ratio
         -- Removing inline alerts pulls the attached tracker into the same space.
-        if i==2 and not cfg.worldFree and not cfg.hidden then
+        if i==2 and not cfg.worldFree then
             local gap=(O.hudWidth*ratio+O.announcementWidth)/2+8
             local limit=(UIParent:GetWidth()/L.scale(i,cfg)-O.announcementWidth)/2
             local beside=x+(x>0 and -gap or gap)
@@ -347,32 +416,50 @@ local function controls()
     picker("Map",16,188,maps[L.map][2])
     picker("State",212,162,L.state)
 
-    ui:art("Strip",0,112,width,42,"nav",-4)
+    local tools=112
+    ui:art("Strip",0,tools,width,54,"card",-4)
+    ui:label(16,tools+12,55,30,"Snap to",12,"sub")
+    local active=cfg.snapGrid and 2 or cfg.snapPanels and 3 or 1
+    for n,title in ipairs({"Off","Grid","Panels"}) do
+        choice(72+(n-1)*59,tools+12,56,title,active==n,function()
+            cfg.snapGrid,cfg.snapPanels=n==2,n==3
+            if cfg.snapGrid then cfg.showGrid=true; updateGrid(cfg) end
+        end,n==3 and "Drag touching panels together. Shift-drag to separate." or nil)
+    end
+    ui:label(255,tools+12,76,30,"Show grid",12,cfg.showGrid and "text" or "sub","RIGHT")
+    ui:card(340,tools+18,34,18,cfg.showGrid and "mint" or "track",-3)
+    ui:card(cfg.showGrid and 358 or 343,tools+21,13,12,cfg.showGrid and "bg" or "sub",-2)
+    ui:hit(255,tools+12,119,30,change(function()
+        cfg.showGrid=not cfg.showGrid
+        updateGrid(cfg)
+    end))
+
+    ui:art("Strip",0,166,width,42,"nav",-4)
     for n,panel in ipairs(panels) do
         local x=16+(n-1)*121
         local selected=n==i
         local tint=selected and "mint" or "sub"
-        if selected then ui:art("Strip",x,152,116,2,"mint") end
-        ui:icon(P.UI.panelIcons[n],x+13,126,14,tint)
-        ui:label(x+33,112,79,42,panel.name,14,tint,"CENTER")
-        ui:hit(x,112,116,42,change(function() L.selected=n end))
+        if selected then ui:art("Strip",x,206,116,2,"mint") end
+        ui:icon(P.UI.panelIcons[n],x+13,180,14,tint)
+        ui:label(x+33,166,79,42,panel.name,14,tint,"CENTER")
+        ui:hit(x,166,116,42,change(function() L.selected=n end))
     end
-    ui:label(16,166,100,30,"Placement",13,"text")
+    ui:label(16,220,100,30,"Placement",13,"text")
     if i==1 then
-        ui:label(118,166,256,30,"Independent",13,"sub","RIGHT")
+        ui:label(118,220,256,30,"Independent",13,"sub","RIGHT")
     else
-        choice(118,166,125,i==2 and "Inline" or "Attached",not free(i),function() placement(i,false) end,
+        choice(118,220,125,i==2 and "Inline" or "Attached",not free(i),function() placement(i,false) end,
             i==2 and "Share Battle HUD position and scale" or "Follow the Battle HUD with an independent scale")
-        choice(249,166,125,"Separate",free(i),function() placement(i,true) end,
+        choice(249,220,125,"Separate",free(i),function() placement(i,true) end,
             "Drag this panel independently or resize it from the corner")
     end
-    if not inline then ui:label(16,206,180,24,"SIZE & POSITION",11,"sub") end
+    if not inline then ui:label(16,260,180,24,"SIZE & POSITION",11,"sub") end
     local y=scaleY
     if inline then
         L.scaleSlider:Hide()
-        ui:card(16,208,358,48,"nav")
-        ui:icon("Linked",28,224,16,"mint")
-        ui:label(54,208,312,48,"Inline alerts share Battle HUD size and position.",12,"sub")
+        ui:card(16,262,358,48,"nav")
+        ui:icon("Linked",28,278,16,"mint")
+        ui:label(54,262,312,48,"Inline alerts share Battle HUD size and position.",12,"sub")
     else
         local percent=math.floor(L.scale(i,cfg)*100+.5)
         ui:label(16,y,103,30,"Panel scale",13,"sub")
@@ -386,7 +473,7 @@ local function controls()
     end
     if free(i) then
         local x,y=L.coordinates(L.frames[i])
-        ui:label(204,206,170,24,"Shift-click for ±10",11,"sub","RIGHT")
+        ui:label(204,260,170,24,"Shift-click for ±10",11,"sub","RIGHT")
         for n,axis in ipairs({"X","Y"}) do
             local left=16+(n-1)*136
             ui:card(left,positionY,130,32,"card")
@@ -399,7 +486,7 @@ local function controls()
                 ui:hit(bx,positionY,30,32,change(function()
                     local x,y=L.coordinates(L.frames[i])
                     local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
-                    cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
+                    moveGroup(i,x+(n==1 and delta or 0),y+(n==2 and delta or 0))
                 end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
             end
         end
@@ -408,23 +495,6 @@ local function controls()
         ui:label(22,positionY,200,32,"Follows Battle HUD",13,"sub")
         ui:button(222,positionY,152,32,"Select Battle HUD",change(function() L.selected=1 end))
     end
-    local tools=bottom-116
-    ui:art("Strip",0,tools,width,54,"nav",-4)
-    ui:label(16,tools+12,55,30,"Snap to",12,"sub")
-    local active=cfg.snapGrid and 2 or cfg.snapPanels and 3 or 1
-    for n,title in ipairs({"Off","Grid","Panels"}) do
-        choice(72+(n-1)*59,tools+12,56,title,active==n,function()
-            cfg.snapGrid,cfg.snapPanels=n==2,n==3
-            if cfg.snapGrid then cfg.showGrid=true; updateGrid(cfg) end
-        end)
-    end
-    ui:label(255,tools+12,76,30,"Show grid",12,cfg.showGrid and "text" or "sub","RIGHT")
-    ui:card(340,tools+18,34,18,cfg.showGrid and "mint" or "track",-3)
-    ui:card(cfg.showGrid and 358 or 343,tools+21,13,12,cfg.showGrid and "bg" or "sub",-2)
-    ui:hit(255,tools+12,119,30,change(function()
-        cfg.showGrid=not cfg.showGrid
-        updateGrid(cfg)
-    end))
 
     local footer=bottom-49
     ui:label(16,footer,100,36,"Reset layout",12,"sub")
@@ -479,10 +549,10 @@ local function destination(f)
         local step=gridStep/scale
         sx=math.floor(x/step+.5)*step
         sy=math.floor(y/step+.5)*step
-    elseif cfg.snapPanels then
+    elseif cfg.snapPanels and not L.solo then
         local limit=10/scale
         for i,other in ipairs(L.frames) do
-            if other~=f and other:IsShown() and free(i) then
+            if other:IsShown() and not L.group[root(i)] then
                 local ox,oy=L.coordinates(other)
                 local ratio=other:GetScale()/scale
                 ox,oy=ox*ratio,oy*ratio
@@ -494,6 +564,7 @@ local function destination(f)
             end
         end
     end
+    if cfg.snapPanels then return fitGroup(f,sx,sy,L.group) end
     return clamp(f,sx,sy)
 end
 
@@ -575,7 +646,8 @@ local function interaction(f,i)
     end
     f:SetScript("OnEnter",function()
         if not L.draft then return end
-        if free(i) then move:Show() else link:Show() end
+        move:Show()
+        if not free(i) then link:Show() end
     end)
     f:SetScript("OnLeave",leave)
     f:SetScript("OnHide",leave)
@@ -586,15 +658,22 @@ local function interaction(f,i)
     end)
 end
 
-local function mover(f,i)
-    f.ui=P.UI.canvas(f,true)
-    f.ui.readOnly=true
-    f.ui.hit=function() end
-    f:SetFrameStrata("DIALOG")
-    resizeHandle(f,i)
-    interaction(f,i)
-    f:SetScript("OnDragStart",function()
-        if not free(i) then return end
+local function dragHandle(handle,index)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart",function()
+        if not L.draft or L.moving or L.resizing then return end
+        local i=root(index)
+        local f=L.frames[i]
+        L.solo=L.draft.snapPanels and P.read(IsShiftKeyDown)
+        L.group=connected(i,L.solo)
+        for id,offset in pairs(L.group) do
+            if id~=i then
+                local follower=L.frames[id]
+                local scale=follower:GetScale()
+                follower:ClearAllPoints()
+                follower:SetPoint("TOP",f,"TOP",offset.dx/scale,offset.dy/scale)
+            end
+        end
         f:StartMoving()
         L.moving=i
         if L.draft.snapGrid or L.draft.snapPanels then
@@ -614,16 +693,29 @@ local function mover(f,i)
             f:SetScript("OnUpdate",guide)
         end
     end)
-    f:SetScript("OnDragStop",function()
-        if L.moving~=i then return end
+    handle:SetScript("OnDragStop",function()
+        local i=L.moving
+        if not i or root(index)~=i then return end
+        local f=L.frames[i]
         f:SetScript("OnUpdate",nil)
         L.guide:Hide()
         L.moving=nil
         f:StopMovingOrSizing()
-        local p=panels[i]
-        L.draft[p.x],L.draft[p.y]=destination(f)
+        local x,y=destination(f)
+        moveGroup(i,x,y,L.group)
+        L.group,L.solo=nil,nil
         L.refresh()
     end)
+end
+
+local function mover(f,i)
+    f.ui=P.UI.canvas(f,true)
+    f.ui.readOnly=true
+    f.ui.hit=function() end
+    f:SetFrameStrata("DIALOG")
+    resizeHandle(f,i)
+    interaction(f,i)
+    dragHandle(f,i)
     f:Hide()
 end
 
@@ -720,6 +812,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     L.inline=CreateFrame("Button",nil,L.frames[1])
     L.inline:EnableMouse(true)
     interaction(L.inline,2)
+    dragHandle(L.inline,2)
     L.inline:Hide()
 end
 
@@ -767,7 +860,7 @@ function L.close(save,stayClosed)
         L.frames[L.moving]:SetScript("OnUpdate",nil)
         L.frames[L.moving]:StopMovingOrSizing()
         L.guide:Hide()
-        L.moving=nil
+        L.moving,L.group,L.solo=nil,nil,nil
     end
     if save and not P.read(InCombatLockdown) then
         copyLayout(L.draft,P.cfg)

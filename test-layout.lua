@@ -44,6 +44,7 @@ open("Enable Battle HUD")
 assert(cfg.hidden and has(P.window,"SHOW IN WHEN ENABLED"))
 open("Enable Battle HUD")
 assert(not cfg.hidden)
+assert(cfg.showReputation==false)
 open("Reputation bar")
 open("Edit Battle HUD")
 assert(L.window:IsShown() and not P.window:IsShown() and not P.hud:IsShown())
@@ -96,6 +97,12 @@ L.inline.scripts.OnLeave()
 assert(not L.inline.linkIcon:IsShown())
 L.inline.scripts.OnMouseDown()
 assert(L.selected==2 and has(L.window,"Separate"))
+L.inline.scripts.OnDragStart()
+assert(L.moving==1)
+hud.cx,hud.top=41,95
+L.inline.scripts.OnDragStop()
+assert(L.draft.x==41 and L.draft.y==95 and not L.draft.callX and enemies.x==hud)
+assert(L.selected==2 and not L.moving)
 assert(has(L.window,"Inline alerts share Battle HUD size and position."))
 assert(not has(L.window,"Inside Battle HUD") and not has(L.window,"Select Battle HUD"))
 assert(not has(L.window,"SIZE & POSITION") and not L.scaleSlider:IsShown())
@@ -165,7 +172,11 @@ do
 end
 assert(not has(enemies,"72%"))
 enemies.scripts.OnDragStart()
-assert(not L.moving and not has(L.window,"Reset X/Y"))
+assert(L.moving==1 and not has(L.window,"Reset X/Y"))
+hud.cx,hud.top=130,189
+enemies.scripts.OnDragStop()
+assert(L.draft.x==130 and L.draft.y==189 and not L.draft.worldX and enemies.x==hud)
+assert(L.draft.callX==200 and L.draft.callY==200)
 press("Cancel")
 P.nav[12].action()
 place("Battle Alerts","Inline")
@@ -256,6 +267,14 @@ assert(not L.draft and not P.window:IsShown() and P.hud:IsShown() and not cfg.hi
 P.d.live=live
 cmd("settings")
 -- Simulate dropping calls near the right edge of the HUD, then far away.
+function enemies:GetCenter()
+    if self.x==hud then return hud:GetCenter()*hud.scale/self.scale end
+    return (rawget(self,"cx") or 0)+600/self.scale
+end
+function enemies:GetTop()
+    if self.x==hud then return (hud:GetTop()-hud.height)*hud.scale/self.scale-4 end
+    return (rawget(self,"top") or 0)+400/self.scale
+end
 for _,f in ipairs(L.frames) do
     function f:GetWidth() return self.width end
     function f:GetHeight() return self.height end
@@ -265,6 +284,38 @@ open("Edit Battle Alerts")
 press("Separate")
 press("Grid")
 press("Panels")
+do
+    local ys={}
+    for _,label in ipairs(L.window.ui.pools.text) do
+        if label.visible then ys[label.text]=label.y end
+    end
+    assert(ys["Snap to"]>ys.Alerts and ys["Show grid"]>ys.Battle)
+    local d=L.draft
+    d.worldFree=true
+    d.x,d.y=-200,200
+    d.callScale,d.callX,d.callY=.5,104,400
+    d.worldX,d.worldY=304,200
+    L.refresh()
+    enemies.scripts.OnDragStart()
+    assert(calls.x==enemies and hud.x==enemies)
+    enemies.cx,enemies.top=324,180
+    enemies.scripts.OnDragStop()
+    assert(d.x==-180 and d.y==180 and d.callX==144 and d.callY==360)
+    assert(d.worldX==324 and d.worldY==180)
+    press("Right")
+    assert(d.x==-179.5 and d.callX==145 and d.worldX==324.5)
+    press("Edit X")
+    L.input:SetText("1000")
+    L.input.scripts.OnEnterPressed()
+    assert(d.worldX==416 and d.callX==328 and d.x==-88)
+    IsShiftKeyDown=function() return true end
+    calls.scripts.OnDragStart()
+    IsShiftKeyDown=shift
+    calls.cx,calls.top=100,-350
+    calls.scripts.OnDragStop()
+    assert(d.x==-88 and d.worldX==416 and d.callY==-350)
+    d.worldFree,d.callScale=nil,nil
+end
 for _,scale in ipairs({1,1.2,.8,1.13}) do
     L.draft.scale=scale
     L.draft.x,L.draft.y=-137,217
