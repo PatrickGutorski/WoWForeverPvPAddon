@@ -92,11 +92,6 @@ local function sample(map,state,cfg)
     return m,m.result and 3 or state=="Small" and 1 or state=="Score" and 4 or 2
 end
 
--- Dashboard samples are independent of the editor's draft and live match.
-function L.panelSample(state)
-    return sample(maps[1],state,{separateAnnouncements=true})
-end
-
 -- Dock records are replaced, never mutated, so Cancel preserves the saved layout.
 local defaultsDock={
     [2]={parent=1,side="Right",align="Start",offset=0,gap=4},
@@ -251,15 +246,8 @@ local function scene()
     L.frames[L.selected]:Raise()
 end
 
-local width,height=590,564
-local scaleY,positionY=296,340
-local gapY,offsetY=326,398
-local names={"Battle HUD","Battle Alerts","Threat Tracker"}
-local accent="a7c7ff"
-local function editorHeight()
-    if attached(L.selected,L.draft) then return height end
-    return free(L.selected) and 446 or 370
-end
+local width,height=390,440
+local scaleY,positionY=290,332
 local function closePicker()
     L.picker:Hide()
     L.picking=nil
@@ -282,18 +270,7 @@ local function panelScale(percent)
     return math.max(minScale,math.min(maxScale,math.floor(percent+.5)))/100
 end
 
-local function setSpacing(i,key,value)
-    local d=dock(i,L.draft)
-    local nextDock={parent=d.parent,side=d.side,align=d.align,gap=d.gap,offset=d.offset}
-    -- Keep typed offsets within the screen's span, even at minimum scale.
-    local limit=math.ceil(math.max(UIParent:GetWidth(),UIParent:GetHeight())*100/minScale)
-    local low,high=-limit,limit
-    if key=="gap" then low,high=0,64 end
-    nextDock[key]=math.max(low,math.min(high,math.floor(value+.5)))
-    L.draft[panels[i].dock]=nextDock
-end
-
--- The same edit box handles coordinates, scale and attachment spacing.
+-- Share the edit box between coordinates and the scale percentage.
 local function finishInput(apply)
     local key=L.editKey
     if not key then return end
@@ -308,10 +285,6 @@ local function finishInput(apply)
     if not value then return end
     if key=="scale" then
         L.draft[panels[L.selected].scale]=panelScale(value)
-        return true
-    end
-    if key=="gap" or key=="offset" then
-        setSpacing(L.selected,key,value)
         return true
     end
     local f=L.frames[L.selected]
@@ -330,22 +303,54 @@ local function editValue(n)
     L.editKey=n
     field:ClearAllPoints()
     if n=="scale" then
-        field:SetSize(86,32)
-        field:SetPoint("TOPLEFT",488,-scaleY)
+        field:SetPoint("TOPLEFT",301,-scaleY)
         L.originalText=string.format("%.0f",L.scale(L.selected,L.draft)*100)
-    elseif n=="gap" or n=="offset" then
-        field:SetSize(136,32)
-        field:SetPoint("TOPLEFT",404,n=="gap" and -gapY or -offsetY)
-        L.originalText=tostring(dock(L.selected,L.draft)[n])
     else
-        field:SetSize(136,32)
-        field:SetPoint("TOPLEFT",50+(n-1)*216,-positionY)
+        field:SetPoint("TOPLEFT",46+(n-1)*136,-positionY)
         L.originalText=string.format("%.0f",n==1 and x or y)
     end
     field:SetText(L.originalText)
     field:Show()
     field:SetFocus()
     field:HighlightText()
+end
+
+-- The two-column state list fits within the editor even at minimum UI scale.
+local function openPicker(key)
+    if finishInput(true) then L.refresh() end
+    local f=L.picker
+    if key==L.picking then closePicker(); return end
+    L.picking=key
+    local map=key=="Map"
+    local values=map and maps or states
+    local cols=map and 1 or 2
+    local rows=math.ceil(#values/cols)
+    local w=map and 188 or 358
+    f:SetSize(w,rows*29+10)
+    local ui=f.ui
+    ui:begin()
+    ui:art("Strip",0,0,w,rows*29+10,"track",-7)
+    ui:art("Strip",1,1,w-2,rows*29+8,"nav",-6)
+    for n,v in ipairs(values) do
+        local name=map and v[2] or v
+        local active=map and L.map==n or not map and L.state==name
+        local span=(w-10)/cols
+        local x,y=5+math.floor((n-1)/rows)*span,5+(n-1)%rows*29
+        if active then
+            ui:card(x,y,span,29,"active")
+            ui:icon("Check",x+span-22,y+8,13,"mint")
+        end
+        ui:label(x+9,y,span-33,29,name,12,active and "mint" or "text")
+        ui:hit(x,y,span,29,function()
+            if map then
+                L.map=n
+                if L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
+            else L.state=name end
+            L.refresh()
+        end)
+    end
+    ui:finish()
+    f:Show()
 end
 
 local function canParent(i,id)
@@ -370,58 +375,6 @@ local function setDock(i,id,side,alignment,offset,gap)
     end
     L.draft[panels[i].dock]={parent=id,side=side,align=alignment,offset=offset,gap=gap}
 end
-
--- Anchor each list under its own field, within the editor's bounds.
-local function openPicker(key)
-    if finishInput(true) then L.refresh() end
-    local f=L.picker
-    if key==L.picking then closePicker(); return end
-    L.picking=key
-    local map,target=key=="Map",key=="Attach to"
-    local i=L.selected
-    local values=map and maps or target and {1,5-i} or states
-    local cols=key=="State" and 2 or 1
-    local rows=math.ceil(#values/cols)
-    local w=map and 188 or target and 434 or 358
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT",map and 122 or target and 140 or 216,target and -288 or -46)
-    f:SetSize(w,rows*29+10)
-    local ui=f.ui
-    ui:begin()
-    ui:art("Strip",0,0,w,rows*29+10,"track",-7)
-    ui:art("Strip",1,1,w-2,rows*29+8,"nav",-6)
-    for n,v in ipairs(values) do
-        local name=map and v[2] or target and names[v] or v
-        local active=map and L.map==n or target and parent(i,L.draft)==v or key=="State" and L.state==name
-        local disabled=target and not canParent(i,v)
-        local span=(w-10)/cols
-        local x,y=5+math.floor((n-1)/rows)*span,5+(n-1)%rows*29
-        if active then
-            ui:card(x,y,span,29,"active")
-            ui:icon("Check",x+span-22,y+8,13,"mint")
-        end
-        ui:label(x+9,y,span-33,29,name,12,disabled and "dim" or active and "mint" or "text")
-        if disabled then
-            ui:icon("Lock",x+span-22,y+8,13,"dim")
-            ui:hit(x,y,span,29,nil,v==2 and not L.draft.separateAnnouncements
-                and "Inline alerts cannot host another panel." or "This would create a circular attachment.")
-        else
-            ui:hit(x,y,span,29,function()
-                if map then
-                    L.map=n
-                    if L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
-                elseif target then
-                    local d=dock(i,L.draft)
-                    if parent(i,L.draft)~=v then setDock(i,v,d.side,d.align,0,d.gap) end
-                else L.state=name end
-                L.refresh()
-            end)
-        end
-    end
-    ui:finish()
-    f:Show()
-end
-
 local slide
 local function placement(i,mode)
     local cfg,p=L.draft,panels[i]
@@ -458,297 +411,177 @@ local function placement(i,mode)
     end
 end
 
-local presets={
-    {name="Flank",alerts="Right",threats="Bottom",target=1,
-        tip="Alerts on the right, Threats below Battle.",
-        boxes={{5,2,35,19},{43,2,22,12},{9,24,27,8}}},
-    {name="Stack",alerts="Bottom",threats="Bottom",target=2,
-        tip="Battle, Alerts and Threats in a single column.",
-        boxes={{16,0,38,12},{20,15,30,7},{16,25,38,8}}},
-    {name="Split",alerts="Left",threats="Right",target=1,
-        tip="Alerts on the left, Threats on the right.",
-        boxes={{21,6,28,21},{0,6,18,14},{52,6,18,14}}},
-}
-local function presetDock(id,side)
-    return {parent=id,side=side,align=vertical(side) and "Start" or "Center",gap=4,offset=0}
-end
-local function matches(cfg,i,id,side)
-    local d=dock(i,cfg)
-    return attached(i,cfg) and parent(i,cfg)==id and d.side==side
-        and d.align==(vertical(side) and "Start" or "Center") and d.gap==4 and d.offset==0
-end
-
--- Measure the intended footprint, since WoW can clamp a child against the screen
--- before GetCenter reflects its full distance from the parent.
-local function fitPreset(preset)
-    local hud,calls,tracker=unpack(L.frames)
-    local hw=hud:GetWidth()/2
-    local left,right,bottom=hw,hw,hud:GetHeight()
-    if preset.alerts=="Left" then
-        left=left+4+calls:GetWidth()
-        right=right+4+tracker:GetWidth()
-        bottom=math.max(bottom,calls:GetHeight(),tracker:GetHeight())
-    elseif preset.alerts=="Right" then
-        right=right+4+calls:GetWidth()
-        bottom=math.max(bottom+4+tracker:GetHeight(),calls:GetHeight())
-    else
-        bottom=bottom+8+calls:GetHeight()+tracker:GetHeight()
-    end
-    local w,h=UIParent:GetWidth()/(2*hud:GetScale()),UIParent:GetHeight()/(2*hud:GetScale())
-    local x,y=L.coordinates(hud)
-    local sx,sy=x,y
-    if left+right<=w*2 then sx=math.max(left-w,math.min(w-right,x)) end
-    if bottom<=h*2 then sy=math.max(bottom-h,math.min(h,y)) end
-    if x~=sx or y~=sy then
-        setPosition(1,sx,sy)
-        L.place(hud,1,L.draft)
-    end
-end
-
-local function picker(ui,key,x,y,w,value)
-    ui:card(x,y,w,32,"raised")
-    ui:label(x+10,y,w-32,32,value,12)
-    ui:icon("Right",x+w-20,y+10,12,accent):SetTexCoord(0,1,1,1,0,0,1,0)
-    ui:hit(x,y,w,32,function() openPicker(key) end,key)
-end
-
-local function header(ui,cfg,change)
-    ui:art("Strip",0,0,width,56,"nav",-6)
-    ui:icon("Move",16,20,16,accent)
-    ui:label(40,12,80,32,"Edit HUD",16,"text","LEFT",true)
-    picker(ui,"Map",122,12,154,maps[L.map][2])
-    picker(ui,"State",284,12,130,L.state)
-    ui:card(422,12,120,32,"card")
-    ui:label(431,12,81,32,"Snap to grid",12)
-    local tint=cfg.snapGrid and accent or "track"
-    ui:art("Disc",508,21,14,14,tint)
-    ui:art("Strip",515,21,12,14,tint)
-    ui:art("Disc",520,21,14,14,tint)
-    ui:art("Disc",cfg.snapGrid and 522 or 510,23,10,10,cfg.snapGrid and "bg" or "text",2)
-    ui:hit(422,12,120,32,change(function()
-        cfg.snapGrid=not cfg.snapGrid
-        updateGrid(cfg)
-    end),cfg.snapGrid and "Disable grid snapping" or "Enable grid snapping")
-    ui:card(550,12,32,32,"card")
-    ui:icon("Close",558,20,16,"text")
-    ui:hit(550,12,32,32,function() L.close(false) end,"Close without saving")
-end
-
-local function quickLayouts(ui,cfg)
-    ui:label(16,60,130,20,"QUICK LAYOUTS",11,"sub")
-    ui:art("Strip",128,70,446,1,"track")
-    for n,preset in ipairs(presets) do
-        local x=16+(n-1)*189
-        local selected=matches(cfg,2,1,preset.alerts) and matches(cfg,3,preset.target,preset.threats)
-        local tint=selected and "mint" or "sub"
-        ui:card(x,84,180,62,selected and "active" or "card")
-        if selected then ui:icon("Check",x+157,91,14,tint) end
-        for k,r in ipairs(preset.boxes) do
-            local bx,by=x+55+r[1],89+r[2]
-            ui:art("Strip",bx,by,r[3],r[4],tint,0,k==1 and .35 or .10)
-            outline(ui,bx,by,r[3],r[4],tint)
-            ui:art("Strip",bx+3,by+3,math.floor(r[3]/2),1,tint)
-        end
-        ui:label(x,123,180,20,preset.name,13,tint,"CENTER")
-        ui:hit(x,84,180,62,function()
-            finishInput(true)
-            L.confirmReset=nil
-            cfg.separateAnnouncements,cfg.callAttached,cfg.worldFree=true,true,false
-            cfg.callDock=presetDock(1,preset.alerts)
-            cfg.worldDock=presetDock(preset.target,preset.threats)
-            L.refresh(preset)
-        end,preset.tip)
-    end
-end
-
-local function tabs(ui,i,change)
-    ui:art("Strip",0,156,width,42,"nav",-4)
-    for n,panel in ipairs(panels) do
-        local x=16+(n-1)*186
-        local tint=n==i and "mint" or "sub"
-        if n==i then ui:art("Strip",x,196,186,2,"mint") end
-        ui:icon(P.UI.panelIcons[n],x+50,170,14,tint)
-        ui:label(x+73,156,110,42,panel.name,14,tint)
-        ui:hit(x,156,186,42,change(function() L.selected=n end))
-    end
-end
-
--- The three anchors on each side map directly to WoW's Start/Center/End.
-local alongVertical={Start="Top",Center="Center",End="Bottom"}
-local alongHorizontal={Start="Left",Center="Center",End="Right"}
-local function direction(side,align)
-    return (vertical(side) and alongVertical or alongHorizontal)[align]
-end
-local function anchorMap(ui,i,id,d,change)
-    ui:label(16,298,145,22,"Anchor point",13)
-    ui:label(162,298,184,22,d.side.."  •  "..direction(d.side,d.align),12,"mint","RIGHT")
-    ui:card(16,326,330,144,"nav")
-    ui:card(52,356,258,84,"raised")
-    ui:icon(P.UI.panelIcons[id],114,378,16,"sub")
-    ui:label(140,374,154,24,names[id],14)
-    ui:label(56,402,250,20,"Slide along an edge or pull away.",12,"sub","CENTER")
-    local occupied
-    for _,side in ipairs(sides) do
-        local v=vertical(side)
-        local allowed=validSide(i,id,side)
-        if not allowed then
-            local other=5-i
-            if parent(other,L.draft)==i then
-                occupied=side.." blocked by linked "..panels[other].name
-            else
-                occupied=side.." used by "..panels[id==1 and other or 1].name
-            end
-        end
-        for n,a in ipairs(alignments) do
-            local x=v and (side=="Left" and 16 or 310) or 52+(n-1)*86
-            local y=v and 356+(n-1)*28 or (side=="Top" and 326 or 440)
-            local w,h=v and 36 or 86,v and 28 or 30
-            local cx,cy=x+w/2,y+h/2
-            if allowed then
-                local selected=side==d.side and a==d.align
-                local tint=selected and "mint" or "sub"
-                if selected then ui:art("Disc",cx-9,cy-9,18,18,tint,0) end
-                ui:art("Disc",cx-7,cy-7,14,14,selected and "nav" or tint,1)
-                ui:art("Disc",cx-5,cy-5,10,10,selected and tint or "nav",2)
-                ui:hit(x,y,w,h,change(function()
-                    setDock(i,id,side,a,0,dock(i,L.draft).gap)
-                end),side.." edge, "..direction(side,a))
-            else
-                ui:icon("Lock",cx-7,cy-7,14,"dim")
-                ui:hit(x,y,w,h,nil,occupied)
-            end
-        end
-    end
-    if occupied then ui:icon("Lock",16,477,12,"sub") end
-    ui:label(occupied and 34 or 16,473,310,20,occupied or "Choose a point along any edge.",12,"sub")
-end
-
-local function spacing(ui,i,d,change)
-    for _,key in ipairs({"gap","offset"}) do
-        local y=key=="gap" and gapY or offsetY
-        local name=key=="gap" and "Gap" or "Offset"
-        ui:label(370,y-26,204,22,name,12,"sub")
-        ui:card(370,y,204,32,"raised")
-        ui:label(404,y,136,32,d[key],13,"text","CENTER")
-        ui:hit(404,y,136,32,function() editValue(key) end,"Edit "..name)
-        for _,sign in ipairs({-1,1}) do
-            local x=sign==1 and 540 or 370
-            ui:icon(sign==1 and "Plus" or "Minus",x+10,y+9,14,"mint")
-            ui:hit(x,y,34,32,change(function()
-                local delta=sign*(P.read(IsShiftKeyDown) and 10 or 1)
-                setSpacing(i,key,dock(i,L.draft)[key]+delta)
-            end),(sign==1 and "Increase " or "Decrease ")..name)
-        end
-    end
-    ui:label(370,443,204,20,"Shift-click for ±10",12,"sub")
-end
-
-local function sizeAndPosition(ui,i,cfg,change)
-    ui:label(16,260,180,24,"SIZE & POSITION",11,"sub")
-    ui:label(360,260,214,24,"Shift-click for ±10",11,"sub","RIGHT")
-    local percent=math.floor(L.scale(i,cfg)*100+.5)
-    ui:label(16,scaleY,110,32,"Panel scale",13,"sub")
-    L.scaleSlider.syncing=true
-    L.scaleSlider:SetValue(percent)
-    L.scaleSlider.syncing=false
-    L.scaleSlider:Show()
-    ui:card(488,scaleY,86,32,"raised")
-    ui:label(488,scaleY,86,32,percent.."%",13,"mint","CENTER")
-    ui:hit(488,scaleY,86,32,function() editValue("scale") end,"Edit scale (50–200%)")
-    local x,y=L.coordinates(L.frames[i])
-    for n,axis in ipairs({"X","Y"}) do
-        local left=16+(n-1)*216
-        ui:card(left,positionY,204,32,"card")
-        ui:label(left+34,positionY,136,32,string.format("%s  %.0f",axis,n==1 and x or y),13,"text","CENTER")
-        ui:hit(left+34,positionY,136,32,function() editValue(n) end,"Edit "..axis)
-        for _,sign in ipairs({-1,1}) do
-            local bx=left+(sign==1 and 170 or 0)
-            ui:icon(sign==1 and "Plus" or "Minus",bx+10,positionY+9,14,"mint")
-            ui:hit(bx,positionY,34,32,change(function()
-                local sx,sy=L.coordinates(L.frames[i])
-                local delta=sign*(P.read(IsShiftKeyDown) and 10 or 1)
-                setPosition(i,sx+(n==1 and delta or 0),sy+(n==2 and delta or 0))
-            end),n==1 and (sign==1 and "Right" or "Left") or (sign==1 and "Up" or "Down"))
-        end
-    end
-    ui:button(448,positionY,126,32,"Reset X/Y",change(function() setPosition(i,nil,nil) end)).tip="Reset position"
-end
-
-local function footer(ui,cfg,bottom,change)
-    local y=bottom-48
-    ui:art("Strip",0,y-12,width,1,"track")
-    if L.confirmReset then
-        ui:label(16,y,300,36,"Reset all three panels and the grid?",13)
-        ui:button(348,y,100,36,"Back",change())
-        ui:button(458,y,116,36,"Reset all",change(function()
-            copyLayout({},cfg)
-            cfg.snapGrid=false
-            cfg.hudScale,cfg.callScale,cfg.worldScale=1,1,1
-            updateGrid(cfg)
-        end),true)
-        return
-    end
-    ui:icon("Reset",16,y+11,14,"sub")
-    ui:label(38,y,88,36,"Reset all",13,"sub")
-    ui:hit(16,y,110,36,change(function() L.confirmReset=true end),"Reset placement, positions, scales and grid")
-    ui:button(348,y,100,36,"Cancel",function() L.close(false) end)
-    ui:card(458,y,116,36,accent)
-    ui:icon("Check",487,y+11,14,"bg")
-    ui:label(509,y,60,36,"Save",13,"bg")
-    ui:hit(458,y,116,36,function() L.close(true) end)
-end
-
 local function controls()
     closePicker()
     local ui,cfg,i=L.window.ui,L.draft,L.selected
+    local p=panels[i]
+    ui:begin()
     local function change(fn)
-        return function()
-            finishInput(true)
-            L.confirmReset=nil
-            if fn then fn() end
-            L.refresh()
-        end
+        return function() finishInput(true); fn(); L.refresh() end
     end
     local linked=not free(i)
     local anchored=attached(i,cfg)
-    local bottom=editorHeight()
+    local advanced=anchored and L.advanced==i
+    local bottom=advanced and 520 or anchored and 408 or linked and height-54 or height
     L.window:SetSize(width,bottom)
-    ui:begin()
-    header(ui,cfg,change)
-    quickLayouts(ui,cfg)
-    tabs(ui,i,change)
+    local function choice(x,y,w,title,selected,fn,tip)
+        ui:card(x,y,w,30,selected and "active" or "card",-3)
+        ui:label(x,y,w,30,title,13,selected and "mint" or "sub","CENTER")
+        ui:hit(x,y,w,30,change(fn),tip)
+    end
+
+    local scene=L.match and O.scene(L.match.map) or O.scene(maps[L.map][2])
+    ui:art(scene,0,0,width,112,"white",-7)
+    ui:art("Strip",0,0,width,112,"bg",-6,.72):SetTexCoord(.25,.75,.25,.75)
+    ui:icon("Settings",17,14,18,"mint")
+    ui:label(44,5,220,36,"Edit HUD",18,"text","LEFT",true)
+    ui:icon("Close",351,15,16,"text")
+    ui:hit(343,7,32,32,function() L.close(false) end,"Close without saving")
+    ui:label(16,43,188,20,"Preview map",12,"sub")
+    ui:label(212,43,162,20,"Preview state",12,"sub")
+    local function picker(key,x,w,value)
+        ui:card(x,66,w,34,"raised")
+        ui:label(x+10,66,w-36,34,value,13)
+        ui:icon("Right",x+w-22,77,12,"mint"):SetTexCoord(0,1,1,1,0,0,1,0)
+        ui:hit(x,66,w,34,function() openPicker(key) end,key)
+    end
+    picker("Map",16,188,maps[L.map][2])
+    picker("State",212,162,L.state)
+
+    local tools=112
+    ui:art("Strip",0,tools,width,54,"card",-4)
+    ui:label(16,tools+12,90,30,"Snap to",13,"text")
+    for n,title in ipairs({"Off","Grid"}) do
+        local grid=n==2
+        choice(110+(n-1)*132,tools+12,128,title,grid==cfg.snapGrid,function()
+            cfg.snapGrid=grid
+            updateGrid(cfg)
+        end)
+    end
+
+    ui:art("Strip",0,166,width,42,"nav",-4)
+    for n,panel in ipairs(panels) do
+        local x=16+(n-1)*121
+        local selected=n==i
+        local tint=selected and "mint" or "sub"
+        if selected then ui:art("Strip",x,206,116,2,"mint") end
+        ui:icon(P.UI.panelIcons[n],x+13,180,14,tint)
+        ui:label(x+33,166,79,42,panel.name,14,tint,"CENTER")
+        ui:hit(x,166,116,42,change(function() L.selected=n end))
+    end
+    ui:label(16,220,90,30,"Placement",13,"text")
     if i==1 then
-        ui:icon("Move",16,220,16,"mint")
-        ui:label(42,212,532,32,"Drag Battle to move its group. Resize from the bottom right.",13,"sub")
+        ui:label(118,220,256,30,"Independent",13,"sub","RIGHT")
     else
-        ui:label(16,212,120,32,"Placement",13,"sub")
         local modes=i==2 and {"Inline","Attached","Separate"} or {"Attached","Separate"}
-        local span=(434+4)/#modes
+        local span=264/#modes
         for n,mode in ipairs(modes) do
-            local x=140+(n-1)*span
-            local selected=mode==(anchored and "Attached" or linked and "Inline" or "Separate")
-            ui:card(x,212,span-4,32,selected and "active" or "card")
-            ui:label(x,212,span-4,32,mode,13,selected and "mint" or "sub","CENTER")
-            ui:hit(x,212,span-4,32,change(function() placement(i,mode) end))
+            choice(110+(n-1)*span,220,span-4,mode,mode==(anchored and "Attached" or linked and "Inline" or "Separate"),
+                function() placement(i,mode) end)
         end
     end
     if linked then
         L.scaleSlider:Hide()
         if anchored then
-            local d,id=dock(i,cfg),parent(i,cfg)
-            ui:label(16,254,120,32,"Attach to",13,"sub")
-            picker(ui,"Attach to",140,254,434,names[id])
-            anchorMap(ui,i,id,d,change)
-            spacing(ui,i,d,change)
+            local d=dock(i,cfg)
+            local id=parent(i,cfg)
+            ui:label(16,261,90,28,"Attach to",12,"sub")
+            for n,target in ipairs({1,5-i}) do
+                local x=110+(n-1)*132
+                local name=target==1 and "Battle HUD" or target==2 and "Battle Alerts" or "Threat Tracker"
+                if canParent(i,target) then
+                    choice(x,261,128,name,id==target,function()
+                        if id~=target then setDock(i,target,d.side,d.align,0,d.gap) end
+                    end)
+                else
+                    ui:label(x,261,128,30,name,13,"dim","CENTER")
+                    ui:hit(x,261,128,30,nil,"Choose a separate panel to avoid a circular attachment.")
+                end
+            end
+            ui:label(16,296,358,22,"Drag along an edge to slide. Pull away to detach.",12,"sub")
+            local summary=d.side.."  •  "..d.align.."  •  Gap "..d.gap
+            ui:label(16,318,222,26,summary,12,"text")
+            ui:button(240,318,134,26,advanced and "Hide options" or "Position options",change(function()
+                L.advanced=not advanced and i or nil
+            end))
+            if advanced then
+                for n,side in ipairs(sides) do
+                    local x=16+(n-1)*90
+                    if validSide(i,id,side) then
+                        choice(x,351,86,side,d.side==side,function() setDock(i,id,side,d.align,0,d.gap) end)
+                    else
+                        ui:label(x,351,86,30,side,13,"dim","CENTER")
+                        ui:hit(x,351,86,30,nil,"This edge is occupied.")
+                    end
+                end
+                for n,a in ipairs(alignments) do
+                    choice(16+(n-1)*120,386,116,a,d.align==a,function() setDock(i,id,d.side,a,0,d.gap) end)
+                end
+                for n,key in ipairs({"Offset","Gap"}) do
+                    local x=16+(n-1)*182
+                    ui:label(x,422,112,30,key.."  "..(n==1 and d.offset or d.gap),12,"text")
+                    for _,sign in ipairs({-1,1}) do
+                        local bx=x+(sign==1 and 144 or 110)
+                        ui:card(bx,422,30,30,"raised")
+                        ui:icon(sign==1 and "Plus" or "Minus",bx+9,431,12,"mint")
+                        ui:hit(bx,422,30,30,change(function()
+                            local delta=sign*(P.read(IsShiftKeyDown) and 10 or 1)
+                            local off=n==1 and d.offset+delta or d.offset
+                            local gap=n==2 and math.min(64,math.max(0,d.gap+delta)) or d.gap
+                            setDock(i,id,d.side,d.align,off,gap)
+                        end),(sign==1 and "Increase " or "Decrease ")..key)
+                    end
+                end
+            end
         else
-            ui:card(16,254,558,44,"nav")
-            ui:icon("Linked",28,268,16,"mint")
-            ui:label(54,254,505,44,"Inline alerts share Battle HUD size and position.",13,"sub")
+            ui:card(16,262,358,48,"nav")
+            ui:icon("Linked",28,278,16,"mint")
+            ui:label(54,262,312,48,"Inline alerts share Battle HUD size and position.",12,"sub")
         end
     else
-        sizeAndPosition(ui,i,cfg,change)
+        ui:label(16,260,180,24,"SIZE & POSITION",11,"sub")
+        local y=scaleY
+        local percent=math.floor(L.scale(i,cfg)*100+.5)
+        ui:label(16,y,103,30,"Panel scale",13,"sub")
+        L.scaleSlider.syncing=true
+        L.scaleSlider:SetValue(percent)
+        L.scaleSlider.syncing=false
+        L.scaleSlider:Show()
+        ui:card(301,y,70,30,"raised")
+        ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
+        ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
+
+        local x,y=L.coordinates(L.frames[i])
+        ui:label(204,260,170,24,"Shift-click for ±10",11,"sub","RIGHT")
+        for n,axis in ipairs({"X","Y"}) do
+            local left=16+(n-1)*136
+            ui:card(left,positionY,130,32,"card")
+            ui:label(left+30,positionY,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
+            ui:hit(left+30,positionY,70,32,function() editValue(n) end,"Edit "..axis)
+            for _,d in ipairs({-1,1}) do
+                local bx=left+(d==1 and 100 or 0)
+                ui:card(bx,positionY,30,32,"raised")
+                ui:icon(d==1 and "Plus" or "Minus",bx+9,positionY+10,12,"mint")
+                ui:hit(bx,positionY,30,32,change(function()
+                    local x,y=L.coordinates(L.frames[i])
+                    local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
+                    setPosition(i,x+(n==1 and delta or 0),y+(n==2 and delta or 0))
+                end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
+            end
+        end
+        ui:button(288,positionY,86,32,"Reset X/Y",change(function() cfg[p.x],cfg[p.y]=nil,nil end)).tip="Reset position"
     end
-    footer(ui,cfg,bottom,change)
+
+    local footer=bottom-49
+    ui:label(16,footer,100,36,"Reset layout",12,"sub")
+    ui:hit(16,footer,100,36,change(function()
+        copyLayout({},cfg)
+        cfg.snapGrid=false
+        cfg.hudScale,cfg.callScale,cfg.worldScale=1,1,1
+        updateGrid(cfg)
+    end),"Reset placement, positions, scales, grid and snapping for all panels. Save to apply.")
+    ui:button(152,footer,100,36,"Cancel",function() L.close(false) end)
+    ui:button(260,footer,114,36,"Save",function() L.close(true) end,true)
     ui:finish()
 end
 
@@ -761,9 +594,8 @@ function L.update()
     end
 end
 
-function L.refresh(preset)
+function L.refresh()
     scene()
-    if preset then fitPreset(preset) end
     controls()
 end
 
@@ -1041,7 +873,9 @@ local function dragHandle(handle,index)
 end
 
 local function mover(f,i)
-    f.ui=P.UI.sampleCanvas(f)
+    f.ui=P.UI.canvas(f,true)
+    f.ui.readOnly=true
+    f.ui.hit=function() end
     f:SetFrameStrata("DIALOG")
     local border=CreateFrame("Frame",nil,f)
     border:SetAllPoints(f)
@@ -1074,8 +908,8 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local slider=CreateFrame("Slider",nil,f)
     L.scaleSlider=slider
     slider:SetOrientation("HORIZONTAL")
-    slider:SetPoint("TOPLEFT",140,-scaleY)
-    slider:SetSize(328,32)
+    slider:SetPoint("TOPLEFT",128,-scaleY)
+    slider:SetSize(162,30)
     slider:SetFrameLevel(f:GetFrameLevel()+4)
     slider:SetMinMaxValues(minScale,maxScale)
     slider:SetValueStep(1)
@@ -1083,7 +917,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     slider:EnableMouse(true)
     local track=slider:CreateTexture(nil,"BACKGROUND")
     track:SetPoint("CENTER")
-    track:SetSize(326,4)
+    track:SetSize(160,4)
     track:SetColorTexture(.15,.23,.33,1)
     local thumb=slider:CreateTexture(nil,"ARTWORK")
     thumb:SetSize(10,18)
@@ -1098,6 +932,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local input=CreateFrame("EditBox",nil,f)
     L.input=input
     input:SetAutoFocus(false)
+    input:SetSize(70,32)
     input:SetFrameLevel(f:GetFrameLevel()+5)
     input:SetFontObject(GameFontHighlight)
     input:SetJustifyH("CENTER")
@@ -1109,8 +944,6 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     input:SetScript("OnEscapePressed",function() finishInput(false) end)
     input:SetScript("OnTabPressed",function()
         if L.editKey=="scale" then finishInput(true); L.refresh()
-        elseif L.editKey=="gap" then editValue("offset")
-        elseif L.editKey=="offset" then editValue("gap")
         else editValue(3-L.editKey) end
     end)
     input:SetScript("OnEditFocusLost",function()
@@ -1123,6 +956,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     f:RegisterEvent("PLAYER_REGEN_DISABLED")
     f:SetScript("OnEvent",function() if L.draft then L.close(false,true) end end)
     L.picker=CreateFrame("Frame",nil,f)
+    L.picker:SetPoint("TOPLEFT",16,-104)
     L.picker:SetFrameLevel(f:GetFrameLevel()+10)
     L.picker:EnableMouse(true)
     L.picker.ui=P.UI.canvas(L.picker,true)
@@ -1174,7 +1008,7 @@ function L.open(i)
     -- The retired Panels mode takes precedence in older mixed saves.
     L.draft.snapGrid=P.cfg.snapGrid==true and not P.cfg.snapPanels
     L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
-    L.confirmReset=nil
+    L.advanced=nil
     L.selected=i or 1
     P.window:Hide()
     P.world.menu:Hide()
@@ -1185,8 +1019,8 @@ function L.open(i)
     P.announcementPanel:Hide()
     P.world.panel:Hide()
     L.window:ClearAllPoints()
-    L.window:SetPoint("TOP",UIParent,"CENTER",0,editorHeight()/2)
-    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/height,(UIParent:GetWidth()-16)/width))
+    L.window:SetPoint("TOP",UIParent,"CENTER",0,height/2)
+    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/520,(UIParent:GetWidth()-16)/width))
     updateGrid(L.draft)
     L.window:Show()
     L.refresh()

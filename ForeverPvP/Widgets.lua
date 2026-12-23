@@ -32,13 +32,6 @@ end
 function UI.canvas(f,square)
     return setmetatable({frame=f,pools={},square=square}, {__index=UI})
 end
--- Gameplay samples share the real panel renderers without clickable targets.
-function UI.sampleCanvas(f)
-    local ui=UI.canvas(f,true)
-    ui.readOnly=true
-    ui.hit=function() end
-    return ui
-end
 -- Each canvas grows to the largest view visited, then reuses regions on refresh.
 local function nextRegion(self,key,make)
     local pool=self.pools[key]

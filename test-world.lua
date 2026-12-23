@@ -151,10 +151,8 @@ end
 P.nav[13].action()
 assert(hasSetting("Track encounters") and not hasSetting("Visible rows"))
 assert(hasSetting("Threat Tracker"))
-click(P.window.ui,"Warnings")
-assert(hasSetting("Stealth warnings") and not hasSetting("Stealth sound"))
-click(P.window.ui,"Sounds")
-assert(hasSetting("Stealth sound") and not hasSetting("Stealth warnings"))
+click(P.window.ui,"Enemy alerts")
+assert(hasSetting("Stealth warnings") and hasSetting("Stealth sound"))
 do
     local ui=P.window.ui
     local labels,icons={},0

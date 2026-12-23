@@ -812,15 +812,23 @@ local mapFilter,gear
 local G={}
 G.tools={name="Tools",banner="Frost",icon="Ledger",note="Export matches, start a new session or review diagnostics."}
 G.settingsGroups={
-    {name="Battle HUD",panel=1,banner="Basin",icon=UI.panelIcons[1],
-        samples={"Small","Score","Objectives"},sample="Objectives"},
-    {name="Battle Alerts",panel=2,banner="Watch",icon=UI.panelIcons[2],sections={"Panel","Ping sounds"}},
-    {name="Threat Tracker",panel=3,banner="Pines",icon=UI.panelIcons[3],
-        samples={"Nearby","Empty"},sample="Nearby",sections={"Panel","Tracking","Warnings","Sounds"}},
+    {name="Battle HUD",panel=1,banner="Basin",icon=UI.panelIcons[1],note="Choose what appears on your HUD and where it is visible."},
+    {name="Battle Alerts",panel=2,banner="Watch",icon=UI.panelIcons[2],sections={
+        {name="Panel",note="Choose where alerts appear and how they fit into the HUD."},
+        {name="Ping sounds",note="Choose which updates play a ping and adjust the volume."},
+    }},
+    {name="Threat Tracker",panel=3,banner="Pines",icon=UI.panelIcons[3],sections={
+        {name="Panel",note="Set the row limit, enemy filter and visibility by area."},
+        {name="Tracking",note="Manage encounter history and click targeting."},
+        {name="Enemy alerts",note="Choose which enemy warnings and sounds you receive."},
+    }},
     {name="Equipment",banner="Dusk",icon="Gear",note="Choose what to compare and which filters to keep."},
     G.tools,
 }
 local view={world=1,result=1,team=1,settings=G.settingsGroups[1]}
+function G.settingsSection(group)
+    return group.selected or (group.sections and group.sections[1]) or group
+end
 local sidebarWidth=204
 local navWidth=sidebarWidth-20
 local railX=sidebarWidth+14
@@ -1780,235 +1788,97 @@ end
 local function worldPage()
     P.world.dashboard(c,X,W,character(),list,G.banner,stamp,view.world)
 end
--- Only the selected tab and sample state live on the page. Panel preferences
--- still apply immediately, independently of the Edit HUD layout draft.
-function G.segmented(x,y,w,items,selected,selectItem)
-    local step=(w+4)/#items
-    for i,item in ipairs(items) do
-        local left=x+(i-1)*step
-        local active=item==selected
-        c:card(left,y,step-4,32,active and "active" or "raised",-3)
-        c:label(left,y,step-4,32,tostring(item),13,active and "mint" or "sub","CENTER")
-        c:hit(left,y,step-4,32,function()
-            selectItem(item)
-            P.refresh()
-        end,tostring(item))
-    end
-end
-
-function G.panelPreview(group,w,h,enabled)
-    c:card(X,124,w,h,"dark")
-    c:label(X+18,136,188,32,enabled and "SAMPLE PREVIEW" or "SAMPLE  •  DISABLED",12,"sub")
-    if group.samples then
-        local width=#group.samples*96
-        G.segmented(X+w-16-width,136,width,group.samples,group.sample,function(state) group.sample=state end)
-    end
-    local f=P.window.panelSample
-    local ui=f.ui
-    ui:begin()
-    local width,height=O.hudWidth
-    if group.panel==1 then
-        local match,mode=L.panelSample(group.sample)
-        height=drawHUD(ui,match,mode,P.cfg)
-    elseif group.panel==2 then
-        width=O.announcementWidth
-        height=drawCalls(ui,L.panelSample("Battle Alerts"))
-    else
-        height=P.world.drawSample(ui,P.cfg,group.sample=="Empty")
-    end
-    -- Fit the tallest sample without changing the player's chosen HUD scale.
-    local scale=math.min((h-68)/height,(w-48)/width,1.3)
-    local x,y=X+(w-width*scale)/2,176+(h-68-height*scale)/2
-    c:card(x-1,y-1,width*scale+2,height*scale+2,"track",-4)
-    ui:card(0,0,width,height,"bg",-8)
-    f:SetScale(scale)
-    f:SetSize(width,height)
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT",x/scale,-y/scale)
-    ui:finish()
-    f:Show()
-end
-
-function G.panelSwitch(x,y,on,locked)
-    c:card(x,y,38,20,on and (locked and "dim" or "mint") or "track",-2)
-    c:card(x+(on and 21 or 3),y+3,14,14,on and "bg" or "sub",-1)
-end
-
-function G.visibility(group,x,w,enabled,count)
-    local current=L.area()
-    local icons={"Maps","Bunker","Season","Ruins","Players"}
-    c:card(x,124,w,508)
-    x,w=x+20,w-40
-    c:label(x,140,w-70,30,enabled and "SHOW IN" or "SHOW IN WHEN ENABLED",13,"mint")
-    c:label(x+w-70,140,70,30,count.." / "..#L.areas,14,"sub","RIGHT")
-    for n,area in ipairs(L.areas) do
-        local id,y=area[1],180+(n-1)*78
-        local on=L.enabled(group.panel,id)
-        c:art("Strip",x,y,w,1,"track")
-        c:icon(icons[n],x+4,y+29,20,on and "mint" or "dim")
-        c:label(x+40,y,w-166,78,area[2],15,on and "text" or "sub")
-        if current==id then
-            c:card(x+w-118,y+26,74,26,"active",-3)
-            c:label(x+w-118,y+26,74,26,"Current",12,"mint","CENTER")
-        end
-        c:card(x+w-24,y+28,22,22,on and "mint" or "dim",-3)
-        if on then c:icon("Check",x+w-20,y+32,14,"bg")
-        else c:card(x+w-22,y+30,18,18,"card",-2) end
-        c:hit(x-8,y+1,w+16,77,function()
-            L.toggleArea(P.cfg,group.panel,id)
-            P.render()
-            P.refresh()
-        end,area[2].." • "..group.name)
-    end
-    c:art("Strip",x,570,w,1,"track")
-    c:label(x,574,w,54,enabled and "Area changes apply across characters." or "Enable this panel to use these area choices.",13,"sub")
-end
-
-function G.pingControls(x,y,w)
+function G.pingControls()
     local f=P.window
     local slider=f.pingSlider
-    local span=w-294
     if not slider then
         slider=CreateFrame("Slider",nil,f.body)
         f.pingSlider=slider
         slider:SetOrientation("HORIZONTAL")
-        slider:SetSize(span,24)
-        slider:SetPoint("TOPLEFT",x+123,-y-5)
+        slider:SetSize(380,24)
+        slider:SetPoint("TOPLEFT",X+225,-350)
         slider:SetMinMaxValues(0,100)
         slider:SetValueStep(25)
         slider:SetObeyStepOnDrag(true)
         slider:EnableMouse(true)
-        box(slider,0,-10,span,4,.2,.29,.4,1)
+        box(slider,0,-10,380,4,.2,.29,.4,1)
         local thumb=slider:CreateTexture(nil,"ARTWORK")
         thumb:SetSize(12,21)
         thumb:SetColorTexture(.38,.91,.76,1)
         slider:SetThumbTexture(thumb)
         slider:SetScript("OnValueChanged",function(self,v)
             local level=math.floor(v/25+.5)*25
-            local silent=P.cfg.pingVolume==0
             P.cfg.pingVolume=level
             self.caption:SetText(level.."%")
-            if silent~=(level==0) then P.render(); P.refresh() end
         end)
     end
-    c:label(x,y,116,34,"Ping volume",14)
-    slider.caption=c:label(x+w-160,y,52,34,(P.cfg.pingVolume or 100).."%",14,"mint","RIGHT")
+    c:card(X,340,W,45)
+    c:label(X+16,340,205,45,"Ping volume",14)
+    slider.caption=c:label(X+W-95,340,75,45,(P.cfg.pingVolume or 100).."%",14,"mint","RIGHT")
     slider:SetValue(P.cfg.pingVolume or 100)
     slider:Show()
-    if P.cfg.pingVolume==0 then
-        c:label(x+w-84,y,84,34,"Muted",13,"dim","CENTER")
-    else
-        G.playButton(x+w-84,y+1,84,"ping",P.playPingSample,"Play ping")
-    end
-end
-
-function G.panelOptions(group,w,y)
-    local cfg=P.cfg
-    c:card(X,y,w,632-y)
-    local x=X+18
-    w=w-36
-    local section=group.selected or "Panel"
-    if group.sections then
-        G.segmented(x,y+12,w,group.sections,section,function(name) group.selected=name end)
-    else
-        c:label(x,y+12,w,32,"DISPLAY",13,"mint")
-    end
-    local function row(top,h,title,desc,value,change,sound)
-        local action=change and function() change(); P.render(); P.refresh() end
-        local toggle=value=="On" or value=="Off"
-        local limit=w-(sound and 194 or toggle and 94 or 142)
-        local center=top+h/2
-        c:label(x,center-(desc and 20 or 11),limit,22,title,14,toggle and not action and "dim" or "text")
-        if desc then c:label(x,center+2,limit,19,desc,12,"sub") end
-        if toggle then
-            local on=value=="On"
-            c:label(x+w-88,center-11,38,22,value,13,not action and "dim" or on and "mint" or "sub","RIGHT")
-            G.panelSwitch(x+w-38,center-10,on,not action)
-            if sound then
-                G.playButton(x+w-186,center-15,84,sound,function() P.world.play(sound) end,"Play "..title)
-                if action then
-                    c:hit(x,top,limit,h,action,title)
-                    c:hit(x+w-96,top,96,h,action,title)
-                end
-            elseif action then c:hit(x,top,w,h,action,title) end
-        elseif action then
-            c:button(x+w-106,center-15,106,31,value,action).tip=title
-        else
-            c:label(x+w-140,center-12,140,24,value,14,"mint","RIGHT")
-        end
-    end
-    local function switch(top,h,title,desc,key)
-        row(top,h,title,desc,cfg[key] and "On" or "Off",function() cfg[key]=not cfg[key] end)
-    end
-    local top=y+50
-    if group.panel==1 then
-        switch(top,60,"Reputation bar","Show faction progress, rep gained and rep per hour.","showReputation")
-        c:art("Strip",x,top+66,w,1,"track")
-        row(top+72,60,"Last battleground view","Switch views in battle to remember your choice.",L.views[cfg.bgView] or "Objectives")
-    elseif section=="Ping sounds" then
-        local muted=P.announcementsMuted()
-        row(top,54,"Ping sound",muted and "Muted. Turn on to resume pings." or "Play selected pings during battle.",
-            muted and "Off" or "On",P.toggleAnnouncementAudio)
-        switch(top+56,44,"Player calls",nil,"playerPing")
-        switch(top+100,44,"Game objective updates",nil,"gamePing")
-        c:art("Strip",x,top+150,w,1,"track")
-        G.pingControls(x,top+166,w)
-    elseif group.panel==2 then
-        local style=not cfg.separateAnnouncements and "Inline" or cfg.callAttached and "Attached" or "Separate"
-        local parent=cfg.callDock and cfg.callDock.parent==3 and "Threat Tracker" or "Battle HUD"
-        local desc=style=="Inline" and "Inside the Battle HUD." or style=="Attached" and "Linked to "..parent.."." or "Alerts use their own panel."
-        row(top,64,"In battlegrounds",desc,style)
-        row(top+66,64,"Outside battle","Alerts use their own panel.","Separate")
-        c:art("Strip",x,top+139,w,1,"track")
-        c:label(x,top+151,w,24,"Change placement in Edit HUD.",13,"sub")
-        c:label(x,top+175,w,24,"The panel and ping sounds have separate switches.",13,"sub")
-    elseif section=="Panel" then
-        c:label(x,top+4,150,32,"Visible rows",14)
-        G.segmented(x+160,top+4,w-160,{4,6,8,10},cfg.worldRows or 8,function(n) cfg.worldRows=n; P.render() end)
-        switch(top+45,50,"Kill on Sight only","Also show stealth warnings when enabled.","onlyKos")
-        switch(top+96,42,"Hide when empty",nil,"worldHideEmpty")
-    else
-        local options=P.world.settings(section)
-        for i,o in ipairs(options) do
-            row(top+(i-1)*46,46,o[2],o[3],o[4],o[5],o[6])
-        end
-        if section=="Tracking" and #options==2 then
-            c:icon("Check",x,top+108,15,"mint")
-            c:label(x+24,top+101,w-24,28,"Enemy nameplates enabled.",13,"sub")
-        end
-    end
 end
 
 function G.panelSettings(group)
     local cfg,i=P.cfg,group.panel
-    local enabled=({not cfg.hidden,cfg.showAnnouncements~=false,cfg.nearby~=false})[i]
-    local count=0
-    for _,area in ipairs(L.areas) do
-        if L.enabled(i,area[1]) then count=count+1 end
+    local current=L.area()
+    local function action(fn)
+        return function() fn(); P.render(); P.refresh() end
     end
-    local status=not enabled and "Area choices kept while disabled." or count==0 and "Hidden in all areas"
-        or fmt("Visible in %d of %d areas",count,#L.areas)
-    c:label(X+82,62,470,26,status,13,"sub")
-    local x=X+W-164
-    c:card(x,40,144,42,"bg",-3)
-    c:label(x+8,40,78,42,enabled and "Enabled" or "Disabled",14,enabled and "mint" or "sub","CENTER")
-    G.panelSwitch(x+94,51,enabled)
-    c:hit(x,40,144,42,function()
+    local function switch(x,y,w,title,on,fn,tip)
+        c:label(x,y,w-96,42,title,14,"text")
+        c:label(x+w-92,y,42,42,on and "On" or "Off",13,on and "mint" or "sub","RIGHT")
+        c:card(x+w-38,y+12,38,19,on and "mint" or "track",-3)
+        c:card(x+w-(on and 16 or 35),y+15,13,13,on and "bg" or "sub",-2)
+        c:hit(x,y,w,42,action(fn),tip or title)
+    end
+    local function choices(y,title,values,selected,key)
+        c:label(X+20,y,144,36,title,14)
+        local span=300/#values
+        for n,v in ipairs(values) do
+            c:button(X+164+(n-1)*span,y,span-5,36,v[1],action(function()
+                cfg[key]=v[2]
+            end),selected==v[2]).tip=v[1]
+        end
+    end
+    local enabled=({not cfg.hidden,cfg.showAnnouncements~=false,cfg.nearby~=false})[i]
+    c:card(X,124,480,322)
+    c:icon(group.icon,X+20,143,16,"mint")
+    c:label(X+46,139,414,24,"PANEL",12,"mint")
+    switch(X+20,170,440,"Enable "..group.name,enabled,function()
         if i==1 then cfg.hidden=enabled
         elseif i==2 then cfg.showAnnouncements=not enabled
         else cfg.nearby=not enabled end
-        P.render()
-        P.refresh()
-    end,"Enable "..group.name)
-    local width,top=512,i==2 and 364 or 434
-    G.panelPreview(group,width,top-136,enabled)
-    G.panelOptions(group,width,top)
-    G.visibility(group,X+width+16,W-width-16,enabled,count)
+    end)
+    c:art("Strip",X+20,223,440,1,"track")
+    if i==1 then
+        switch(X+20,237,440,"Reputation bar",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
+        c:label(X+20,287,440,24,"Show faction progress, rep gained and rep per hour.",13,"sub")
+        c:label(X+20,350,260,24,"Last battleground view",14)
+        c:label(X+284,350,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
+        c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
+    elseif i==2 then
+        c:label(X+20,239,440,28,"Alert placement",14)
+        c:label(X+20,272,440,24,"Choose Inline, Attached or Separate in Edit HUD.",13,"sub")
+        c:label(X+20,300,440,24,"Outside battlegrounds, alerts use a separate panel.",13,"sub")
+    else
+        choices(240,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
+        switch(X+20,292,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
+        switch(X+20,346,440,"Hide when empty",cfg.worldHideEmpty,function() cfg.worldHideEmpty=not cfg.worldHideEmpty end)
+    end
+    local right=X+496
+    c:card(right,124,W-496,322)
+    c:label(right+20,139,400,24,enabled and "SHOW IN" or "SHOW IN WHEN ENABLED",12,"mint")
+    for n,area in ipairs(L.areas) do
+        local id=area[1]
+        switch(right+20,170+(n-1)*52,W-536,area[2]..(current==id and "   •   Current" or ""),
+            L.enabled(i,id),function() L.toggleArea(cfg,i,id) end,area[2].." • "..group.name)
+    end
 end
 
 -- Store feedback by sound, since dashboard redraws reuse button frames.
 G.previewPress={}
-function G.playButton(x,y,w,key,play,tip)
+function G.playButton(x,y,w,key,play)
     local down=G.previewPress[key]
     local mid=x+w/2
     c:card(x,y,w,31,down and "mint" or "raised",-3)
@@ -2025,24 +1895,37 @@ function G.playButton(x,y,w,key,play,tip)
             if P.window:IsShown() and page==11 then P.refresh() end
         end)
     end
-    c:hit(x,y,w,31,press,tip)
+    c:hit(x,y,w,31,press)
+    return press
 end
 local function settings()
     local group=view.settings
+    local section=G.settingsSection(group)
+    local title=group.sections and group.name.."  •  "..section.name or group.name
     c:card(X,14,W,94,"dark",-7)
     c:art(group.banner,X+W-376,14,376,94,"white",-6)
     c:art("MapFade",X+W-376,14,152,94,"dark",-5):SetTexCoord(1,0,0,1)
     c:badge(group.icon,X+18,37,48,"mint")
-    c:label(X+82,29,470,32,group.name,20)
-    if group.panel then return G.panelSettings(group) end
-    c:label(X+82,62,470,26,group.note,13,"sub")
+    c:label(X+82,29,470,32,title,20)
+    c:label(X+82,62,470,26,section.note,13,"sub")
+    if group.panel and (not group.sections or section.name=="Panel") then return G.panelSettings(group) end
     local options={}
-    if group==G.tools then
+    if group.panel==3 then
+        options=P.world.settings(section.name)
+    elseif group==G.tools then
         options={
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
             {"Ledger","Diagnostics",fmt("%d of 60 summaries saved  •  %d unavailable game events",
                 #P.d.performance,#P.unavailable),"Open report",G.diagnostics},
+        }
+    elseif section.name=="Ping sounds" then
+        G.pingControls()
+        options={
+            {UI.panelIcons[2],"Player calls","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
+            {"Maps","Game objective updates","Ping for assaults, captures, defenses and flag updates.",P.cfg.gamePing and "On" or "Off",function() P.cfg.gamePing=not P.cfg.gamePing end},
+            {UI.panelIcons[2],"Ping sound","Mute or unmute alert pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
+            {UI.panelIcons[2],"Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
         }
     elseif group.name=="Equipment" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
@@ -2066,7 +1949,14 @@ local function settings()
             c:label(x-42,top,34,19,o[4],13,on and "mint" or "sub","RIGHT")
             c:card(x,top,38,19,on and "mint" or "track",-3)
             c:card(x+(on and 22 or 3),top+3,13,13,on and "bg" or "sub",-2)
-            c:hit(X,y,W,49,action)
+            if o[6] then
+                c:hit(X,y,W-204,49,action)
+                G.playButton(X+W-200,y+9,84,o[6],function() P.world.play(o[6]) end)
+                c:hit(X+W-112,y,112,49,action)
+            else c:hit(X,y,W,49,action) end
+        elseif o[5]==P.playPingSample then
+            local press=G.playButton(X+W-162,y+9,144,"ping",o[5])
+            c:hit(X,y,W-164,49,press)
         elseif action then
             c:hit(X,y,W-164,49,action)
             c:button(X+W-162,y+9,144,31,o[4],action)
@@ -2624,10 +2514,7 @@ function P.refresh()
         P.world.edit,P.world.filter=nil,nil
     end
     if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
-    P.window.panelSample:Hide()
-    if P.window.pingSlider and (gear or page~=11 or view.settings.selected~="Ping sounds") then
-        P.window.pingSlider:Hide()
-    end
+    if P.window.pingSlider then P.window.pingSlider:Hide() end
     displayed=source()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
@@ -2641,12 +2528,16 @@ function P.refresh()
         c:label(22,y-26,84,20,title,11,"dim")
         c:art("Strip",108,y-16,sidebarWidth-130,1,"track")
     end
-    local rowHeight=32
+    local rowHeight,childHeight=32,26
     local y=98
-    local function navigation(index,name,icon,active,action,tip)
+    local function navigation(index,name,icon,active,action,tip,expandable)
         if active then G.selection(10,y,navWidth,rowHeight) end
         c:icon(icon,24,y+7,18,active and "mint" or "sub")
-        c:label(54,y,navWidth-48,rowHeight,name,14,active and "text" or "sub")
+        c:label(54,y,navWidth-(expandable and 68 or 48),rowHeight,name,14,active and "text" or "sub")
+        if expandable then
+            local arrow=c:icon("Right",176,y+10,12,active and "mint" or "dim")
+            if active then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
+        end
         nav[index]=c:hit(10,y,navWidth,rowHeight,action,tip)
         y=y+rowHeight
     end
@@ -2663,7 +2554,21 @@ function P.refresh()
         navigation(10+i,group.name,group.icon,active,function()
             view.settings=group
             show(11)
-        end,group.name)
+        end,group.name,group.sections)
+        if active and group.sections then
+            c:art("Strip",33,y,1,#group.sections*childHeight,"track")
+            for _,section in ipairs(group.sections) do
+                local selected=section==G.settingsSection(group)
+                if selected then c:art("Disc",30,y+10,7,7,"mint") end
+                c:label(54,y,132,childHeight,section.name,13,selected and "mint" or "sub")
+                c:hit(42,y,152,childHeight,function()
+                    group.selected=section
+                    offset=0
+                    P.refresh()
+                end,section.name)
+                y=y+childHeight
+            end
+        end
     end
     c:button(14,594,navWidth-8,38,"Edit HUD",function() L.open(page==11 and view.settings.panel or 1) end,true).tip="Edit HUD"
 
@@ -2831,10 +2736,6 @@ function P.setup()
     body:SetPoint("TOPLEFT",0,-profileHeight)
     body:SetSize(dashboardWidth,642)
     f.body=body
-    f.panelSample=CreateFrame("Frame",nil,body)
-    f.panelSample.ui=UI.sampleCanvas(f.panelSample)
-    f.panelSample.ui.compact=true
-    f.panelSample:Hide()
     P.world.setup(panel,fixedPanel)
     L.setup(panel,drawHUD,drawCalls,openTeams)
     f.profileUI=UI.canvas(f,true)

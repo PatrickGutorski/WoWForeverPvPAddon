@@ -176,112 +176,61 @@ cmd("settings")
 do
     P.pressEditor=assert(loadfile("test-layout.lua"))(P,cmd)
 end
--- Panel settings stay in the dashboard. Tabs, switches and samples must
--- leave the sidebar and the live panel state alone until a setting changes.
+-- Only the active settings group expands. Every header keeps the same
+-- icon and two lines of text clear of the landscape and has no tab hits.
 do
-    local ui,sample=P.window.ui,P.window.panelSample
-    local function has(canvas,title)
-        for _,label in ipairs(canvas.pools.text) do
-            if label.visible and label.text==title then return true end
-        end
-    end
-    local function checkSettings(title,art,icon,panel)
+    local ui=P.window.ui
+    local function checkSettings(title,art,icon,children)
         local banner,badge
         for _,t in ipairs(ui.pools.tex) do
             if t.visible and t.y==-14 and t.texturePath:find(art..".tga",1,true) then banner=t end
             if t.visible and t.x>=228 and t.y>=-108 and t.texturePath:find(icon..".tga",1,true) then badge=t end
         end
         assert(badge and banner and banner.width==4*banner.height,title)
-        local lines,master,bottom,areas=0,0,0,0
+        local lines,child=0,0
         for _,label in ipairs(ui.pools.text) do
             if label.visible and label.x>=228 and label.y>=-108 then
-                if label.x>=banner.x then
-                    assert(panel and (label.text=="Enabled" or label.text=="Disabled"))
-                else
-                    lines=lines+1
-                    assert(label.x>=badge.x+badge.width and label.x+label.width<=banner.x,label.text)
-                    if lines==1 then assert(label.text==title,label.text) end
-                end
+                lines=lines+1
+                assert(label.x>=badge.x+badge.width and label.x+label.width<=banner.x,label.text)
+                if lines==1 then assert(label.text==title,label.text) end
             end
         end
+        local bottom=0
         for _,hit in ipairs(ui.pools.hits) do
             if hit.visible and hit.x<204 then
-                assert(hit.x<30 and -hit.y>=bottom and -hit.y+hit.height<=642,title)
+                assert(-hit.y>=bottom and -hit.y+hit.height<=642,title)
                 bottom=-hit.y+hit.height
-            elseif hit.visible and -hit.y<108 then
-                assert(hit.tip=="Enable "..title and hit.x>=banner.x)
-                master=master+1
-            elseif hit.visible and type(hit.tip)=="string" and hit.tip:find(" • "..title,1,true) then
-                areas=areas+1
+                if hit.x>30 then
+                    child=child+1
+                    assert(hit.tip==children[child],title)
+                end
+            elseif hit.visible then
+                assert(-hit.y>=108,title)
             end
         end
-        assert(lines==2 and master==(panel and 1 or 0) and areas==(panel and 5 or 0),title)
-        assert(sample:IsShown()==(panel~=nil) and not P.layout.draft and P.window:IsShown())
-        if panel then
-            assert(sample.ui.readOnly and not sample.ui.pools.hits)
-            assert(sample.scale>=.85 and -sample.y*sample.scale>=176)
-            assert((sample.height-sample.y)*sample.scale<=(panel==2 and 336 or 406)+.01)
-        end
+        assert(lines==2 and child==#children,title)
     end
+    local alerts={"Panel","Ping sounds"}
+    local threats={"Panel","Tracking","Enemy alerts"}
     P.nav[11].action()
-    checkSettings("Battle HUD","Basin","BattleHUD",1)
-    local view,bgView,live=P.view,P.cfg.bgView,P.d.live
-    local heights={}
-    for i,name in ipairs({"Small","Score","Objectives"}) do
-        P.setting(name)
-        heights[i]=sample.height
-        assert(has(sample.ui,"Arathi Basin") and P.view==view and P.cfg.bgView==bgView and P.d.live==live)
-    end
-    assert(heights[1]<heights[2] and heights[2]<heights[3])
-    P.setting("Reputation bar")
-    assert(has(sample.ui,"4,200 / 12,000") and has(sample.ui,"+275 rep") and has(sample.ui,"1,219/h"))
-    checkSettings("Battle HUD","Basin","BattleHUD",1)
-    P.setting("Reputation bar")
+    checkSettings("Battle HUD","Basin","BattleHUD",{})
     P.nav[12].action()
-    checkSettings("Battle Alerts","Watch","BattleAlerts",2)
-    assert(has(ui,"In battlegrounds") and has(sample.ui,"Battle Alerts"))
+    checkSettings("Battle Alerts  •  Panel","Watch","BattleAlerts",alerts)
     P.setting("Ping sounds")
-    checkSettings("Battle Alerts","Watch","BattleAlerts",2)
-    assert(P.window.pingSlider:IsShown())
+    checkSettings("Battle Alerts  •  Ping sounds","Watch","BattleAlerts",alerts)
     P.nav[13].action()
-    assert(not P.window.pingSlider:IsShown())
-    checkSettings("Threat Tracker","Pines","ThreatTracker",3)
-    assert(has(sample.ui,"Shadowfang"))
-    P.setting("Empty")
-    assert(has(sample.ui,"No enemies detected"))
-    P.setting("Hide when empty")
-    assert(has(sample.ui,"Hidden until an enemy appears"))
-    P.setting("Hide when empty")
-    P.setting("Nearby")
-    local rows=P.cfg.worldRows
-    P.setting("10")
-    assert(has(sample.ui,"Oakheart"))
-    checkSettings("Threat Tracker","Pines","ThreatTracker",3)
-    P.setting("4")
-    assert(not has(sample.ui,"Oakheart"))
-    P.cfg.worldRows=rows
-    P.setting("Warnings")
-    assert(has(sample.ui,"Vanish"))
-    P.setting("Stealth warnings")
-    assert(not has(sample.ui,"Vanish") and has(ui,"Enable stealth warnings first."))
-    P.setting("Sounds")
-    assert(has(ui,"Enable stealth warnings first."))
-    for _,hit in ipairs(ui.pools.hits) do assert(not hit.visible or hit.tip~="Stealth sound") end
-    P.setting("Warnings")
-    P.setting("Stealth warnings")
-    assert(has(sample.ui,"Vanish"))
-    for _,name in ipairs({"Tracking","Warnings","Sounds","Panel"}) do
+    checkSettings("Threat Tracker  •  Panel","Pines","ThreatTracker",threats)
+    for _,name in ipairs({"Tracking","Enemy alerts","Panel"}) do
         P.setting(name)
-        checkSettings("Threat Tracker","Pines","ThreatTracker",3)
+        checkSettings("Threat Tracker  •  "..name,"Pines","ThreatTracker",threats)
     end
     P.nav[12].action()
-    assert(has(ui,"Ping volume") and P.window.pingSlider:IsShown())
+    checkSettings("Battle Alerts  •  Ping sounds","Watch","BattleAlerts",alerts)
     P.setting("Panel")
-    assert(not P.window.pingSlider:IsShown())
     P.nav[14].action()
-    checkSettings("Equipment","Dusk","Gear")
+    checkSettings("Equipment","Dusk","Gear",{})
     P.nav[15].action()
-    checkSettings("Tools","Frost","Ledger")
+    checkSettings("Tools","Frost","Ledger",{})
     P.nav[11].action()
 end
 toggleUI()
@@ -2124,7 +2073,12 @@ do
 end
 do
     cmd("settings")
-    local click=P.setting
+    local function click(tip,x,y)
+        for _,h in ipairs(P.window.ui.pools.hits) do
+            if h.visible and (tip and h.tip==tip or h.x==x and h.y==y) then h.action(); return end
+        end
+        error("Missing settings control "..tostring(tip))
+    end
     click("Battle Alerts")
     click("Ping sounds")
     do
@@ -2134,6 +2088,10 @@ do
             assert(channel=="SFX" and path:find("Media\\Pings\\",1,true))
             played[#played+1]=path:match("([^\\]+)$")
             return true
+        end
+        local function press(title)
+            local label=buttons[title]
+            click(nil,label.x-58,label.y+4)
         end
         local cfg=P.cfg
         assert(P.announcementsMuted())
@@ -2147,19 +2105,19 @@ do
         P.objectives.report(m,"ST 3 incoming","Scout")
         P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
         assert(#played==1 and played[1]=="50.ogg")
-        click("Game objective updates")
+        press("Game objective updates")
         for i=1,2 do P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_NEUTRAL","The battle has begun!") end
         assert(#played==2)
-        click("Ping sound")
+        press("Ping sound")
         P.objectives.report(m,"Farm 3 incoming","Scout")
         assert(#played==2 and P.announcementsMuted())
-        click("Ping sound")
+        press("Ping sound")
         local slider=P.window.pingSlider
         for _,n in ipairs({25,50,75,100}) do
             slider.scripts.OnValueChanged(slider,n)
             local after,reset=C_Timer.After
             C_Timer.After=function(delay,fn) assert(delay==.4); reset=fn end
-            click("Play ping")
+            press("Play ping")
             C_Timer.After=after
             assert(buttons.Play.rgb=="0b1220")
             reset()
@@ -2167,10 +2125,6 @@ do
             assert(played[#played]==n..(n==100 and ".wav" or ".ogg"))
         end
         slider.scripts.OnValueChanged(slider,0)
-        assert(buttons.Muted.visible and P.announcementsMuted())
-        for _,h in ipairs(P.window.ui.pools.hits) do
-            assert(not h.visible or h.tip~="Play ping")
-        end
         P.objectives.report(m,"Farm 3 incoming","Scout")
         assert(#played==6)
         P.toggleAnnouncementAudio()

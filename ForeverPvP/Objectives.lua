@@ -1356,12 +1356,6 @@ function O.draw(c,m,y,scoreOnly)
         y=valley(c,m,y)
         return O.inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
     end
-    -- Keep the dashboard's Arathi Basin sample legible with one friendly,
-    -- one contested and one enemy base below the score.
-    if c.compact and scene=="Basin" then
-        for i=1,5,2 do y=nodeRow(c,m,m.nodes[i],y,symbol(scene,i),true) end
-        return y
-    end
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i),resource)
     end

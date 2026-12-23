@@ -52,7 +52,7 @@ local function press(title,top)
     for _,label in ipairs(ui.pools.text) do
         if label.visible and label.text==title and (not top or label.y==-top) then
             for _,hit in ipairs(ui.pools.hits) do
-                if hit.visible and label.y<=hit.y and label.y>hit.y-hit.height and label.x>=hit.x and label.x<hit.x+hit.width then
+                if hit.visible and hit.y==label.y and label.x>=hit.x and label.x<hit.x+hit.width then
                     hit.action()
                     return
                 end
@@ -110,9 +110,9 @@ for _,icon in ipairs({"BattleHUD","BattleAlerts","ThreatTracker"}) do
         assert(found,"Missing panel icon "..icon)
     end
 end
-press("Enable grid snapping")
+press("Grid")
 assert(L.grid:IsShown())
-press("Disable grid snapping")
+press("Off")
 assert(not L.grid:IsShown())
 assert(not has(L.window,"Reputation") and not has(L.window,"Visibility"))
 for _,size in ipairs({1.2,.8,1}) do
@@ -326,14 +326,14 @@ cmd("settings")
 P.nav[12].action()
 openEditor(2)
 press("Separate")
-press("Enable grid snapping")
-press("Disable grid snapping")
+press("Grid")
+press("Off")
 do
     local ys={}
     for _,label in ipairs(L.window.ui.pools.text) do
         if label.visible then ys[label.text]=label.y end
     end
-    assert(ys["Snap to grid"]>ys.Alerts and ys.Flank>ys.Battle and not ys["Show grid"] and not ys.Panels)
+    assert(ys["Snap to"]>ys.Alerts and ys.Grid>ys.Battle and not ys["Show grid"] and not ys.Panels)
     local d=L.draft
     d.worldFree=true
     d.x,d.y=-200,200
@@ -360,7 +360,9 @@ do
     assert(d.x==-200 and d.worldX==324 and d.callY==398)
     press("Attached")
     assert(calls.x==hud and d.callAttached and not has(L.window,"Start"))
-    press("Right edge, Top")
+    press("Position options")
+    press("Right")
+    press("Start")
     press("Increase Gap")
     press("Increase Offset")
     assert(calls.anchor=="TOPLEFT" and calls.y=="TOPRIGHT" and calls.dx==5 and calls.dy==-1)
@@ -372,7 +374,6 @@ do
     assert(d.x==-200 and d.y==200 and d.callDock.offset==24 and calls.x==hud)
     press("Threats")
     press("Attached")
-    press("Attach to")
     press("Battle Alerts")
     assert(enemies.x==calls)
     hud.scripts.OnDragStart()
@@ -382,9 +383,7 @@ do
     assert(d.x==-120 and d.y==220 and calls.x==hud and enemies.x==calls)
     assert(not calls.groupOutline:IsShown())
     press("Alerts")
-    press("Attach to")
-    assert(has(L.picker,"Threat Tracker","839bb9"))
-    L.window.scripts.OnMouseDown()
+    assert(has(L.window,"Threat Tracker","839bb9"))
     calls.scripts.OnDragStart()
     calls.cx,calls.top=-445,220
     calls.scripts.OnDragStop()
@@ -419,7 +418,7 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
     assert(not L.guide:IsShown())
     calls.scripts.OnDragStop()
     assert(math.abs(L.draft.callX-188)<.001 and math.abs(L.draft.callY-214)<.001)
-    press("Enable grid snapping")
+    press("Grid")
     assert(L.draft.snapGrid and L.grid:IsShown())
     drop(301,-71)
     local left=(L.draft.callX-calls.width/2)*scale
@@ -429,12 +428,12 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
     drop(-600/scale+calls.width/2,400/scale)
     assert(math.abs((L.draft.callX-calls.width/2)*scale+576)<.001)
     assert(math.abs(L.draft.callY*scale-384)<.001)
-    press("Disable grid snapping")
+    press("Off")
 end
 press("Cancel")
 assert(not cfg.snapGrid and not cfg.snapPanels and not cfg.showGrid)
 cmd("edit")
-press("Enable grid snapping")
+press("Grid")
 for _,tab in ipairs({"Alerts","Threats","Battle"}) do
     press(tab)
     assert(L.grid:IsShown() and L.draft.snapGrid and not L.draft.snapPanels)
@@ -443,13 +442,13 @@ press("Save")
 cfg.showGrid=false
 cmd("edit")
 assert(L.grid:IsShown() and L.draft.snapGrid)
-press("Disable grid snapping")
+press("Off")
 assert(not L.grid:IsShown() and not L.draft.snapGrid)
 press("Cancel")
 assert(cfg.snapGrid)
 cfg.snapGrid,cfg.snapPanels,cfg.showGrid=true,true,true
 cmd("edit")
-assert(L.window.cx==0 and L.window.top==L.window.height/2 and not L.grid:IsShown() and not L.draft.snapGrid)
+assert(L.window.cx==0 and L.window.top==220 and not L.grid:IsShown() and not L.draft.snapGrid)
 press("Edit X")
 L.input:SetText("-123")
 L.input.scripts.OnTabPressed()
@@ -470,7 +469,7 @@ press("Save")
 assert(cfg.x==-123 and cfg.y==101 and not cfg.snapGrid and cfg.showGrid==nil and cfg.snapPanels==nil)
 cmd("edit")
 press("Reset position")
-assert(not L.draft.snapGrid)
+press("Off")
 press("Save")
 cfg.visibility={raid={[1]=false,[3]=true}}
 P.nav[11].action()
@@ -511,9 +510,9 @@ do
     assert(not has(L.window,"SIZE & POSITION") and not has(L.window,"Select Battle HUD"))
     assert(not L.scaleSlider:IsShown() and not enemies.grip:IsShown())
     assert(enemies.scale==hud.scale and enemies.x==hud)
-    local attachedHeight=L.window.height
+    local compact=L.window.height
     press("Separate")
-    assert(L.window.height<attachedHeight and L.scaleSlider:IsShown() and enemies.grip:IsShown())
+    assert(L.window.height>compact and L.scaleSlider:IsShown() and enemies.grip:IsShown())
     enemies.grip.scripts.OnDragStart()
     cx,cy=cx-enemies.width*.16,cy+enemies.height*.16
     enemies.grip.scripts.OnUpdate()
@@ -561,9 +560,7 @@ assert(L.draft.callX==savedX and L.draft.callY==savedY)
 press("Threats")
 press("Separate")
 assert(not cfg.worldFree and L.draft.worldFree and enemies.scale==.8)
-press("Reset all")
-assert(L.confirmReset)
-press("Reset all")
+press("Reset layout")
 assert(not L.draft.worldFree and not L.draft.separateAnnouncements and not L.draft.callX)
 assert(hud.scale==1 and enemies.scale==1 and not L.grid:IsShown())
 press("Cancel")
@@ -572,9 +569,10 @@ assert(cfg.separateAnnouncements and cfg.callScale==1.25 and cfg.callX==savedX a
 cmd("edit")
 press("Alerts")
 press("Attached")
-press("Attach to")
 press("Threat Tracker")
-press("Right edge, Bottom")
+press("Position options")
+press("Right")
+press("End")
 press("Increase Gap")
 press("Save")
 assert(cfg.callAttached and cfg.callDock.parent==3 and cfg.callDock.gap==5)
@@ -582,7 +580,8 @@ cmd("edit")
 press("Alerts")
 assert(calls.x==enemies and calls.anchor=="BOTTOMLEFT" and calls.y=="BOTTOMRIGHT")
 assert(calls.scale==hud.scale and enemies.scale==hud.scale)
-assert(has(L.window,"Anchor point") and has(L.window,"Right  •  Bottom"))
+assert(not has(L.window,"Hide options"))
+press("Position options")
 press("Decrease Gap")
 assert(L.draft.callDock.gap==4 and cfg.callDock.gap==5)
 press("Separate")
@@ -600,82 +599,8 @@ do
     if not visible then w.panel:Hide() end
 end
 local rows,nearby=cfg.worldRows,cfg.nearby
--- Quick layouts replace the links in the draft, never the saved free positions.
-do
-    local original=cfg.callDock
-    cmd("edit")
-    local d=L.draft
-    press("Enable grid snapping")
-    press("Map")
-    press("Darkspear Islands")
-    press("State")
-    press("Score")
-    press("Alerts")
-    d.x,d.y=400,200
-    L.refresh()
-    press("Flank")
-    assert(has(L.window,"Flank","60e8c1") and has(L.window,"Bottom used by Threats"))
-    assert(calls.x==hud and calls.y=="TOPRIGHT" and calls.anchor=="TOPLEFT")
-    assert(enemies.x==hud and enemies.y=="BOTTOM" and enemies.anchor=="TOP")
-    assert((L.coordinates(calls)+calls.width/2)*calls.scale<=UIParent:GetWidth()/2+.01)
-    local locked=0
-    for _,hit in ipairs(L.window.ui.pools.hits) do
-        if hit.visible and hit.tip=="Bottom used by Threats" then
-            assert(not rawget(hit,"action"))
-            locked=locked+1
-        end
-    end
-    assert(locked==3)
-    press("Stack")
-    assert(has(L.window,"Stack","60e8c1") and calls.x==hud and enemies.x==calls)
-    assert(calls.y=="BOTTOM" and enemies.y=="BOTTOM" and calls.dy==-4 and enemies.dy==-4)
-    assert(has(L.window,"Top blocked by linked Threats"))
-    press("Threats")
-    assert(has(L.window,"Top used by Battle"))
-    press("Split")
-    assert(has(L.window,"Split","60e8c1") and calls.x==hud and enemies.x==hud)
-    assert(calls.y=="TOPLEFT" and calls.dx==-4 and enemies.y=="TOPRIGHT" and enemies.dx==4)
-    assert(d.snapGrid and L.grid:IsShown() and L.map==4 and L.state=="Score" and L.selected==3)
-    assert(d.callX==savedX and d.callY==savedY and d.callScale==1.25 and d.worldScale==.8)
-    press("Separate")
-    press("Alerts")
-    for _,side in ipairs({"Top","Right","Bottom","Left"}) do
-        local vertical=side=="Left" or side=="Right"
-        local labels=vertical and {"Top","Center","Bottom"} or {"Left","Center","Right"}
-        for n,label in ipairs(labels) do
-            press(side.." edge, "..label)
-            assert(d.callDock.side==side and d.callDock.align==({"Start","Center","End"})[n])
-            assert(has(L.window,side.."  •  "..label) and d.callDock.offset==0)
-        end
-    end
-    press("Edit Gap")
-    L.input:SetText("90")
-    L.input.scripts.OnTabPressed()
-    assert(d.callDock.gap==64 and L.editKey=="offset")
-    L.input:SetText("-11")
-    L.input.scripts.OnEnterPressed()
-    assert(d.callDock.offset==-11 and calls.dy==11)
-    press("Increase Gap")
-    assert(d.callDock.gap==64)
-    press("Edit Gap")
-    L.input:SetText("-1")
-    L.input.scripts.OnEnterPressed()
-    assert(d.callDock.gap==0)
-    press("Reset all")
-    press("Back")
-    assert(d.callDock.offset==-11 and not L.confirmReset)
-    press("Cancel")
-    assert(cfg.callDock==original and cfg.callDock.parent==3 and cfg.callDock.gap==5 and not cfg.snapGrid)
-    cmd("edit")
-    press("Stack")
-    press("Save")
-    assert(cfg.callDock.parent==1 and cfg.worldDock.parent==2)
-end
 cmd("edit")
-assert(has(L.window,"Stack","60e8c1") and enemies.x==calls)
-press("Reset all")
-assert(L.confirmReset)
-press("Reset all")
+press("Reset layout")
 press("Save")
 assert(not cfg.separateAnnouncements and not cfg.worldFree and not cfg.callX and not cfg.worldX)
 assert(cfg.hudScale==1 and cfg.worldScale==1 and cfg.callScale==1)

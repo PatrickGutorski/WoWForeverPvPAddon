@@ -90,10 +90,7 @@ function W.settings(tab)
     end
     local function switch(key,title,desc,sample)
         local on=toggle(key,not sample)
-        local needsStealth=key=="infer" or key=="prominent" or key=="sound_stealth"
-        local locked=needsStealth and P.cfg.stealth==false
-        option(title,locked and "Enable stealth warnings first." or desc,on and "On" or "Off",
-            not locked and function() P.cfg[key]=not on end or nil,sample)
+        option(title,desc,on and "On" or "Off",function() P.cfg[key]=not on end,sample)
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
     switch("worldClick","Click to target","Target enemies by name. Targets lock in combat.")
@@ -106,14 +103,13 @@ function W.settings(tab)
                 end
             end or nil)
     end
-    section="Warnings"
+    section="Enemy alerts"
     switch("stealth","Stealth warnings","Show detected stealth abilities for 15 seconds.")
     switch("infer","Possible stealth","Flag rogues or druids who disappear nearby.")
     switch("prominent","Prominent warning","Show an extra warning for three seconds.")
-    section="Sounds"
-    switch("sound_enemy","Nearby enemy sound","At most once every 15 seconds.","enemy")
-    switch("sound_kos","Kill on Sight sound","Once per player per minute.","kos")
-    switch("sound_stealth","Stealth sound","Takes priority over other sounds.","stealth")
+    switch("sound_enemy","Nearby enemy sound","Play at most once every 15 seconds.","enemy")
+    switch("sound_kos","Kill on Sight sound","Play at most once per player per minute.","kos")
+    switch("sound_stealth","Stealth sound","Override other sounds when stealth is detected.","stealth")
     return rows
 end
 
@@ -281,14 +277,8 @@ local function prominentWarning(ui,alert,y,w,now)
 end
 
 -- Static rows only. Never assign targets or change live detection state.
-function W.drawSample(ui,cfg,empty)
+function W.drawSample(ui,cfg)
     local now,w=time(),P.objectives.hudWidth
-    if empty then
-        local y=enemyHeader(ui,w,0)
-        local message=cfg.onlyKos and "No matching enemies detected" or "No enemies detected"
-        ui:label(14,y,w-28,24,cfg.worldHideEmpty and "Hidden until an enemy appears" or message,12,"sub")
-        return y+28
-    end
     local rows=sampleRows(now,now)
     if P.cfg.stealth==false then rows[1].warning=nil end
     if cfg.onlyKos then rows[3]=nil end
@@ -300,22 +290,7 @@ function W.drawSample(ui,cfg,empty)
             rows[#rows+1]={name=name,class="WARRIOR",level=60,at=now-2}
         end
     end
-    local limit=math.min(#rows,cfg.worldRows or 8)
-    local y=enemyHeader(ui,w,ui.compact and #rows>limit and limit.."/"..#rows or #rows)
-    if ui.compact then
-        -- Show the full row limit at a readable size in the dashboard.
-        for i=1,limit do
-            local e=rows[i]
-            local status=e.warning or (e.targeting and "Targets you") or (e.reason and "Kill on Sight") or ""
-            if e.selected then ui:card(6,y,w-12,18,"active")
-            elseif e.reason then ui:rowIndicator(0,y,18,"red") end
-            ui:label(14,y,154,18,e.name,13,color(e))
-            ui:label(170,y,w-220,18,status,12,e.warning and "violet" or "red","RIGHT")
-            ui:label(w-42,y,30,18,level(e),12,"white","RIGHT")
-            y=y+18
-        end
-        return prominentWarning(ui,rows[1],y,w,now)+4
-    end
+    local y,limit=enemyHeader(ui,w,#rows),math.min(#rows,cfg.worldRows or 8)
     for i=1,limit do y=y+row(ui,rows[i],y,w,true,true)+2 end
     if #rows>limit then
         ui:label(12,y,w-24,24,"+"..(#rows-limit).." more enemies",12,"sub")
