@@ -5,13 +5,13 @@ P.layout=L
 
 -- Layout drafts contain only these account settings. Combat, tracking, audio and
 -- other settings always use the saved table, even while a sample is on screen.
-local keys={"scale","hidden","bgView","showReputation","x","y","lock",
-    "showAnnouncements","separateAnnouncements","callX","callY","callLock",
-    "nearby","worldFree","worldX","worldY","worldLock","worldRows","onlyKos"}
+local keys={"scale","hidden","bgView","showReputation","x","y",
+    "showAnnouncements","separateAnnouncements","callX","callY",
+    "nearby","worldFree","worldX","worldY","worldRows","onlyKos"}
 local panels={
-    {name="HUD",x="x",y="y",lock="lock"},
-    {name="Calls",x="callX",y="callY",lock="callLock",free="separateAnnouncements"},
-    {name="Enemies",x="worldX",y="worldY",lock="worldLock",free="worldFree"},
+    {name="HUD",x="x",y="y"},
+    {name="Calls",x="callX",y="callY",free="separateAnnouncements"},
+    {name="Enemies",x="worldX",y="worldY",free="worldFree"},
 }
 local maps={
     {"ab","Arathi Basin","Blacksmith defended","1240 / 980"},
@@ -104,18 +104,6 @@ local function drawSample(i,visible)
     if i==1 then height=L.drawHUD(ui,L.match,L.view,cfg)
     elseif i==2 then height=L.drawCalls(ui,L.match)
     else height=P.world.drawSample(ui,cfg) end
-    -- Reserve the same space at the screen edge as the live drag grip.
-    local bar=free(i) and not cfg[panels[i].lock]
-    f:SetClampRectInsets(0,0,bar and 14 or 0,0)
-    if bar then
-        ui:card(0,-14,width,14,"raised")
-        L.drawPin(ui,width-22,-14)
-        for row=0,1 do
-            for col=-2,2 do
-                ui:art("WheelDisc",width/2+col*6-1.5,-11+row*5,3,3,"sub")
-            end
-        end
-    end
     local accent=i==L.selected and "mint" or "sub"
     ui:art("Strip",0,0,width,1,accent,3)
     ui:art("Strip",0,height-1,width,1,accent,3)
@@ -163,7 +151,7 @@ local function controls()
         ui:button(14+(n-1)*104,52,100,32,panel.name,change(function() selectPanel(n) end),i==n)
     end
     local y=94
-    local height=i==3 and free(i) and 27 or 33
+    local height=33
     local function row(title,value,fn)
         ui:card(14,y,308,height,"card")
         ui:label(25,y,144,height,title,13)
@@ -200,9 +188,6 @@ local function controls()
             cfg.worldRows=({[4]=6,[6]=8,[8]=10,[10]=4})[cfg.worldRows or 8] or 8
         end)
         row("Show players",cfg.onlyKos and "Kill on Sight only" or "All enemies",function() cfg.onlyKos=not cfg.onlyKos end)
-    end
-    if free(i) then
-        row("Drag during play",cfg[p.lock] and "Off" or "On",function() cfg[p.lock]=not cfg[p.lock] end)
     end
     ui:art("Strip",14,279,308,1,"track")
     if free(i) then
@@ -287,8 +272,8 @@ local function mover(f,i)
     f:Hide()
 end
 
-function L.setup(panel,drawHUD,drawCalls,drawPin,openTeams)
-    L.drawHUD,L.drawCalls,L.drawPin,L.openTeams=drawHUD,drawCalls,drawPin,openTeams
+function L.setup(panel,drawHUD,drawCalls,openTeams)
+    L.drawHUD,L.drawCalls,L.openTeams=drawHUD,drawCalls,openTeams
     local f=panel("ForeverPvPLayout",336,544)
     L.window=f
     f:SetFrameStrata("FULLSCREEN_DIALOG")

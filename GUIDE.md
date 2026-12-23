@@ -62,13 +62,11 @@ Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. 
 
 - **HUD** controls visibility, the default battleground view and the reputation bar. **All panel sizes** cycles through 100%, 120% and 80% for the whole layout.
 - **Calls** shows announcements below objectives or in a separate panel.
-- **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached to HUD** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position and pin preference.
+- **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached to HUD** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 
-Drag a sample to move it, even if it is pinned during play. Use **Grid** for alignment and the direction buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
+Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the direction buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
 
 **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
-
-Turn **Drag during play** off to pin a panel and hide its dotted grip. You can also click the pin on the grip during play. Turn dragging back on in Edit HUD.
 
 ### Battleground views
 
@@ -139,7 +137,7 @@ The client controls access to scores, player names, widgets, currencies and syst
 
 ## Live verification
 
-1. Check the loading message and all four maps in Edit HUD. Try changing scale, pinning and moving panels. Check both Save and Cancel.
+1. Check the loading message and all four maps in Edit HUD. Try changing scale and moving panels. Check both Save and Cancel.
 2. Queue, accept, check expansion, and compare the objective feed with the default UI.
 3. At match end stay on the scoreboard for six seconds. Compare winner, duration, personal numbers, currency changes and rank against Blizzard's panels.
 4. Leave, then /reload and confirm one entry in Maps → Match history. Review Settings for unsupported events.

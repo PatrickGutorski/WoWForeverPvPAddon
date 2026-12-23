@@ -322,7 +322,6 @@ function W.draw()
         f:SetClampedToScreen(not pinned)
         W.pinned=not not pinned
     end
-    f:updateDragBar()
     local rows=W.rows()
     local now=time()
     local alert=W.alert
@@ -335,7 +334,7 @@ function W.draw()
     if pinned then
         f:ClearAllPoints()
         f:SetPoint("TOPLEFT",W.targets[1],"TOPLEFT",-36,pinned.y)
-    elseif not f.dragging then
+    else
         P.layout.place(f,3,P.cfg,P.hud)
     end
     local ui,w=f.ui,P.objectives.hudWidth
@@ -353,7 +352,7 @@ function W.draw()
     end
     local drawn,extra=0,0
     local capacity=math.max(1,(P.cfg.worldRows or 8)-(pinned and #bindings or 0))
-    local canBind=not locked and P.cfg.worldClick~=false and not f.dragging and not P.hud.dragging
+    local canBind=not locked and P.cfg.worldClick~=false
     for _,e in ipairs(rows) do
         if not used[e] then
             if drawn<capacity then
@@ -379,10 +378,10 @@ function W.draw()
         if #slots>0 then bind(slots) else W.clearTargets() end
     end
 end
-function W.setup(panel)
+function W.setup(panel,fixedPanel)
     W.start()
     createTargets()
-    local f=panel("ForeverPvPNearby",P.objectives.hudWidth,40)
+    local f=fixedPanel("ForeverPvPNearby",P.objectives.hudWidth,40)
     W.panel=f
     f.ui=P.UI.canvas(f,true)
     f:Hide()

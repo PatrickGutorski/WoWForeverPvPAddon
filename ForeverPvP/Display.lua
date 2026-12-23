@@ -66,105 +66,20 @@ local function label(f,x,y,w,font)
     s:SetWordWrap(false)
     return s
 end
-local function panel(name,w,h)
+local function fixedPanel(name,w,h)
     local f=CreateFrame("Frame",name,UIParent)
-    f:SetSize(w,h); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+    f:SetSize(w,h); f:EnableMouse(true); f:SetClampedToScreen(true)
+    local bg=box(f,0,0,w,h,.043,.071,.125,.99)
+    bg:SetAllPoints()
+    return f
+end
+local function panel(name,w,h)
+    local f=fixedPanel(name,w,h)
+    f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart",function(self) self:StartMoving() end)
     f:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
-    local bg=box(f,0,0,w,h,.032,.054,.084,.94); bg:SetAllPoints()
-    bg:SetColorTexture(.043,.071,.125,.99)
     return f
-end
--- Anchor outside the content so locking never shifts rows or their click targets.
-local function drawPin(ui,x,y)
-    ui:art("Strip",x+5,y+1,8,2,"mint")
-    ui:art("Strip",x+7,y+3,4,4,"mint")
-    ui:art("Strip",x+4,y+7,10,2,"mint")
-    ui:art("Strip",x+8,y+9,2,4,"mint")
-end
-local function addDragBar(f,available,xKey,yKey,lockKey)
-    local function canMove() return available() and not P.cfg[lockKey] end
-    local bar=CreateFrame("Frame",nil,f)
-    f.dragBar=bar
-    f.dragging=false
-    bar:SetPoint("BOTTOMLEFT",f,"TOPLEFT")
-    bar:SetPoint("BOTTOMRIGHT",f,"TOPRIGHT")
-    bar:SetHeight(14)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    local bg=bar:CreateTexture(nil,"BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(.08,.14,.22,.97)
-    local pin=CreateFrame("Button",nil,bar)
-    bar.pin=pin
-    pin:SetSize(22,14)
-    pin:SetPoint("RIGHT",-2,0)
-    pin:RegisterForClicks("LeftButtonUp")
-    drawPin(P.UI.canvas(pin,true),2,0)
-    pin:SetScript("OnEnter",function()
-        GameTooltip:SetOwner(pin,"ANCHOR_CURSOR")
-        GameTooltip:SetText("Pin panel|nUse Edit HUD to restore dragging during play.")
-        GameTooltip:Show()
-    end)
-    local function hideTip()
-        if GameTooltip:IsOwned(pin) then GameTooltip:Hide() end
-    end
-    pin:SetScript("OnLeave",hideTip)
-    pin:SetScript("OnHide",hideTip)
-    pin:SetScript("OnClick",function()
-        if not canMove() then return end
-        P.cfg[lockKey]=true
-        f:updateDragBar()
-        P.render()
-        if P.window:IsShown() then P.refresh() end
-    end)
-    local dots={}
-    for row=-1,1,2 do
-        for col=-2,2 do
-            local dot=bar:CreateTexture(nil,"ARTWORK")
-            dot:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\WheelDisc.tga")
-            dot:SetSize(3,3)
-            dot:SetPoint("CENTER",col*6,row*2.5)
-            dots[#dots+1]=dot
-        end
-    end
-    local function tint(r,g,b)
-        for _,dot in ipairs(dots) do dot:SetVertexColor(r,g,b) end
-    end
-    local function normal() tint(.68,.77,.88) end
-    normal()
-    bar:SetScript("OnEnter",function() tint(.38,.91,.76) end)
-    bar:SetScript("OnLeave",normal)
-    local function start()
-        if not canMove() or f.dragging then return end
-        if f==P.hud or f==P.world.panel then P.world.clearTargets() end
-        f.dragging=true
-        f:StartMoving()
-    end
-    local function stop()
-        if not f.dragging then return end
-        f.dragging=false
-        f:StopMovingOrSizing()
-        local x,y=L.coordinates(f)
-        P.cfg[xKey],P.cfg[yKey]=x,y
-        f:ClearAllPoints()
-        f:SetPoint("TOP",UIParent,"CENTER",x,y)
-    end
-    for _,target in ipairs({f,bar}) do
-        target:SetScript("OnDragStart",start)
-        target:SetScript("OnDragStop",stop)
-    end
-    bar:SetScript("OnHide",stop)
-    local enabled
-    function f:updateDragBar()
-        local movable=not not canMove()
-        if enabled==movable then return end
-        enabled=movable
-        self:SetClampRectInsets(0,0,movable and 14 or 0,0)
-        if movable then bar:Show() else stop(); bar:Hide() end
-    end
-    f:updateDragBar()
 end
 local function button(f,x,y,w,title,fn)
     local b=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
@@ -677,8 +592,6 @@ local function drawHUD(c,m,mode,cfg)
     return small and y-6 or y+6
 end
 hud=function()
-    P.hud:updateDragBar()
-    P.announcementPanel:updateDragBar()
     detachedAnnouncements()
     local f=P.hud
     O.beginCalls()
@@ -1825,11 +1738,11 @@ function G.layoutSettings()
     local cfg=P.cfg
     local panels={
         {"Overview","Gameplay HUD",not cfg.hidden,L.views[cfg.bgView] or "Objectives",
-            cfg.showReputation and "Reputation shown" or "Reputation hidden",cfg.lock},
+            cfg.showReputation and "Reputation shown" or "Reputation hidden"},
         {"Call","Announcements",cfg.showAnnouncements~=false,
-            cfg.separateAnnouncements and "Separate" or "Below objectives","Player calls and game updates",cfg.callLock},
+            cfg.separateAnnouncements and "Separate" or "Below objectives","Player calls and game updates"},
         {"Battle","Nearby enemies",cfg.nearby~=false,cfg.worldFree and "Separate" or "Attached to HUD",
-            (cfg.worldRows or 8).." rows   •   "..(cfg.onlyKos and "Kill on Sight only" or "All enemies"),cfg.worldLock},
+            (cfg.worldRows or 8).." rows   •   "..(cfg.onlyKos and "Kill on Sight only" or "All enemies")},
     }
     for i,p in ipairs(panels) do
         local y=122+(i-1)*106
@@ -1839,9 +1752,7 @@ function G.layoutSettings()
         c:label(X+84,y+16,240,31,p[2],17)
         c:label(X+84,y+48,240,26,p[3] and "Visible" or "Hidden",13,tint)
         c:art("Strip",X+331,y+18,1,60,"track")
-        local independent=i==1 or i==2 and cfg.separateAnnouncements or i==3 and cfg.worldFree
-        local pin=independent and (p[6] and "   •   Pinned" or "   •   Draggable") or ""
-        c:label(X+356,y+16,396,31,p[4]..pin,14)
+        c:label(X+356,y+16,396,31,p[4],14)
         c:label(X+356,y+48,396,26,p[5],13,"sub")
         c:button(X+W-162,y+30,140,36,"Edit",function() L.open(i) end).tip="Edit "..p[2]
     end
@@ -2678,10 +2589,10 @@ local function minimapButton()
     b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
 end
 function P.setup()
-    local h=panel("ForeverPvPHUD",O.hudWidth,140)
+    local h=fixedPanel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
     h.ui=UI.canvas(h,true)
-    local calls=panel("ForeverPvPAnnouncements",O.announcementWidth,O.announcementHeaderHeight)
+    local calls=fixedPanel("ForeverPvPAnnouncements",O.announcementWidth,O.announcementHeaderHeight)
     P.announcementPanel=calls
     calls.ui=UI.canvas(calls,true)
     calls:SetFrameStrata("HIGH")
@@ -2707,11 +2618,8 @@ function P.setup()
     body:SetPoint("TOPLEFT",0,-profileHeight)
     body:SetSize(dashboardWidth,642)
     f.body=body
-    P.world.setup(panel)
-    L.setup(panel,drawHUD,drawCalls,drawPin,openTeams)
-    addDragBar(h,function() return true end,"x","y","lock")
-    addDragBar(calls,function() return P.cfg.separateAnnouncements end,"callX","callY","callLock")
-    addDragBar(P.world.panel,function() return P.cfg.worldFree and not P.world.pinned end,"worldX","worldY","worldLock")
+    P.world.setup(panel,fixedPanel)
+    L.setup(panel,drawHUD,drawCalls,openTeams)
     f.profileUI=UI.canvas(f,true)
     c=UI.canvas(body); f.ui=c
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()
