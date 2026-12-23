@@ -1091,6 +1091,27 @@ end
 local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
 end
+local function objectiveHit(c,m,n,x,y,width,tip)
+    if c.readOnly then return end
+    if n.state~="Contested" or not n.ends or n.ends<=time() or m.ended or m.result then
+        return c:hit(x,y,width,buttonSize,nil,tip)
+    end
+    c:hit(x,y,width,buttonSize,function(button)
+        if button~="LeftButton" or m.ended or m.result or n.state~="Contested" or not n.ends then return end
+        local remaining=n.ends-time()
+        if remaining<=0 then return end
+        local side=n.side and (" by "..n.side) or ""
+        local message=n.name.." contested"..side.." - "..clock(remaining).." remaining"
+        if m==P.preview then print("Practice • "..message); return end
+        if P.preview or m~=P.d.live then return end
+        local send=(C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+        if send then
+            local ok,result=pcall(send,message,"INSTANCE_CHAT")
+            if ok and result~=false then return end
+        end
+        deliver(m,{message=message})
+    end,"Announce")
+end
 local function nodeRow(c,m,n,y,icon,resource)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
@@ -1115,7 +1136,7 @@ local function nodeRow(c,m,n,y,icon,resource)
     c:label(split,y,right-split,21,status,11,n.ends and "gold" or tint,"RIGHT")
     c:bar(left,y+barTop,right-left,2,fill,tint)
     callButton(c,m,n,right+buttonGap,y,buttonSize)
-    c:hit(11,y,right-10,buttonSize,nil,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
+    objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
         or n.state=="Contested" and "Assault in progress. Start time unknown."
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
         or n.name.." • "..status)
@@ -1151,7 +1172,7 @@ local function avRow(c,m,index,x,y,w)
     local bx=x+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
     else callButton(c,m,n,bx,y,buttonSize) end
-    c:hit(x,y,width,buttonSize,nil,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
+    objectiveHit(c,m,n,x,y,width,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
 end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)

@@ -2345,7 +2345,30 @@ P.d.live=nil
 cmd("test ab")
 for i=1,6 do assert(choices[i].type1=="none" and choices[i].macrotext1=="") end
 assert(not rawget(choices[7],"type1") and not rawget(choices[7],"macrotext1"))
-practice("ab")
+do
+    local function timerHit()
+        for _,h in ipairs(P.hud.ui.pools.hits) do
+            if h.visible and h.tip=="Announce" then return h end
+        end
+    end
+    timerHit().action("LeftButton")
+    assert(#messages==0)
+    practice("ab")
+    local h=assert(timerHit())
+    local node=P.d.live.nodes[3]
+    local ends=node.ends
+    node.ends=time()+17
+    h.action("RightButton")
+    assert(#messages==0)
+    h.action("LeftButton")
+    assert(table.remove(messages)=="Lumber Mill contested by Horde - 00:17 remaining")
+    node.ends=time()
+    h.action("LeftButton")
+    P.render()
+    assert(#messages==0 and not timerHit())
+    node.ends=ends
+    P.render()
+end
 assert(#launchers==5 and #choices==70)
 do
     local bindings={}
