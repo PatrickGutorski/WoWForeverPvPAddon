@@ -234,8 +234,8 @@ local function rankProgress(c,x,y,width,r)
     return digits(remaining).." rank points remaining",remaining
 end
 local function rankHeader(c,d)
-    c:label(12,3,84,24,"Rank "..val(P.rank),16)
-    local tip=rankProgress(c,98,7,O.hudWidth-141,P)
+    c:label(34,3,78,24,"Rank "..val(P.rank),16)
+    local tip=rankProgress(c,114,7,O.hudWidth-157,P)
     c:hit(10,3,O.hudWidth-53,24,nil,tip)
     c:art("Strip",0,28,O.hudWidth,26,"card",-5,.48)
     c:icon("Honor",12,33,16,"gold")
@@ -472,8 +472,9 @@ local function drawHUD(c,m,mode,cfg)
         c:art("Strip",0,0,O.hudWidth,bannerHeight,"bg",-6,sky and .64 or .44)
     end
     local idle=not (m or duel)
+    c:icon(UI.panelIcons[1],12,titleTop+4,16,"mint")
     if idle then rankHeader(c,d)
-    else c:label(10,titleTop,282,24,title,16) end
+    else c:label(34,titleTop,258,24,title,16) end
     if m then
         local x,top=10,27
         local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())

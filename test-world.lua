@@ -280,6 +280,7 @@ assert(W.near["Player-1"].guild=="Watch" and W.near["Player-20"] and groupScans=
 W.draw()
 W.draw()
 assert(scans==1 and healthReads==0 and label("Targets you"))
+P.checkPanelIcon(W.panel,3)
 assert(label("Threat Tracker").font==12 and label("Shadow Fang").font==13)
 assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")

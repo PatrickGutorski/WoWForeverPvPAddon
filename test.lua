@@ -30,7 +30,7 @@ function widget:GetScale() return self.scale end
 function widget:GetCenter() return rawget(self,"cx") and self.cx+600/self.scale or 800 end
 function widget:GetTop() return rawget(self,"top") and self.top+400/self.scale or 600 end
 function widget:SetDrawLayer(layer,order) self.drawOrder=order end
-function widget:SetTexture(path) self.texturePath=path end
+function widget:SetTexture(path) self.texturePath,self.texture=path,path end
 function widget:SetSize(w,h) self.width=w; self.height=h end
 function widget:SetFont(path,size) self.font=size; self.fontPath=path end
 function widget:SetTexCoord(l,r,t,b) self.uv={l,r,t,b} end
@@ -106,6 +106,12 @@ UnitNameUnmodified=const("Player Example")
 event("PLAYER_LOGIN")
 assert(P.d.displayName=="Player Example" and P.key=="Player-Realm")
 local cmd=SlashCmdList.FOREVERPVPCONTROL
+function P.checkPanelIcon(frame,index)
+    for _,tex in ipairs(frame.ui.pools.tex) do
+        if tex.visible and type(tex.texturePath)=="string" and tex.texturePath:find(P.UI.panelIcons[index]..".tga",1,true) then return end
+    end
+    error("Missing live panel icon "..P.UI.panelIcons[index])
+end
 -- Exercise the live renderer with simulated matches, never a shipping test command.
 local function fixture(code)
     local maps={ab={"Arathi Basin","1240 / 980"},di={"Darkspear Islands"},av={"Alterac Valley"},wsg={"Warsong Gulch","2 / 1"}}
@@ -127,6 +133,7 @@ P.render()
 assert(not P.window:IsShown() and not P.hud:IsShown() and b:IsShown())
 toggleUI()
 assert(P.hud:IsShown() and not P.window:IsShown())
+P.checkPanelIcon(P.hud,1)
 cmd("hud")
 toggleUI()
 toggleUI()
@@ -919,7 +926,6 @@ local function checkTooltip(h)
     assert(not GameTooltip:IsOwned(h))
 end
 checkTooltip(P.minimap)
-function widget:SetTexture(v) self.texture=v end
 C_PvP.GetPostMatchItemRewards=function() return {{link="item:777",quantity=2}} end
 GetNumBattlefieldScores=const(20)
 C_PvP.GetScoreInfo=function(i) return {name="Test"..i,damageDone=i*50} end
@@ -1342,7 +1348,8 @@ P.view=1
 P.render()
 local function checkBanner(height)
     assert(P.hud.ui.pools.tex[1].height==height)
-    assert(P.hud.ui.pools.text[1].x==10)
+    assert(P.hud.ui.pools.text[1].x==34)
+    P.checkPanelIcon(P.hud,1)
 end
 assert(not factionID and P.hud.h==74)
 checkBanner(74)
@@ -1936,6 +1943,7 @@ do
     assert(not panel:IsShown() and not P.hud:IsShown())
     toggleUI()
     assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Battle Alerts"))
+    P.checkPanelIcon(panel,2)
     assert(panel.ui.pools.text[1].text=="Battle Alerts" and panel.ui.pools.text.used==12)
     local card=panel.ui.pools.tex[1]
     assert(card.x==0 and card.y==0 and panel.width==card.width and panel.h==card.height)
@@ -1950,6 +1958,7 @@ do
     P.view=2
     toggleCalls("Inline")
     assert(not panel:IsShown() and announcementCount()==4)
+    P.checkPanelIcon(P.hud,2)
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
