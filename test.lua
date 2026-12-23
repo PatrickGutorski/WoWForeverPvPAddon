@@ -20,7 +20,14 @@ function widget:GetText() return self.text end
 function widget:Show() self.visible=true end
 function widget:Hide() self.visible=false end
 function widget:IsShown() return self.visible==true end
-function widget:SetPoint(_,x,y) self.x=x; self.y=y end
+function widget:SetPoint(point,x,y,dx,dy)
+    self.x=x; self.y=y
+    if point=="TOP" and y=="CENTER" then self.cx,self.top=dx,dy
+    else self.cx,self.top=nil,nil end
+end
+function widget:GetScale() return self.scale end
+function widget:GetCenter() return rawget(self,"cx") and self.cx+600/self.scale or 800 end
+function widget:GetTop() return rawget(self,"top") and self.top+400/self.scale or 600 end
 function widget:SetDrawLayer(layer,order) self.drawOrder=order end
 function widget:SetTexture(path) self.texturePath=path end
 function widget:SetSize(w,h) self.width=w; self.height=h end
@@ -29,6 +36,8 @@ function widget:SetTexCoord(l,r,t,b) self.uv={l,r,t,b} end
 function widget:SetHeight(h) self.h=h end
 function widget:SetScale(scale) self.scale=scale end
 UIParent=CreateFrame()
+function UIParent:GetWidth() return 1200 end
+function UIParent:GetHeight() return 800 end
 Minimap=CreateFrame()
 GameTooltip=CreateFrame()
 function Minimap:GetFrameLevel() return 2 end
@@ -63,7 +72,9 @@ issecretvalue=function(x) return x==secret end
 local row={guid="ID",faction=1,honorGained=secret,damageDone=secret,name="Player"}
 C_PvP={GetScoreInfoByPlayerGuid=const(row),GetScoreInfo=function(i) if i==1 then return row end end}
 C_Item={}
-for _,file in ipairs({"Engine","Rewards","Widgets","VoiceClips","Voice","Objectives","Analytics","WorldPvP","WorldUI","Display"}) do assert(loadfile("ForeverPvP/"..file..".lua"))("ForeverPvP",P) end
+for file in io.lines("ForeverPvP/ForeverPvP.toc") do
+    if file:match("%.lua$") then assert(loadfile("ForeverPvP/"..file))("ForeverPvP",P) end
+end
 -- Check the actual text rectangles emitted by each page and HUD state.
 -- The mock cannot measure the glyph widths of fonts in the game client.
 do
@@ -112,145 +123,7 @@ assert(P.cfg.hidden and not P.hud:IsShown())
 cmd("hud")
 cmd("settings")
 do
-    local f=P.window.hudSample
-    local cfg=P.cfg
-    local scale,mode,rep,lock=cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock
-    local live,practice,count,activeView=P.d.live,P.preview,#P.d.matches,P.view
-    local function press(title)
-        for _,label in ipairs(P.window.ui.pools.text) do
-            if label.visible and label.text==title and label.y<=-120 then
-                for _,h in ipairs(P.window.ui.pools.hits) do
-                    if h.visible and h.x==label.x-58 and h.y==label.y+10 then h.action(); return end
-                end
-            end
-        end
-        error("Missing gameplay control: "..title)
-    end
-    local function sampleHas(text)
-        for _,label in ipairs(f.ui.pools.text) do
-            if label.visible and label.text==text then return true end
-        end
-        return false
-    end
-    cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock=1,2,true,false
-    P.refresh()
-    local background
-    for _,tex in ipairs(P.window.ui.pools.tex) do
-        if tex.visible and tex.height==502 then background=tex end
-    end
-    assert(background and table.concat(background.uv,",")=="0.25,0.75,0.25,0.75")
-    for _,size in ipairs({1.2,.8,1}) do
-        press("Panel size")
-        assert(f.scale==size and P.hud.scale==size)
-        for _,layout in ipairs({1,4,2}) do
-            press("Battleground view")
-            assert(f:IsShown() and cfg.bgView==layout and sampleHas("35.0%"))
-            assert(sampleHas("1240 / 980")==(layout==1))
-            assert(sampleHas("Alliance")==(layout~=1))
-            assert(sampleHas("Stables")==(layout==2))
-            assert(f.width*size<=470 and (f.height-f.y)*size<=622)
-            assert(not f.ui.pools.hits and not P.objectives.callsActive())
-            assert(P.d.live==live and P.preview==practice and #P.d.matches==count and P.view==activeView)
-        end
-    end
-    press("Battleground reputation")
-    assert(not sampleHas("35.0%"))
-    P.hud.dragBar.pin.scripts.OnClick()
-    assert(cfg.lock and not P.hud.dragBar:IsShown() and buttons.Pinned.visible)
-    assert(f.ui.pools.tex[1].y==0)
-    press("HUD position")
-    assert(not cfg.lock and P.hud.dragBar:IsShown() and buttons.Unpinned.visible)
-    local function tab(title)
-        for _,h in ipairs(P.window.ui.pools.hits) do
-            if h.visible and h.tip==title then h.action(); return end
-        end
-        error("Missing settings tab: "..title)
-    end
-    local old=P.cfg
-    cfg=setmetatable({scale=1.2,showAnnouncements=true,separateAnnouncements=false,
-        nearby=true,worldRows=8,onlyKos=false,stealth=true,infer=true,
-        prominent=true,worldFree=false,playerVoice=true},{__index=old})
-    P.cfg=cfg
-    local speak=P.speakPlayer
-    P.speakPlayer=function() error("Unexpected sample audio") end
-    tab("Announcements")
-    assert(buttons["Fit to panel"].visible and buttons["Below objectives"].visible)
-    assert(sampleHas("Announcements") and sampleHas("Arathi Basin") and sampleHas("3 incoming"))
-    assert((f.height-f.y)*f.scale<=622)
-    local panel=P.announcementPanel
-    assert(not panel:IsShown() and buttons.Disabled.visible)
-    for _,h in ipairs(P.window.ui.pools.hits) do
-        assert(not (h.visible and h.x==buttons["Announcement position"].x-58 and h.y==buttons["Announcement position"].y+10))
-    end
-    press("Announcement placement")
-    assert(panel:IsShown() and panel.dragBar:IsShown() and panel.ui.pools.text.used==12)
-    panel.dragBar.pin.scripts.OnClick()
-    assert(panel:IsShown() and not panel.dragBar:IsShown() and cfg.callLock)
-    press("Announcement placement")
-    assert(not panel:IsShown() and buttons.Disabled.visible)
-    press("Announcement placement")
-    assert(panel:IsShown() and not panel.dragBar:IsShown() and cfg.callLock)
-    press("Announcement position")
-    assert(panel:IsShown() and panel.dragBar:IsShown())
-    assert(f.width==P.objectives.announcementWidth and sampleHas("3 incoming") and not sampleHas("Arathi Basin"))
-    press("Announcements")
-    assert(not f:IsShown() and panel:IsShown() and panel.h==22)
-    P.speakPlayer=speak
-    tab("Gameplay HUD")
-    assert(not panel:IsShown())
-    local w=P.world
-    local pending,alert,preview=w.pending,w.alert,w.preview
-    P.nav[13].action()
-    assert(sampleHas("Nearby enemies") and sampleHas("Bloodrage"))
-    assert(sampleHas("Vanish") and sampleHas("15s"))
-    assert(not sampleHas("72%") and not buttons["Health bars"])
-    press("Show players")
-    assert(not sampleHas("Bloodrage") and sampleHas("Shadowfang") and sampleHas("Nightleaf"))
-    press("Show players")
-    press("Nearby enemies")
-    assert(not f:IsShown())
-    press("Nearby enemies")
-    tab("Enemy panel")
-    assert(buttons.Disabled.visible and not w.panel:IsShown())
-    local position=buttons["Enemy panel position"]
-    for _,hit in ipairs(P.window.ui.pools.hits) do
-        assert(not (hit.visible and hit.x==position.x-58 and hit.y==position.y+10))
-    end
-    press("Placement")
-    assert(w.panel:IsShown() and w.panel.placing and w.panel.dragBar:IsShown())
-    assert(f.ui.pools.tex[1].y==14)
-    w.panel.dragBar.pin.scripts.OnClick()
-    assert(cfg.worldLock and not w.panel.dragBar:IsShown() and buttons.Pinned.visible)
-    assert(w.panel:IsShown())
-    press("Placement")
-    assert(not w.panel:IsShown() and buttons.Disabled.visible and cfg.worldLock)
-    press("Placement")
-    assert(w.panel:IsShown() and not w.panel.dragBar:IsShown() and cfg.worldLock)
-    press("Enemy panel position")
-    assert(not cfg.worldLock and w.panel.dragBar:IsShown() and buttons.Unpinned.visible)
-    for _,limit in ipairs({4,6,10,8}) do
-        press("Visible rows")
-        assert(sampleHas("+"..(11-limit).." more enemies"))
-        assert((f.height-f.y)*f.scale<=622 and cfg.scale==1.2)
-    end
-    tab("Enemy alerts")
-    assert(not w.panel:IsShown())
-    assert(sampleHas("Vanish   •   Shadowfang"))
-    press("Prominent warning")
-    assert(not sampleHas("Vanish   •   Shadowfang"))
-    press("Possible stealth")
-    assert(not sampleHas("Nightleaf"))
-    assert(w.pending==pending and w.alert==alert and w.preview==preview and not f.ui.pools.hits)
-    assert(P.d.live==live and P.preview==practice and #P.d.matches==count)
-    tab("Tracking")
-    P.cfg=old
-    cfg=old
-    P.nav[12].action()
-    assert(not f:IsShown())
-    cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock=scale,mode,rep,lock
-    P.place()
-    P.nav[11].action()
-    assert(f:IsShown())
+    P.pressEditor=assert(loadfile("test-layout.lua"))(P,cmd)
 end
 -- Every settings group keeps the tabs clear of the artwork.
 do
@@ -273,7 +146,7 @@ end
 toggleUI()
 assert(not P.window:IsShown())
 toggleUI()
-assert(P.window:IsShown() and buttons["HUD position"].visible)
+assert(P.window:IsShown() and buttons["HUD layout"].visible)
 cmd("")
 b.scripts.OnDragStart(b)
 b.scripts.OnUpdate()
@@ -288,7 +161,8 @@ do
     local width,height=UIParent.GetWidth,UIParent.GetHeight
     UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
     P.cfg.lock,P.cfg.worldFree=true,false
-    P.world.preview=time()+15
+    local rows=P.world.rows
+    P.world.rows=function() return {{name="Scout",at=time(),class="ROGUE",level=60}} end
     P.render()
     toggleUI()
     P.world.draw()
@@ -320,7 +194,7 @@ do
     assert(not w.dragBar:IsShown() and h.dragBar:IsShown())
     P.cfg.x,P.cfg.y,P.cfg.worldX,P.cfg.worldY=nil,nil,nil,nil
     P.cfg.lock,P.cfg.worldFree=lock,free
-    P.world.preview=nil
+    P.world.rows=rows
     UIParent.GetWidth,UIParent.GetHeight=width,height
     P.place()
     P.render()
@@ -481,17 +355,12 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
     if idx==11 then
-        for _,h in ipairs(P.window.ui.pools.hits) do
-            if h.visible and h.tip=="Announcements" then h.action(); break end
-        end
         assert(P.cfg.showAnnouncements~=false and buttons["Announcements"].visible)
         for _,enabled in ipairs({false,true}) do
-            for _,hit in ipairs(P.window.ui.pools.hits) do
-                if hit.visible and hit.y==buttons["Announcements"].y+10 then
-                    hit.scripts.OnClick(hit,"LeftButton")
-                    break
-                end
-            end
+            cmd("edit")
+            P.pressEditor("Calls")
+            P.pressEditor("Announcements")
+            P.pressEditor("Save")
             assert(P.cfg.showAnnouncements==enabled)
         end
     end
@@ -1489,12 +1358,10 @@ end
 assert(not factionID and P.hud.h==74)
 checkBanner(74)
 visit(11)
-for _,h in ipairs(P.window.ui.pools.hits) do if h.visible and h.tip=="Gameplay HUD" then h.action(); break end end
 local function toggleRep()
-    for _,h in ipairs(P.window.ui.pools.hits) do
-        if h.visible and h.y==buttons["Battleground reputation"].y+10 and h.x==228 then h.scripts.OnClick(h,"LeftButton"); return end
-    end
-    error("Missing reputation toggle")
+    cmd("edit")
+    P.pressEditor("Reputation")
+    P.pressEditor("Save")
 end
 toggleRep()
 assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==98)
@@ -1941,7 +1808,7 @@ do
         for _,h in ipairs(P.window.ui.pools.hits) do
             if h.visible and (tip and h.tip==tip or h.x==x and h.y==y) then h.action(); return end
         end
-        error("Missing HUD debug control")
+        error("Missing settings control "..tostring(tip))
     end
     click("Audio")
     do
@@ -2098,16 +1965,25 @@ do
         P.d.live=nil
         PlaySoundFile,C_Timer.After=oldSound,oldAfter
     end
-    click("Tools")
-    click("HUD debug")
+    click("HUD layout")
+    click("Edit HUD")
+    local L,press=P.layout,P.pressEditor
+    local sample=L.frames[1]
+    local function sampleShown(text)
+        for _,l in ipairs(sample.ui.pools.text) do
+            if l.visible and l.text==text then return true end
+        end
+    end
+    local states={"Waiting","Estimated","Countdown","Starting","Small","Score","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
         for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            click(nil,352+(j-1)*205,-153-(i-1)*31)
-            assert(P.window:IsShown() and buttons["End preview"].visible)
-            assert((announcementCount()==4)==(i==7 or i==8),map)
+            L.state=states[i]
+            L.refresh()
+            assert(not P.window:IsShown() and not P.hud:IsShown() and sample:IsShown() and not P.preview)
+            assert((sampleShown("Announcements") or false)==(i==7 or i==8),map)
             if i==8 then
                 local bottom,header
-                for _,l in ipairs(P.hud.ui.pools.text) do
+                for _,l in ipairs(sample.ui.pools.text) do
                     if l.visible and l.text=="Announcements" then header=l.y
                     elseif l.visible and l.text=="Snowfall Graveyard" then bottom=l.y-l.height
                     elseif l.visible and type(l.text)=="string" and
@@ -2117,75 +1993,61 @@ do
                 end
                 assert(bottom and header and bottom-header==7,map)
             end
-            assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
+            assert(L.match.map==map and (not label or sampleShown(label)),map.." "..tostring(label))
             local centered=false
-            for _,t in ipairs(P.hud.ui.pools.tex) do
+            for _,t in ipairs(sample.ui.pools.tex) do
                 if t.visible and t.width==1 and t.height==14 and t.x==O.hudWidth/2 then centered=true end
             end
             assert(centered,"Missing centered HUD divider")
-            assert(P.view==(i==5 and 1 or i==6 and 4 or i>=11 and 3 or 2))
+            assert(L.view==(i==5 and 1 or i==6 and 4 or i>=11 and 3 or 2))
             if i==6 or i==7 then
                 local divider=false
-                for _,t in ipairs(P.hud.ui.pools.tex) do
+                for _,t in ipairs(sample.ui.pools.tex) do
                     if t.visible and t.width==O.hudWidth-24 and t.height==1 then divider=true end
                 end
                 assert(divider==(i==7),map.." score divider")
             end
             if i==6 then
-                assert(shown("Alliance") and shown("Horde") and not shown("Estimate"))
-                assert(not shown(P.preview.nodes[1].name) and not shown("Bunkers") and not shown("Announcements"))
+                assert(sampleShown("Alliance") and sampleShown("Horde") and not sampleShown("Estimate"))
+                assert(not sampleShown(L.match.nodes[1].name) and not sampleShown("Bunkers") and not sampleShown("Announcements"))
             end
             if i>=11 then
-                assert(shown("Healing") and shown("Damage") and shown("Deaths") and shown("Final blows"))
+                assert(sampleShown("Healing") and sampleShown("Damage") and sampleShown("Deaths") and sampleShown("Final blows"))
                 local damage,healing=buttons["124,820"],buttons["12,460"]
                 assert(damage.font==18 and healing.font==18 and damage.y==healing.y)
                 assert(damage.rgb=="ffd080" and healing.rgb=="60e8c1")
                 assert(damage.y>buttons.Damage.y and buttons.Damage.y==buttons.Healing.y)
                 assert(damage.x+damage.width<healing.x and damage.width==healing.width)
-                assert(not shown("On this map") and not shown("Weekly rank points"))
+                assert(not sampleShown("On this map") and not sampleShown("Weekly rank points"))
             end
-            local function stop(ui,tip)
-                for _,b in ipairs(ui.pools.hits) do
-                    if b.visible and (tip and b.tip==tip or not tip and b.x==1027 and b.y==-592) then
-                        b.scripts.OnClick(b,"LeftButton")
-                        assert(not P.preview and P.window:IsShown() and not P.window.debugging)
-                        return
-                    end
-                end
-                error("Missing preview exit")
-            end
-            stop(P.window.ui)
-            click(nil,352+(j-1)*205,-153-(i-1)*31)
-            stop(P.hud.ui,"End practice view")
         end
+        press(">",416)
     end
+    press("Cancel")
+    assert(not L.draft and P.window:IsShown())
     P.cfg.showAnnouncements=false
-    click(nil,352,-153-7*31)
-    assert(announcementCount()==4 and not P.cfg.showAnnouncements)
+    cmd("edit")
+    for n=1,4 do press(">",450) end
+    assert(sampleShown("Announcements") and not P.cfg.showAnnouncements)
     local oldTime=GetTime
     local start=GetTime and GetTime() or time()
     GetTime=function() return start+10 end
     P.render()
-    assert(announcementCount()==4 and shown("5s") and not P.cfg.showAnnouncements)
+    assert(sampleShown("5s") and not P.cfg.showAnnouncements)
     GetTime=oldTime
-    click("Gameplay")
-    click("Announcements")
+    press("Calls")
+    press("Announcements")
+    assert(sampleShown("3 incoming") and not P.cfg.showAnnouncements)
+    press("Placement")
+    press("Save")
+    assert(not P.announcementPanel:IsShown())
+    cmd("test ab")
     local function toggleCalls(setting)
-        for _,label in ipairs(P.window.ui.pools.text) do
-            if label.visible and label.y<=-120 and label.text==(setting or "Announcements") then
-                return click(nil,label.x-58,label.y+10)
-            end
-        end
-        error("Missing announcements setting")
+        cmd("edit")
+        press("Calls")
+        press(setting)
+        press("Save")
     end
-    toggleCalls()
-    assert(P.cfg.showAnnouncements and announcementCount()==4)
-    toggleCalls()
-    assert(not shown("Announcements"))
-    toggleCalls()
-    assert(announcementCount()==4 and not shown("4 active"))
-    assert(buttons["End preview"].x>204)
-    toggleCalls("Announcement placement")
     local panel=P.announcementPanel
     toggleUI()
     P.render()
@@ -2209,27 +2071,28 @@ do
     panel.dragBar.pin.scripts.OnClick()
     panel.scripts.OnDragStart()
     assert(P.cfg.callLock and not panel.dragBar:IsShown() and not panel.dragging)
-    toggleCalls("Announcement position")
+    toggleCalls("Drag during play")
     assert(not P.cfg.callLock and panel.dragBar:IsShown())
     panel.dragBar.scripts.OnDragStart()
     panel.dragBar.scripts.OnDragStop()
     assert(P.cfg.callX==60 and P.cfg.callY==110)
     UIParent.GetWidth,UIParent.GetHeight=w,h
     P.view=2
-    toggleCalls("Announcement placement")
+    toggleCalls("Placement")
     assert(not panel:IsShown() and not panel.dragBar:IsShown() and announcementCount()==4)
-    click("Gameplay HUD")
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
-        toggleCalls("Battleground view")
-        assert(P.cfg.bgView==mode and P.view==mode)
+        local practice=P.preview
+        cmd("edit")
+        press("Battle default")
+        press("Save")
+        assert(P.cfg.bgView==mode and P.view==2 and P.preview==practice)
     end
     P.cfg.bgView=previous
-    click("Announcements")
     cmd("live")
-    toggleCalls("Announcement placement")
-    assert(panel:IsShown() and panel.placing)
+    toggleCalls("Placement")
+    assert(not panel:IsShown())
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
     assert(panel:IsShown() and panel.h==22 and panel.ui.pools.text.used==1)
@@ -2261,20 +2124,16 @@ do
     GetTime=oldTime
     assert(panel.ui.pools.text.used==1)
     P.d.live.result="Win"; P.render()
-    assert(panel:IsShown() and panel.placing)
+    assert(not panel:IsShown())
     P.d.live=nil
-    click("Tools")
-    click("HUD debug")
-    assert(not panel:IsShown())
-    click(nil,352,-153)
-    assert(panel:IsShown() and panel.h==22)
-    cmd("live")
-    assert(not panel:IsShown())
-    click("Gameplay")
-    toggleCalls("Announcement placement")
+    cmd("edit")
+    L.state="Waiting"
+    L.refresh()
+    assert(L.frames[2]:IsShown() and L.frames[2].height==22 and not panel:IsShown())
+    press("Cancel")
+    toggleCalls("Placement")
     assert(not panel:IsShown())
     cmd("settings")
-    click("Gameplay HUD")
 end
 for _,sample in ipairs({{"wsg","2/3","1/3"},{"di","1100","980"},{"ab","1240","980"}}) do
     cmd("test "..sample[1])
@@ -2427,6 +2286,23 @@ do
     P.render()
 end
 assert(#launchers==5 and #choices==70)
+do
+    local live,mode,scale=P.d.live,P.view,P.cfg.scale
+    assert(O.callsActive())
+    cmd("edit")
+    P.pressEditor("All panel sizes")
+    assert(not O.callsActive() and P.layout.window:IsShown())
+    assert(not P.hud:IsShown() and P.d.live==live and P.view==mode)
+    locked=true
+    P.layout.window.scripts.OnEvent(P.layout.window,"PLAYER_REGEN_DISABLED")
+    assert(not P.layout.draft and not P.window:IsShown() and P.cfg.scale==scale)
+    assert(P.hud:IsShown() and P.d.live==live and P.view==mode)
+    cmd("edit")
+    assert(not P.layout.draft)
+    locked=false
+    P.render()
+    assert(O.callsActive())
+end
 do
     local bindings={}
     local function prepare(menu)

@@ -12,4 +12,5 @@ Objectives.lua
 Analytics.lua
 WorldPvP.lua
 WorldUI.lua
+Layout.lua
 Display.lua

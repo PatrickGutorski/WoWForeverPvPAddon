@@ -1,5 +1,6 @@
 local _,P=...
 local fmt,read=string.format,P.read
+local L=P.layout
 local function val(x) return tostring(x or "—") end
 local function clock(s)
     if not s then return "—" end
@@ -103,7 +104,7 @@ local function addDragBar(f,available,xKey,yKey,lockKey)
     drawPin(P.UI.canvas(pin,true),2,0)
     pin:SetScript("OnEnter",function()
         GameTooltip:SetOwner(pin,"ANCHOR_CURSOR")
-        GameTooltip:SetText("Pin panel|nUnpin in Settings to restore the drag bar.")
+        GameTooltip:SetText("Pin panel|nUse Edit HUD to restore dragging during play.")
         GameTooltip:Show()
     end)
     local function hideTip()
@@ -145,9 +146,7 @@ local function addDragBar(f,available,xKey,yKey,lockKey)
         if not f.dragging then return end
         f.dragging=false
         f:StopMovingOrSizing()
-        local scale=f:GetScale()
-        local x=f:GetCenter()-UIParent:GetWidth()/(2*scale)
-        local y=f:GetTop()-UIParent:GetHeight()/(2*scale)
+        local x,y=L.coordinates(f)
         P.cfg[xKey],P.cfg[yKey]=x,y
         f:ClearAllPoints()
         f:SetPoint("TOP",UIParent,"CENTER",x,y)
@@ -291,7 +290,9 @@ local function reputation(scene)
     return name,label,progress,standing,amount
 end
 local function reputationBar(c,m,y)
-    local name,_,progress,standing,amount=reputation(scenic(m.map))
+    local name,_,progress,standing,amount
+    if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000"
+    else name,_,progress,standing,amount=reputation(scenic(m.map)) end
     if not name then return y end
     c:icon("Ranks",11,y+3,14,"gold")
     progressBar(c,30,y+2,O.hudWidth-41,progress,amount or "Maximum standing")
@@ -509,66 +510,40 @@ local function endPreview()
     P.render()
 end
 local factionSky={[1]="AllianceSky",[0]="HordeSky"}
--- Keep existing saved IDs for Small and Objectives. View 3 is the match summary.
-local viewNames={[1]="Small",[4]="Score",[2]="Objectives"}
-local function nextView(current)
-    if current==1 then return 4 end
-    if current==4 then return 2 end
-    return 1
-end
-local function detachedAnnouncements()
-    local f=P.announcementPanel
-    local m=P.preview or P.d.live
-    local placing=P.window.placingCalls==true and P.window:IsShown()
-    local outside=not m or (not P.preview and m.result)
-    if P.uiHidden or not P.cfg.separateAnnouncements or (outside and not placing) then
-        f:Hide()
-        return
-    end
-    if outside then
-        -- Keep placement samples separate from live reports and practice state.
-        m={map="Arathi Basin"}
-        if P.cfg.showAnnouncements~=false then O.previewAnnouncements(m) end
-    end
-    if f.placing~=placing then
-        f.placing=placing
-        f:SetFrameStrata(placing and "FULLSCREEN_DIALOG" or "HIGH")
-    end
-    local ui=f.ui
-    ui:begin()
-    local height=not m.result and O.drawAnnouncements(ui,m,0,true) or 0
-    if height==0 and (placing or P.cfg.showAnnouncements~=false) then
+local function drawCalls(ui,m)
+    local height=O.drawAnnouncements(ui,m,0,true)
+    if height==0 and (m.layout or P.cfg.showAnnouncements~=false) then
         height=O.announcementHeaderHeight
         ui:card(0,0,O.announcementWidth,height)
         O.announcementHeader(ui,0,true)
     end
-    if height>0 then f:SetHeight(height) end
-    ui:finish()
-    if height>0 then f:Show() else f:Hide() end
+    return height
 end
-local function hud()
-    P.hud:updateDragBar()
-    P.announcementPanel:updateDragBar()
-    detachedAnnouncements()
-    local f,d=P.hud,P.d
-    O.beginCalls()
-    if P.uiHidden or (P.cfg.hidden and not P.preview) then
-        O.endCalls()
-        -- Never leave secure call buttons floating over an invisible HUD.
-        if not O.callsActive() then f:Hide() end
+local function detachedAnnouncements()
+    local f=P.announcementPanel
+    local m=P.preview or P.d.live
+    if P.uiHidden or not P.cfg.separateAnnouncements or not m or m.result then
+        f:Hide()
         return
     end
-    P.metrics.renders=P.metrics.renders+1
-    f:Show()
-    local c=f.ui
-    c:begin()
-    local m=P.preview or d.live or P.summary
-    local title=m and m.map or P.duel and "Duel" or P.encounter and "World PvP" or "Forever PvP"
+    local ui=f.ui
+    ui:begin()
+    local height=drawCalls(ui,m)
+    ui:finish()
+    if height>0 then f:SetHeight(height); f:Show() else f:Hide() end
+end
+
+local hud
+local function drawHUD(c,m,mode,cfg)
+    local d=P.d
+    local practice=m and m==P.preview
+    local duel=not c.readOnly and (P.duel or P.encounter)
+    local title=m and m.map or duel and (P.duel and "Duel" or "World PvP") or "Forever PvP"
     local live=m and not m.result
     local bars=live and m.bars
-    local view=(not m or P.view==1) and 1 or (live and 2 or 3)
+    local view=(not m or mode==1) and 1 or (live and 2 or 3)
     local small=view==1
-    local scoreOnly=live and P.view==4
+    local scoreOnly=live and mode==4
     local timer,tint
     -- Folding only changes the content below the banner.
     local valley=live and scenic(title)=="Frost"
@@ -580,9 +555,9 @@ local function hud()
         if sky then art:SetTexCoord(0,1,.10,.96) end
         c:art("Strip",0,0,O.hudWidth,bannerHeight,"bg",-6,sky and .64 or .44)
     end
-    local idle=not (m or P.duel or P.encounter)
+    local idle=not (m or duel)
     if idle then rankHeader(c,d)
-    else c:label(10,titleTop,P.preview and 254 or 282,24,(P.preview and "Test • " or "")..title,16) end
+    else c:label(10,titleTop,practice and 254 or 282,24,(practice and "Test • " or "")..title,16) end
     if m then
         local x,top=10,27
         local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())
@@ -590,7 +565,7 @@ local function hud()
         local waiting=m.waiting and not m.startsAt
         tint=countdown and (remaining<=10 and "red" or "gold") or waiting and "gold" or "mint"
         timer=countdown and (m.estimatedStart and "Est. " or "")..clock(remaining) or waiting and "Waiting" or clock(m.duration)
-        if m==P.preview and m.warning then
+        if m.warning then
             timer,tint=m.warning,"red"
         elseif live and m==d.live and not countdown and not waiting then
             if P.inactiveRemaining then
@@ -620,21 +595,21 @@ local function hud()
         c:icon(icon,x+4.5,top+4.5,14,"text")
         c:hit(x,top,size,size,fn,tip)
     end
-    if P.preview then
+    if practice then
         tool(277,"Close",endPreview,"End practice view")
     end
     local function switch()
         if live then
-            P.view=nextView(P.view)
+            P.view=L.nextView(P.view)
             if not P.preview then P.cfg.bgView=P.view end
         else
             P.view=small and 3 or 1
         end
         hud()
     end
-    local tip=live and ("Show "..viewNames[nextView(P.view)]) or "Expand or collapse"
+    local tip=live and ("Show "..L.views[L.nextView(mode)]) or "Expand or collapse"
     if m then tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip) end
-    if live and not P.preview then tool(335,"Battle",openTeams,"Team composition")
+    if live and not practice then tool(335,"Battle",openTeams,"Team composition")
     else tool(335,"Overview",toggle,"Open journal") end
     local y=bannerHeight+6
     local function row(a,b,color,icon)
@@ -655,7 +630,7 @@ local function hud()
         end
         if m~=d.live then honor=value(honor,"honorGained") end
         local elapsed=m.at and (m.ended or time())-m.at or m.duration
-        local timeY=P.cfg.showReputation and reputationBar(c,m,stripY) or stripY
+        local timeY=cfg.showReputation and reputationBar(c,m,stripY) or stripY
         if timeY>stripY then
             y=timeY+stripHeight+6
         end
@@ -686,7 +661,7 @@ local function hud()
         end
         if view==3 then y=matchStats(c,y,m,value) end
     else
-        if P.duel or P.encounter then row(GetRealZoneText(),clock(time()-(P.duel or P.encounter))) end
+        if duel then row(GetRealZoneText(),clock(time()-duel)) end
         for _,q in ipairs(P.queues) do
             c:card(10,y,348,30,q.ready and "active" or "card")
             c:icon("Clock",18,y+7,16,"mint")
@@ -695,14 +670,31 @@ local function hud()
             y=y+34
         end
     end
-    c:finish()
-    O.endCalls()
     if not m then
         -- Each queue advances four pixels past its card. Leave six below the last one.
-        f:SetHeight(#P.queues>0 and y+2 or (P.duel or P.encounter) and y+6 or bannerHeight)
-    else
-        f:SetHeight(small and y-6 or y+6)
+        return #P.queues>0 and y+2 or duel and y+6 or bannerHeight
     end
+    return small and y-6 or y+6
+end
+hud=function()
+    P.hud:updateDragBar()
+    P.announcementPanel:updateDragBar()
+    detachedAnnouncements()
+    local f=P.hud
+    O.beginCalls()
+    if P.uiHidden or (P.cfg.hidden and not P.preview) then
+        O.endCalls()
+        -- Never leave secure call buttons floating over an invisible HUD.
+        if not O.callsActive() then f:Hide() end
+        return
+    end
+    P.metrics.renders=P.metrics.renders+1
+    f:Show()
+    f.ui:begin()
+    local height=drawHUD(f.ui,P.preview or P.d.live or P.summary,P.view,P.cfg)
+    f.ui:finish()
+    O.endCalls()
+    f:SetHeight(height)
 end
 
 local profile,profileKey
@@ -750,18 +742,18 @@ local hints={
     "Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
     "Track weekly Field of Honor quests and find Wizzik Dustfizz.",
     false,
-    "Adjust the small gameplay panel, try a practice view or save a copy of your results."
+    "Customize your HUD and addon preferences."
 }
 local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
 G.settingsGroups={
-    {name="Gameplay",banner="Basin",icon="Settings",tabs={"Gameplay HUD","Announcements"}},
+    {name="HUD layout",banner="Basin",icon="Settings",tabs={"HUD layout"},note="Choose a panel to edit at its in-game size and position."},
     {name="Audio",banner="Watch",icon="Call",tabs={"Voice audio","Voice lines"}},
-    {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy panel","Enemy alerts"}},
+    {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
-    {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export","HUD debug"}},
+    {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export"},note="Manage your session, copy match data and check game events."},
 }
 local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1],voiceMap="Basin",voiceNode=1}
 function G.settingsTab()
@@ -783,6 +775,7 @@ local c
 local function stamp(t) return date("%d %b  %H:%M",t) end
 local historyReturn
 show=function(n,state,back)
+    if L.draft then L.close(false,true) end
     if P.uiHidden then P.uiHidden=nil; P.render() end
     if P.window.classMenu then P.window.classMenu:Hide() end
     if P.window.slotMenu then P.window.slotMenu:Hide() end
@@ -1726,46 +1719,10 @@ local function logs()
         entry(y,"Field",e.kind.."   •   "..e.zone,stamp(e.at).."   "..(e.detail or ""),e.x and e.y and fmt("%.1f, %.1f",100*e.x,100*e.y) or "","blue",nil,e.detail)
     end,"Honor gains, duels and unattributed deaths will appear here.")
 end
-function G.previewHUD(arg,state)
-    if P.d.live then print("Leave the battleground before previewing."); return end
-    local maps={di={"Darkspear Islands","Battle has begun"},ab={"Arathi Basin","Blacksmith defended", "1240 / 980"},av={"Alterac Valley","Tower Point assaulted"},wsg={"Warsong Gulch","Flag returned","2 / 1"}}
-    local a=maps[arg] or maps.wsg
-    P.preview={map=a[1],events={{text=a[2],at=time()}},duration=812,bars=a[3],killingBlows=8,honorableKills=42,deaths=3,damageDone=124820,healingDone=12460,honorGained=380,rp=90}
-    local m=P.preview
-    if state=="Waiting" or state=="Estimated" or state=="Countdown" or state=="Starting" then
-        m.duration,m.honorGained,m.bars,m.events=0,0,nil,{}
-        m.waiting=state=="Waiting"
-        m.estimatedStart=state=="Estimated"
-        m.previewSeconds=m.estimatedStart and 60 or state=="Countdown" and 45 or state=="Starting" and 8 or nil
-    else
-        O.preview(m)
-        m.debugAnnouncements=state=="Announcements"
-        m.sampleCalls=not state or state=="Objectives" or m.debugAnnouncements
-        if m.sampleCalls then
-            O.previewAnnouncements(m)
-            O.previewAudio(m)
-        end
-        if state=="AFK" then m.warning="AFK est. 00:45"
-        elseif state=="Inactive" then m.warning="PvP! 00:20"
-        elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
-    end
-    P.view=m.result and 3 or state=="Small" and 1 or state=="Score" and 4 or 2
-    if state then P.render() end
-end
-
-function G.debugHUD()
-    if P.preview then c:button(X+W-145,592,145,32,"End preview",endPreview,true) end
-    local states={"Waiting","Estimated","Countdown","Starting","Small","Score","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
-    for i,state in ipairs(states) do
-        c:label(X+12,153+(i-1)*31,112,28,state,12)
-    end
-    for j,map in ipairs({{"ab","Arathi Basin"},{"av","Alterac Valley"},{"wsg","Warsong Gulch"},{"di","Darkspear Islands"}}) do
-        local x=X+124+(j-1)*205
-        c:label(x,116,201,30,map[2],13,"gold","CENTER")
-        for i,state in ipairs(states) do
-            c:button(x,153+(i-1)*31,201,28,state=="Announcements" and "Preview loop" or "Preview",function() G.previewHUD(map[1],state) end)
-        end
-    end
+local function practice(arg)
+    if P.d.live then print("Leave the battleground before practicing."); return end
+    P.preview,P.view=L.sample(arg)
+    O.previewAudio(P.preview)
 end
 
 function G.voiceControls()
@@ -1864,109 +1821,34 @@ function G.voiceLines(scene)
     end)
 end
 
--- Render a separate sample on the settings page. Never enter practice mode
--- or bind the live HUD's secure call buttons to these objective rows.
-function G.sampleGrip(ui,width)
-    ui:card(0,-14,width,14,"raised")
-    drawPin(ui,width-22,-14)
-    for row=0,1 do
-        for col=-2,2 do
-            ui:art("WheelDisc",width/2+col*6-1.5,-11+row*5,3,3,"sub")
-        end
+function G.layoutSettings()
+    local cfg=P.cfg
+    local panels={
+        {"Overview","Gameplay HUD",not cfg.hidden,L.views[cfg.bgView] or "Objectives",
+            cfg.showReputation and "Reputation shown" or "Reputation hidden",cfg.lock},
+        {"Call","Announcements",cfg.showAnnouncements~=false,
+            cfg.separateAnnouncements and "Separate" or "Below objectives","Player calls and game updates",cfg.callLock},
+        {"Battle","Nearby enemies",cfg.nearby~=false,cfg.worldFree and "Separate" or "Attached to HUD",
+            (cfg.worldRows or 8).." rows   •   "..(cfg.onlyKos and "Kill on Sight only" or "All enemies"),cfg.worldLock},
+    }
+    for i,p in ipairs(panels) do
+        local y=122+(i-1)*106
+        local tint=p[3] and "mint" or "dim"
+        c:card(X,y,W,96)
+        c:badge(p[1],X+18,y+24,48,tint)
+        c:label(X+84,y+16,240,31,p[2],17)
+        c:label(X+84,y+48,240,26,p[3] and "Visible" or "Hidden",13,tint)
+        c:art("Strip",X+331,y+18,1,60,"track")
+        local independent=i==1 or i==2 and cfg.separateAnnouncements or i==3 and cfg.worldFree
+        local pin=independent and (p[6] and "   •   Pinned" or "   •   Draggable") or ""
+        c:label(X+356,y+16,396,31,p[4]..pin,14)
+        c:label(X+356,y+48,396,26,p[5],13,"sub")
+        c:button(X+W-162,y+30,140,36,"Edit",function() L.open(i) end).tip="Edit "..p[2]
     end
-end
-
-function G.inlineHUD(ui,announcements)
-    local mode=announcements and 2 or P.cfg.bgView or 2
-    if not P.cfg.lock then G.sampleGrip(ui,O.hudWidth) end
-    local m={map="Arathi Basin",bars="1240 / 980",duration=812,honorGained=380}
-    O.preview(m)
-    if announcements then O.previewAnnouncements(m) end
-    ui:art("Basin",0,0,O.hudWidth,bannerHeight,"white",-6)
-    ui:label(10,3,282,24,m.map,16)
-    for i,icon in ipairs({mode==2 and "Minus" or "Plus","Battle"}) do
-        local x=306+(i-1)*29
-        ui:card(x,4,23,23,"dark")
-        ui:icon(icon,x+4.5,8.5,14,"text")
-    end
-    local y=stripY
-    if P.cfg.showReputation then
-        ui:icon("Ranks",11,y+3,14,"gold")
-        progressBar(ui,30,y+2,O.hudWidth-41,.35,"4,200 / 12,000")
-        y=y+24
-    end
-    gainStrip(ui,y,m.honorGained,nil,m.duration,true,clock(m.duration),"mint")
-    y=y+stripHeight
-    if mode==1 then
-        ui:label(10,27,175,19,m.bars,12,"gold")
-    else
-        y=O.draw(ui,m,y+6,mode==4)+6
-    end
-    return y
-end
-
-function G.settingsPreview(tab)
-    local f=P.window
-    local preview=f.hudSample
-    if not preview then
-        preview=CreateFrame("Frame",nil,f.body)
-        f.hudSample=preview
-        preview.ui=UI.canvas(preview,true)
-        preview.ui.readOnly=true
-        preview.ui.hit=function() end
-    end
-    local ui=preview.ui
-    ui:begin()
-    local title,status,height
-    local width=O.hudWidth
-    if tab=="Gameplay HUD" then
-        title="HUD preview"
-        status=P.cfg.hidden and "Hidden in play" or viewNames[P.cfg.bgView] or "Objectives"
-        height=G.inlineHUD(ui,false)
-    elseif tab=="Announcements" then
-        title="Announcement preview"
-        status=P.cfg.separateAnnouncements and "Separate panel" or "Below objectives"
-        if P.cfg.showAnnouncements~=false and P.cfg.separateAnnouncements then
-            width=O.announcementWidth
-            if not P.cfg.callLock then G.sampleGrip(ui,width) end
-            local m={map="Arathi Basin"}
-            O.previewAnnouncements(m)
-            height=O.drawAnnouncements(ui,m,0,true)
-        elseif P.cfg.showAnnouncements~=false then
-            height=G.inlineHUD(ui,true)
-        end
-    else
-        title="Enemy preview"
-        status=P.cfg.worldFree and "Separate" or "Attached to HUD"
-        if P.cfg.nearby~=false then
-            if P.cfg.worldFree and not P.cfg.worldLock then G.sampleGrip(ui,width) end
-            height=P.world.drawSample(ui)
-        end
-    end
-    local left,space=X+474,W-474
-    -- Sample the opaque center so the tile's corner mask doesn't stretch across the preview.
-    c:card(left,120,space,502,"nav"):SetTexCoord(.25,.75,.25,.75)
-    c:card(left,120,space,34,"card",-4):SetTexCoord(.25,.75,.25,.75)
-    c:label(left+14,120,190,34,title,14)
-    if not height then
-        ui:finish()
-        c:label(left+10,330,space-20,32,tab=="Announcements" and "Announcements are off" or "Nearby enemies are off",14,"sub","CENTER")
-        return
-    end
-    -- A fitted sample is smaller than the selected in-game size.
-    local requested=P.cfg.scale or 1
-    local scale=math.min(requested,453/height)
-    local size=scale<requested and "Fit to panel" or fmt("%.0f%%",scale*100)
-    c:label(left+208,120,space-324,34,status,12,"sub","RIGHT")
-    c:art("Strip",left+space-104,130,1,14,"track",-2)
-    c:label(left+space-94,120,80,34,size,12,"mint","RIGHT")
-    preview:ClearAllPoints()
-    preview:SetScale(scale)
-    preview:SetPoint("TOP",(left+space/2-dashboardWidth/2)/scale,-169/scale)
-    ui:art("Strip",0,0,width,height,"bg",-7)
-    preview:SetSize(width,height)
-    ui:finish()
-    preview:Show()
+    c:card(X,448,W,100,"dark")
+    c:label(X+18,459,W-36,26,fmt("All panels   •   %.0f%% scale",(cfg.scale or 1)*100),14,"gold")
+    c:label(X+18,487,W-36,22,"Edit HUD hides the dashboard. Drag a sample or use the direction buttons to fine-tune its position.",13,"sub")
+    c:label(X+18,510,W-36,22,"Save applies changes to all characters. Cancel or Escape discards them.",13,"sub")
 end
 
 local function settings()
@@ -1990,48 +1872,21 @@ local function settings()
             button.tip=title
         end
     end
-    if tab=="HUD debug" then return G.debugHUD() end
+    if tab=="HUD layout" then return G.layoutSettings() end
     if tab=="Voice lines" then return G.voiceLines(view.voiceMap) end
     local options={}
-    local split=tab=="Gameplay HUD" or tab=="Announcements" or view.settings.name=="World PvP"
-    if split then G.settingsPreview(tab) end
-    if view.settings.name=="World PvP" then
+    if group.name=="World PvP" then
         options=P.world.settings(tab)
-    elseif tab=="Gameplay HUD" then
-        options={
-            {"Gear","HUD position","Unpin to show the drag bar.",P.cfg.lock and "Pinned" or "Unpinned",function() P.cfg.lock=not P.cfg.lock end},
-            {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
-            {"Ranks","Battleground reputation","Show reputation above the timer and honor.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
-            {"Settings","Panel size","Click to switch between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
-                local n=P.cfg.scale or 1; P.cfg.scale=n==1 and 1.2 or n==1.2 and .8 or 1; P.place() end},
-            {"Maps","Reset position","Reset the HUD and announcement panel.","Reset",function() P.cfg.x,P.cfg.callX,P.cfg.callY=nil,nil,nil; P.place() end},
-            {"Battle","Practice view","Try a battle without saving results.",P.preview and "End preview" or "Preview",function()
-                if P.preview then endPreview() else run("test ab"); P.window:Hide() end end},
-            {"Scoreboard","Battleground view","Choose the starting layout.",viewNames[P.cfg.bgView] or "Objectives",function()
-                P.cfg.bgView=nextView(P.cfg.bgView)
-                if P.d.live or P.preview then P.view=P.cfg.bgView end
-            end},
-        }
-    elseif tab=="Announcements" then
-        options={
-            {"Call","Announcements","Show player calls and game updates for 5 seconds.",P.cfg.showAnnouncements==false and "Off" or "On",function()
-                P.cfg.showAnnouncements=P.cfg.showAnnouncements==false
-                local m=P.preview
-                if m and m.sampleCalls then
-                    m.debugAnnouncements=false
-                    if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
-                end
-            end},
-            {"Overview","Announcement placement","Drag the separate panel by its dotted grip.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
-                P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
-            end},
-            {"Gear","Announcement position",
-                P.cfg.separateAnnouncements and "Unpin to show the separate panel’s drag bar." or "Choose Separate panel to enable pinning.",
-                P.cfg.separateAnnouncements and (P.cfg.callLock and "Pinned" or "Unpinned") or "Disabled",
-                P.cfg.separateAnnouncements and function() P.cfg.callLock=not P.cfg.callLock end},
-        }
+        if tab=="Tracking" then
+            options[#options+1]={"Overview","Nearby enemies","Change visibility, filters, rows and placement in Edit HUD.","Edit panel",function() L.open(3) end}
+        end
     elseif tab=="Activity & export" then
         options={
+            {"Battle","Callout practice","Try interactive Arathi Basin calls outside a match. Practice results are never saved.",P.preview and "End practice" or "Practice",function()
+                if P.preview then return endPreview() end
+                practice("ab")
+                if P.preview then P.window:Hide() end
+            end},
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
         }
@@ -2052,36 +1907,32 @@ local function settings()
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
         end
     end
-    list(#options,120,split and 71 or 55,1,function(i,y)
+    list(#options,120,55,1,function(i,y)
         local o=options[i]
-        local action=o[5] and function() o[5](); P.refresh(); P.render() end
+        local action=o[5] and function()
+            o[5]()
+            if P.window:IsShown() then P.refresh() end
+            P.render()
+        end
         local toggle=o[4]=="On" or o[4]=="Off"
         local tint=action and o[4]~="Off" and "mint" or "dim"
-        local width=W
-        if split then
-            width=462
-            c:card(X,y,width,65)
-            c:badge(o[1],X+9,y+13,38,tint)
-            c:label(X+58,y+10,width-(o[6] and 260 or toggle and 166 or 224),21,o[2],14)
-            c:label(X+58,y+33,width-70,20,o[3],12,"sub")
-            if not toggle then c:label(X+width-165,y+10,149,21,o[4],14,tint,"RIGHT") end
-            if action and not o[6] then c:hit(X,y,width,65,action) end
-        else
-            entry(y,o[1],o[2],o[3],toggle and "" or o[4],tint,action)
-        end
+        entry(y,o[1],o[2],o[3],action and "" or o[4],tint)
         if toggle then
             local on=o[4]=="On"
-            local x,top=X+width-56,y+(split and 11 or 15)
+            local x,top=X+W-56,y+15
             c:label(x-42,top,34,19,o[4],13,on and "mint" or "sub","RIGHT")
             c:card(x,top,38,19,on and "mint" or "track",-3)
             c:card(x+(on and 22 or 3),top+3,13,13,on and "bg" or "sub",-2)
+            if o[6] then
+                c:hit(X,y,W-204,49,action)
+                c:button(X+W-200,y+9,84,31,"Play",function() P.world.play(o[6]) end)
+                c:hit(X+W-112,y,112,49,action)
+            else c:hit(X,y,W,49,action) end
+        elseif action then
+            c:hit(X,y,W-164,49,action)
+            c:button(X+W-162,y+9,144,31,o[4],action)
         end
-        if o[6] then
-            c:hit(X,y,width-200,65,action)
-            c:button(X+width-194,y+4,84,28,"Play",function() P.world.play(o[6]) end)
-            c:hit(X+width-106,y,106,65,action)
-        end
-    end,nil,split and 622 or nil)
+    end,nil,622)
 end
 -- Field of Honor, quest IDs 96912–96921. Wowhead's Forever PvP overview
 -- lists objectives and rank rewards through week 8. Prefer live counts.
@@ -2663,24 +2514,10 @@ function P.refresh()
     end
     if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
     if P.window.voiceSlider then P.window.voiceSlider:Hide() end
-    if P.window.hudSample then P.window.hudSample:Hide() end
     displayed,preview=source(),P.preview
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
     local f=P.window
-    local placementTab=page==11 and not gear and G.settingsTab()
-    f.placingCalls=placementTab=="Announcements"
-    local placingEnemies=placementTab=="Enemy panel"
-    if placingEnemies or f.placingEnemies then
-        f.placingEnemies=placingEnemies
-        P.world.draw()
-    end
-    detachedAnnouncements()
-    local debugging=page==11 and G.settingsTab()=="HUD debug" and P.preview~=nil
-    if f.debugging~=debugging then
-        f.debugging=debugging
-        f:SetFrameStrata(debugging and "LOW" or "DIALOG")
-    end
     capacity=nil
     profileHeader(f)
     c:begin()
@@ -2703,6 +2540,7 @@ function P.refresh()
         navigation(i,98+(row-1)*36,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
     heading(376,"SETTINGS")
+    c:button(14,588,navWidth-8,38,"Edit HUD",function() L.open() end,true).tip="Edit HUD"
     for i,group in ipairs(G.settingsGroups) do
         navigation(10+i,376+(i-1)*40,group.name,group.icon,page==11 and view.settings==group,function()
             view.settings=group
@@ -2734,6 +2572,7 @@ function P.refresh()
     c:finish()
 end
 function P.render()
+    if L.draft then return L.update() end
     if P.d.live and not P.minimap:IsShown() then P.minimap:Show() end
     if P.minimap.dimmed~=(not not P.uiHidden) then
         P.minimap.dimmed=not not P.uiHidden
@@ -2748,22 +2587,15 @@ function P.render()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
 function P.place()
-    local calls=P.announcementPanel
-    calls:ClearAllPoints()
-    calls:SetScale(P.cfg.scale or 1)
-    if P.cfg.callX then calls:SetPoint("TOP",UIParent,"CENTER",P.cfg.callX,P.cfg.callY)
-    else calls:SetPoint("TOP",UIParent,"TOP",0,-36) end
-    local h=P.hud
-    h:ClearAllPoints()
-    h:SetScale(P.cfg.scale or 1)
-    if P.cfg.x then h:SetPoint("TOP",UIParent,"CENTER",P.cfg.x,P.cfg.y)
-    else h:SetPoint("TOPRIGHT",UIParent,"TOPRIGHT",-55,-195) end
+    L.place(P.hud,1,P.cfg)
+    L.place(P.announcementPanel,2,P.cfg)
 end
 toggle=function()
     if P.window:IsShown() then P.window:Hide() else show(page==4 and 3 or page) end
 end
 -- Temporary visibility is independent of the saved gameplay panel preference.
 local function toggleUI()
+    if L.draft then L.close(false) end
     local previous=P.uiHidden
     if previous then
         P.uiHidden=nil
@@ -2860,19 +2692,12 @@ function P.setup()
     end)
     local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
-    f.hudSample=false
     f.voiceSlider=false
     f.slotMenu=false
     f.classMenu=false
     f.periodMenu=false
     f.characterMenu=false
     f:SetScript("OnHide",function()
-        if f.placingEnemies then
-            f.placingEnemies=false
-            P.world.draw()
-        end
-        f.placingCalls=false
-        detachedAnnouncements()
         if f.slotMenu then f.slotMenu:Hide() end
         if f.classMenu then f.classMenu:Hide() end
         if f.periodMenu then f.periodMenu:Hide() end
@@ -2883,6 +2708,7 @@ function P.setup()
     body:SetSize(dashboardWidth,642)
     f.body=body
     P.world.setup(panel)
+    L.setup(panel,drawHUD,drawCalls,drawPin,openTeams)
     addDragBar(h,function() return true end,"x","y","lock")
     addDragBar(calls,function() return P.cfg.separateAnnouncements end,"callX","callY","callLock")
     addDragBar(P.world.panel,function() return P.cfg.worldFree and not P.world.pinned end,"worldX","worldY","worldLock")
@@ -2896,6 +2722,8 @@ function P.setup()
     f.sourceRail=box(body,sidebarWidth,0,232,642,.063,.098,.161,1)
     f.sourceRail:Hide()
     table.insert(UISpecialFrames,"ForeverPvPWindow")
+    -- Escape can restore the dashboard when it closes the editor.
+    table.insert(UISpecialFrames,"ForeverPvPLayout")
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel",function(_,delta) if capacity then scroll(-delta) end end)
     minimapButton()
@@ -2944,10 +2772,19 @@ end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)
     local cmd,arg=input:match("^(%S*)%s*(.-)%s*$")
+    if cmd=="edit" then
+        if L.draft then L.close(false) else L.open() end
+        return
+    end
+    if L.draft and cmd~="minimap" then
+        if cmd=="live" then return L.close(false,true) end
+        print("Forever PvP • Save or cancel your HUD changes first.")
+        return
+    end
     if P.uiHidden and (cmd=="test" or cmd=="export" or cmd=="debug") then P.uiHidden=nil end
     if cmd=="" then toggle()
     elseif cmd=="test" then
-        G.previewHUD(arg)
+        practice(arg)
     elseif cmd=="live" then return endPreview()
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
@@ -2956,6 +2793,6 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="debug" then diagnostics()
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, test ab/wsg/av/di, live, session, gear, export, debug") end
+    else print("/fpvp  •  hud, settings, edit, test ab/wsg/av/di, live, session, gear, export, debug") end
     P.render()
 end

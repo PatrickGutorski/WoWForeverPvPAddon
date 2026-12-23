@@ -93,7 +93,6 @@ function W.settings(tab)
         option(title,desc,on and "On" or "Off",function() P.cfg[key]=not on end,sample)
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
-    switch("nearby","Nearby enemies","Show the nearby enemy panel.")
     switch("worldClick","Click to target","Target enemies by name. Targets lock in combat.")
     if W.nameplatesOff() then
         local locked=P.read(InCombatLockdown)
@@ -104,21 +103,6 @@ function W.settings(tab)
                 end
             end or nil)
     end
-    option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
-    section="Enemy panel"
-    option("Placement","Drag the separate panel by its dotted grip.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
-    option("Enemy panel position",
-        P.cfg.worldFree and "Unpin to show the separate panel’s drag bar." or "Choose Separate to enable pinning.",
-        P.cfg.worldFree and (P.cfg.worldLock and "Pinned" or "Unpinned") or "Disabled",
-        P.cfg.worldFree and function() P.cfg.worldLock=not P.cfg.worldLock end)
-    option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
-        P.cfg.worldRows=({[8]=4,[4]=6,[6]=10,[10]=8})[P.cfg.worldRows or 8]
-    end)
-    option("Preview","Show sample enemies for 15 seconds.","Preview",function()
-        W.preview=time()+15
-        P.window:Hide()
-    end)
-    option("Reset position","Restore the separate panel position.","Reset",function() P.cfg.worldX,P.cfg.worldY=nil,nil end)
     section="Enemy alerts"
     switch("stealth","Stealth warnings","Show detected stealth abilities for 15 seconds.")
     switch("infer","Possible stealth","Flag rogues or druids who disappear nearby.")
@@ -230,10 +214,10 @@ local function bind(slots)
     end
 end
 
-local function enemyHeader(ui,w,count,preview)
+local function enemyHeader(ui,w,count)
     ui:card(0,0,w,28,"raised")
     ui:icon("Battle",12,7,14,"mint")
-    ui:label(34,0,w-100,28,preview and "Nearby enemies • Preview" or "Nearby enemies",12,"sub")
+    ui:label(34,0,w-100,28,"Nearby enemies",12,"sub")
     ui:label(w-60,0,42,28,count,13,"text","RIGHT")
     return 32
 end
@@ -299,20 +283,20 @@ local function prominentWarning(ui,alert,y,w,now)
 end
 
 -- Static rows only. Never assign targets or change live detection state.
-function W.drawSample(ui)
+function W.drawSample(ui,cfg)
     local now,w=time(),P.objectives.hudWidth
     local rows=sampleRows(now,now)
     if P.cfg.stealth==false then rows[1].warning=nil end
-    if P.cfg.onlyKos then rows[3]=nil end
+    if cfg.onlyKos then rows[3]=nil end
     if P.cfg.stealth~=false and P.cfg.infer~=false then
         rows[#rows+1]={name="Nightleaf",class="DRUID",level=60,warning="Possible prowl",warned=now-4,at=now-4}
     end
-    if not P.cfg.onlyKos then
+    if not cfg.onlyKos then
         for _,name in ipairs({"Ironhide","Sunfire","Farsight","Rime","Ashen","Oakheart","Starfall"}) do
             rows[#rows+1]={name=name,class="WARRIOR",level=60,at=now-2}
         end
     end
-    local y,limit=enemyHeader(ui,w,#rows),math.min(#rows,P.cfg.worldRows or 8)
+    local y,limit=enemyHeader(ui,w,#rows),math.min(#rows,cfg.worldRows or 8)
     for i=1,limit do y=y+row(ui,rows[i],y,w,true,nil,true)+2 end
     if #rows>limit then
         ui:label(12,y,w-24,24,"+"..(#rows-limit).." more enemies",12,"sub")
@@ -322,6 +306,7 @@ function W.drawSample(ui)
 end
 
 function W.draw()
+    if P.layout.draft then return end
     local f=W.panel
     local locked=P.read(InCombatLockdown)
     local pinned=locked and bindings[1]
@@ -337,28 +322,11 @@ function W.draw()
         f:SetClampedToScreen(not pinned)
         W.pinned=not not pinned
     end
-    local placing=P.window.placingEnemies==true and P.window:IsShown() and P.cfg.worldFree
-    if f.placing~=placing then
-        f.placing=placing
-        f:SetFrameStrata(placing and "FULLSCREEN_DIALOG" or "HIGH")
-    end
     f:updateDragBar()
     local rows=W.rows()
     local now=time()
-    local preview=not pinned and W.preview and now<W.preview and not P.d.live and not P.preview
     local alert=W.alert
-    if placing and not pinned and (#rows==0 or P.cfg.nearby==false) then
-        -- Placement stays visible without starting the timed preview or binding sample targets.
-        preview=true
-        rows=P.cfg.nearby==false and {} or sampleRows(now,now)
-        alert=rows[1]
-        W.menu:Hide()
-    elseif preview then
-        rows=sampleRows(now,W.preview-15)
-        alert=rows[1]
-        W.menu:Hide()
-    end
-    if not pinned and not preview and (#rows==0 or P.cfg.nearby==false or not P.cfg.worldFree and not P.hud:IsShown()) then
+    if not pinned and (#rows==0 or P.cfg.nearby==false or not P.cfg.worldFree and not P.hud:IsShown()) then
         W.clearTargets()
         f:Hide()
         if P.d.live or P.preview then W.menu:Hide() end
@@ -368,15 +336,11 @@ function W.draw()
         f:ClearAllPoints()
         f:SetPoint("TOPLEFT",W.targets[1],"TOPLEFT",-36,pinned.y)
     elseif not f.dragging then
-        f:ClearAllPoints()
-        f:SetScale(P.cfg.scale or 1)
-        if P.cfg.worldFree or not P.hud:IsShown() then
-            f:SetPoint("TOP",UIParent,"CENTER",P.cfg.worldX or 320,P.cfg.worldY or 180)
-        else f:SetPoint("TOP",P.hud,"BOTTOM",0,-4) end
+        P.layout.place(f,3,P.cfg,P.hud)
     end
     local ui,w=f.ui,P.objectives.hudWidth
     ui:begin()
-    local y=enemyHeader(ui,w,#rows,preview)
+    local y=enemyHeader(ui,w,#rows)
     local slots,used,live={},{},{}
     for _,e in ipairs(rows) do live[e.guid or e]=e end
     if pinned then
@@ -389,11 +353,11 @@ function W.draw()
     end
     local drawn,extra=0,0
     local capacity=math.max(1,(P.cfg.worldRows or 8)-(pinned and #bindings or 0))
-    local canBind=not locked and not preview and P.cfg.worldClick~=false and not f.dragging and not P.hud.dragging
+    local canBind=not locked and P.cfg.worldClick~=false and not f.dragging and not P.hud.dragging
     for _,e in ipairs(rows) do
         if not used[e] then
             if drawn<capacity then
-                local h=row(ui,e,y,w,preview,nil,true)
+                local h=row(ui,e,y,w,false,nil,true)
                 if canBind and e.at==now and e.name:match("^[%a\128-\255 '%-]+$") then
                     slots[#slots+1]={enemy=e,y=y,height=h}
                 end
@@ -404,7 +368,7 @@ function W.draw()
     end
     if extra>0 then ui:label(12,y,w-24,24,"+"..extra.." more enemies",12,"sub"); y=y+24 end
     y=prominentWarning(ui,alert,y,w,now)
-    if W.nameplatesOff() and not preview then
+    if W.nameplatesOff() then
         ui:label(14,y,w-28,22,"Enemy nameplates off • See World PvP settings",12,"gold","CENTER")
         y=y+22
     end

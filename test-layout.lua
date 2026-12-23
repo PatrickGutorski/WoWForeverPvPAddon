@@ -1,0 +1,167 @@
+local P,cmd=...
+local L,cfg=P.layout,P.cfg
+local hud,calls,enemies=unpack(L.frames)
+local function has(frame,text)
+    for _,label in ipairs(frame.ui.pools.text) do
+        if label.visible and label.text==text then return true end
+    end
+    return false
+end
+local function press(title,top)
+    local ui=L.window.ui
+    for _,label in ipairs(ui.pools.text) do
+        if label.visible and label.text==title and (not top or label.y==-top) then
+            for _,hit in ipairs(ui.pools.hits) do
+                if hit.visible and hit.y==label.y and label.x>=hit.x and label.x<hit.x+hit.width then
+                    hit.action()
+                    return
+                end
+            end
+        end
+    end
+    error("Missing editor control "..title)
+end
+local function open(tip)
+    for _,hit in ipairs(P.window.ui.pools.hits) do
+        if hit.visible and hit.tip==tip then hit.action(); return end
+    end
+    error("Missing settings shortcut "..tip)
+end
+local live,practice,count,activeView=P.d.live,P.preview,#P.d.matches,P.view
+local speak,game=P.speakPlayer,P.speakCall
+P.speakPlayer=function() error("Unexpected sample audio") end
+P.speakCall=P.speakPlayer
+cfg.playerVoice=true
+P.hud.dragBar.pin.scripts.OnClick()
+assert(cfg.lock and not P.hud.dragBar:IsShown())
+open("Edit Gameplay HUD")
+assert(L.window:IsShown() and not P.window:IsShown() and not P.hud:IsShown())
+press("Grid")
+assert(L.grid:IsShown())
+press("Reputation")
+for _,size in ipairs({1.2,.8,1}) do
+    press("All panel sizes")
+    assert(hud.scale==size and P.hud.scale==1)
+    for _,mode in ipairs({1,4,2}) do
+        press("Battle default")
+        P.render()
+        assert(hud:IsShown() and L.draft.bgView==mode and has(hud,"35.0%"))
+        assert(has(hud,"1240 / 980")==(mode==1))
+        assert(has(hud,"Alliance")==(mode~=1))
+        assert(has(hud,"Stables")==(mode==2))
+        assert(not hud.ui.pools.hits and not P.objectives.callsActive())
+        assert(P.d.live==live and P.preview==practice and #P.d.matches==count and P.view==activeView)
+    end
+end
+press("Gameplay HUD")
+assert(L.draft.hidden and hud:IsShown() and not cfg.hidden)
+press("Drag during play")
+press("Right")
+assert(L.draft.x==201 and L.draft.y==200)
+local shift=IsShiftKeyDown
+IsShiftKeyDown=function() return true end
+press("Down")
+IsShiftKeyDown=shift
+assert(L.draft.y==190)
+press("Reset")
+assert(not L.draft.x and not L.draft.y)
+hud.scripts.OnDragStart()
+assert(L.moving==1)
+P.render()
+hud.scripts.OnDragStop()
+assert(L.draft.x==200 and L.draft.y==200 and not cfg.x)
+press("Calls")
+assert(has(hud,"Announcements") and has(hud,"3 incoming") and not calls:IsShown())
+assert(not has(L.window,"Drag during play"))
+press("Placement")
+assert(calls:IsShown() and calls.width==P.objectives.announcementWidth and calls.ui.pools.text.used==12)
+assert(not P.announcementPanel:IsShown() and not calls.ui.pools.hits and not has(hud,"Announcements"))
+press("Drag during play")
+press("Placement")
+assert(not calls:IsShown() and not has(L.window,"Reset") and L.draft.callLock)
+press("Placement")
+press("Announcements")
+assert(calls.height==22 and L.draft.callLock and not cfg.callLock)
+press("Announcements")
+assert(has(calls,"3 incoming"))
+hud.scripts.OnMouseDown()
+assert(L.selected==1)
+calls.scripts.OnMouseDown()
+assert(L.selected==2)
+calls.scripts.OnDragStart()
+assert(L.moving==2)
+calls.scripts.OnDragStop()
+assert(L.draft.callX==200 and L.draft.callY==200 and not cfg.callX)
+press("Enemies")
+local w=P.world
+local pending,alert=w.pending,w.alert
+assert(not calls:IsShown() and has(enemies,"Nearby enemies") and has(enemies,"Bloodrage"))
+assert(has(enemies,"Vanish") and has(enemies,"15s") and has(enemies,"Vanish   •   Shadowfang"))
+assert(not has(enemies,"72%"))
+press("Show players")
+assert(not has(enemies,"Bloodrage") and has(enemies,"Shadowfang") and has(enemies,"Nightleaf"))
+press("Show players")
+press("Nearby enemies")
+assert(L.draft.nearby==false and enemies:IsShown() and not w.panel:IsShown())
+press("Nearby enemies")
+enemies.scripts.OnDragStart()
+assert(not L.moving and not has(L.window,"Reset"))
+press("Placement")
+press("Drag during play")
+press("Placement")
+assert(L.draft.worldLock and not has(L.window,"Drag during play"))
+press("Placement")
+for _,limit in ipairs({10,4,6,8}) do
+    press("Visible rows")
+    assert(has(enemies,"+"..(11-limit).." more enemies"))
+end
+cfg.infer,cfg.prominent=false,false
+L.refresh()
+assert(not has(enemies,"Nightleaf") and not has(enemies,"Vanish   •   Shadowfang"))
+cfg.infer,cfg.prominent=nil,nil
+w.draw()
+assert(w.pending==pending and w.alert==alert and not enemies.ui.pools.hits and not w.panel:IsShown())
+assert(P.d.live==live and P.preview==practice and #P.d.matches==count)
+press("Cancel")
+assert(not L.draft and not L.grid:IsShown() and not enemies:IsShown() and P.window:IsShown())
+assert(not cfg.worldFree and not cfg.worldLock and not cfg.scale and not cfg.bgView and not cfg.showReputation)
+assert(not cfg.separateAnnouncements and not cfg.callLock and not cfg.x and cfg.lock)
+open("Edit HUD")
+press("Drag during play")
+press("Save")
+assert(not cfg.lock and P.hud.dragBar:IsShown() and P.window:IsShown())
+open("Edit Nearby enemies")
+assert(L.selected==3)
+press("Placement")
+enemies.scripts.OnDragStart()
+assert(L.moving==3)
+enemies.scripts.OnDragStop()
+assert(L.draft.worldX==320 and L.draft.worldY==180 and not cfg.worldX)
+press("Left")
+press("Save")
+assert(cfg.worldFree and cfg.worldX==319 and not w.panel:IsShown())
+cmd("edit")
+press("Enemies")
+press("Reset")
+press("Placement")
+press("Save")
+assert(not cfg.worldFree and not cfg.worldX and not cfg.worldY)
+open("Edit Announcements")
+press("Placement")
+L.window.scripts.OnHide()
+assert(not L.draft and not cfg.separateAnnouncements and P.window:IsShown())
+cmd("")
+cmd("edit")
+press("All panel sizes")
+cmd("edit")
+assert(not L.draft and not P.window:IsShown() and P.hud:IsShown() and not cfg.scale)
+cmd("edit")
+press("Gameplay HUD")
+P.d.live={map="Arathi Basin",duration=0,events={}}
+P.render()
+assert(not L.draft and not P.window:IsShown() and P.hud:IsShown() and not cfg.hidden)
+P.d.live=live
+cmd("settings")
+P.speakPlayer,P.speakCall=speak,game
+cfg.playerVoice=nil
+return press

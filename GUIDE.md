@@ -22,7 +22,7 @@ This addon targets **World of Warcraft Forever 1.60.1**. See [INSTALL.md](INSTAL
 
 Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
 
-The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. In **Settings → Gameplay → Gameplay HUD**, the read-only Arathi Basin sample updates as you change panel size, battleground view, reputation and position lock. It stays visible even when the gameplay panel is hidden. **Practice view** opens a separate interactive sample. With announcements enabled, four sample calls count down from 5, 3, 2 and 1 seconds. Restart practice to replay them. Practice numbers stay out of your records. Click the X on a preview to return to live tracking.
+The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. Choose **Edit HUD** in the sidebar to arrange the gameplay panels. **Settings → HUD layout** shows your saved setup for all three panels.
 
 **Overview** shows your last three battles and four battleground cards. For **All time**, the battle count and win/loss records on Overview and individual maps use WoW Statistics when available, including battles played before installation. Losses are games played minus wins. Shorter periods use saved matches. Games, wins and win rates on the cards are lifetime statistics. The selected time range controls hourly rates, recent battles and the time estimate for the next rank. Honor per hour and battles per hour use matches with readable honor and positive duration. Rank points per hour includes completed matches with known rank gains, including zero. All three exclude queue time.
 
@@ -44,7 +44,7 @@ Hover an encounter for its subzone, coordinates and fatal spell when available. 
 
 **Left-click a current name** to target that player with an exact-name macro. Right-click a row to manage KoS or view encounters. No action bar slot is needed. Combat locks previously assigned names and positions. Those rows can remain as last seen until combat ends. New contacts can appear during combat and become clickable after combat if still visible. A name match cannot reveal a hidden player or guarantee range.
 
-**Settings → World PvP** controls encounter logging, the nearby panel, click targeting, placement, row limit, warnings and three independent sounds. When enemy nameplates are off, choose Enable outside combat for broader coverage. Use **Tracking** for detection and logging, **Enemy panel** for layout, preview and reset, and **Enemy alerts** for warnings and sound samples. The inline preview uses sample enemies and updates as you adjust filters, placement, row limits and warnings. Long lists shrink to fit the preview. The separate 15-second preview shows the panel at its in-game position. The separate panel stays visible while Enemy panel settings are open, even with no nearby enemies. Drag its dotted grip or click the pin. Attached mode follows the gameplay HUD and disables the position control without changing your pin preference. A faded entry normally lasts up to 15 seconds after contact.
+**Settings → World PvP → Tracking** controls encounter logging and click targeting. When enemy nameplates are off, choose Enable outside combat for broader coverage. **Enemy alerts** controls warnings and three independent sounds. Choose **Edit panel** under Tracking or **Edit HUD → Enemies** to set visibility, filters, placement and the row limit. The sample stays visible until you finish editing, even when no enemies are nearby. Sample names cannot target anyone. A faded entry during play normally lasts up to 15 seconds after contact.
 
 Stealth warnings show an observed ability or a possible disappearance for 15 seconds. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
 
@@ -56,13 +56,31 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 Click the crossed swords on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Each group remembers its last tab until you reload the UI. **Tools → Activity & export** contains match export, session reset and event diagnostics. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
-Drag the dotted grip above the HUD to move it. Click the pin at the right end of the bar to fix the panel in place and hide the entire bar. To restore it, change **Settings → Gameplay → Gameplay HUD → HUD position** from **Pinned** to **Unpinned**. Separate panels have independent position settings under **Gameplay → Announcements** and **World PvP → Enemy panel**. Right-click its background for settings or select the grid for the journal. During a battleground, the control just left of the grid cycles through **Small**, **Score** and **Objectives** with either mouse button. **Settings → Gameplay → Gameplay HUD → Battleground view** selects the default. Live changes are saved account-wide. Standard previews open on Objectives and keep the live preference unchanged. Outside battlegrounds the HUD stays compact and grows to fit active queues. The rank bar shows current and required points on the left and the percentage on the right. Hover for points remaining. The HUD uses your active faction’s artwork. The dashboard follows the selected character.
+### Edit HUD
+
+Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. Drag the editor by its title if it covers a panel. Click a sample or choose a tab to change its settings.
+
+- **HUD** controls visibility, the default battleground view and the reputation bar. **All panel sizes** cycles through 100%, 120% and 80% for the whole layout.
+- **Calls** shows announcements below objectives or in a separate panel.
+- **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached to HUD** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position and pin preference.
+
+Drag a sample to move it, even if it is pinned during play. Use **Grid** for alignment and the direction buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
+
+**Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
+
+Turn **Drag during play** off to pin a panel and hide its dotted grip. You can also click the pin on the grip during play. Turn dragging back on in Edit HUD.
+
+### Battleground views
+
+Right-click the HUD background for settings. In a battleground, the view button cycles through **Small**, **Score** and **Objectives** with either mouse button. This saves the default account-wide. You can also change it under **Edit HUD → HUD → Battle default**. Outside battlegrounds the HUD stays compact and grows to fit active queues. The rank bar shows current and required points on the left and the percentage on the right. Hover for points remaining. The HUD uses your active faction’s artwork. The dashboard follows the selected character.
 
 - **Small** keeps the banner, clock, honor and optional reputation bar.
-- **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and announcements.
+- **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and inline announcements.
 - **Objectives** adds objective status, timers and predictions when available.
 
-**Settings → Tools → HUD debug** lets you preview each battleground while outside a match. Pick a map column and a state row. Objectives shows one set of sample calls. Choose **Announcements → Preview loop** to repeat the countdown for any map, even with live announcements off. The preview leaves your saved preference unchanged. Countdown and warning samples use fixed times. The dashboard stays open while you switch samples. Select End preview at the bottom of HUD debug or the HUD close button to exit.
+Use the **Sample** arrows under **Edit HUD → HUD** to try all four maps, countdowns, warnings, results and the outside-battle layout. The Announcements sample loops even when announcements are off. Sample choices leave the saved battle default unchanged. The editor cannot send calls, play sample audio or add match records.
+
+To practice interactive callouts, use **Settings → Tools → Callout practice** or `/fpvp test ab` outside a battleground. With announcements enabled, four sample calls count down from 5, 3, 2 and 1 seconds. Restart practice to replay them. Click the X or type `/fpvp live` to stop practice. Practice statistics stay out of your records.
 
 After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 
@@ -74,7 +92,7 @@ In Objectives, Arathi Basin and Darkspear Islands show live points above the ico
 
 **Settings → Audio → Voice audio** has independent switches for player calls and game objective updates. Both default to off. Choose Male (Michael) or Female (Heart), then select Play sample to hear “Stables under attack.” Turn on **Ping only** to replace speech with a short tone for every enabled category. Play sample previews the ping. Announcement volume adjusts speech and pings in 25% steps from 0% to 100%. Open **Voice lines** and select a battleground and objective to turn individual game updates and player calls on or off. Each category must also be enabled. Starting practice plays one player call and one game update using the enabled categories and selected sound. Restart practice to replay them. The addon uses bundled English clips on the Sound Effects channel. Voice credits and licenses are in `Media/Voices`.
 
-**Announcements** combine player calls with battleground countdowns, captures, assaults, flag changes and Alterac Valley Herald reports. Click the announcement icon to mute or unmute audio without hiding calls. A red X marks muted audio. Unmuting with both categories off enables pings for both. If volume is zero, unmuting restores it to 100%. The feed appears below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 5 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Turn it off under Settings → Gameplay → Announcements. It defaults to on. The settings preview shows four sample calls with fixed countdowns. **Announcement placement** switches between the default inline list and a separate panel that also works in Small view. Drag the dotted grip above the separate panel to move it. The separate panel stays visible while its Announcements settings are open, even outside battlegrounds. Drag it into place or pin it there. Below objectives disables the position setting and keeps your saved pin preference. During battles and practice, the separate panel stays visible even when empty. Reset position restores both panels. Calls stay in memory and never change ownership or capture times.
+**Announcements** combine player calls with battleground countdowns, captures, assaults, flag changes and Alterac Valley Herald reports. Click the announcement icon to mute or unmute audio without hiding calls. A red X marks muted audio. Unmuting with both categories off enables pings for both. If volume is zero, unmuting restores it to 100%. The feed appears below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 5 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Use **Edit HUD → Calls** to turn the feed off or change its placement. It defaults to on. **Separate** keeps the panel visible during active battles and practice even when empty, including in Small and Score views. Calls stay in memory and never change ownership or capture times.
 
 **Other addons** can trigger announcements through readable instance chat, including leader messages. Supported English patterns include BG Defender Forever, Incoming-BG, IncBGS, Incoming and IncCaller callouts. Examples include `ST - 3 incoming`, `GM clear` and `Attack Farm - 2 defenders`. SAFE and All Clear appear as Clear. OMW appears as On my way. Warsong FC and EFC directions identify the flag being carried. Custom formats and private addon messages are outside this parser.
 
@@ -101,10 +119,11 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 | Command | Action |
 |---|---|
 | /fpvp | Open or close the journal |
-| /fpvp test ab | Preview Arathi Basin. Also accepts wsg, av or di. Preview stats aren't saved. |
-| /fpvp live | End preview or dismiss summary |
+| /fpvp edit | Open the HUD editor or cancel the current draft |
+| /fpvp test ab | Practice Arathi Basin calls. Also accepts wsg, av or di. |
+| /fpvp live | End practice or dismiss summary |
 | /fpvp hud | Toggle visibility |
-| /fpvp settings | Scale, position, visibility, event diagnostics |
+| /fpvp settings | Open the settings menu |
 | /fpvp session | Start a new session without clearing records |
 | /fpvp gear | Open the gear catalog |
 | /fpvp export | Select match CSV for copying |
@@ -120,7 +139,7 @@ The client controls access to scores, player names, widgets, currencies and syst
 
 ## Live verification
 
-1. Check the loading message and all four map previews. Try changing scale and locking position.
+1. Check the loading message and all four maps in Edit HUD. Try changing scale, pinning and moving panels. Check both Save and Cancel.
 2. Queue, accept, check expansion, and compare the objective feed with the default UI.
 3. At match end stay on the scoreboard for six seconds. Compare winner, duration, personal numbers, currency changes and rank against Blizzard's panels.
 4. Leave, then /reload and confirm one entry in Maps → Match history. Review Settings for unsupported events.
@@ -135,7 +154,7 @@ Forever PvP requests a score refresh every five seconds when supported, listens 
 
 The pre-match clock counts down in gold, turns red for the last ten seconds and switches to mint elapsed time at the start. Before the first warning, Est. uses a two-minute preparation window and the instance age when available. A PvP start timer or battleground countdown message replaces that estimate. Waiting means the game has not supplied enough timing information.
 
-Enable **Settings → Gameplay → Gameplay HUD → Battleground reputation** to show progress within your current standing above the match clock and honor. Hover for faction, standing and points remaining. This account-wide option defaults to off. The bar is hidden when faction data is unavailable.
+Enable **Edit HUD → HUD → Reputation** to show progress within your current standing above the match clock and honor. Hover for faction, standing and points remaining. This account-wide option defaults to off. The bar is hidden when faction data is unavailable.
 
 
 ### Dashboard performance

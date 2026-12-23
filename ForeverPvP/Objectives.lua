@@ -764,7 +764,7 @@ local function flagReport(m,s)
     return m.nodes[alliance and 1 or 2],label
 end
 local function announcementsEnabled(m)
-    return P.cfg.showAnnouncements~=false or (m==P.preview and m.debugAnnouncements)
+    return (m.layout or P.cfg).showAnnouncements~=false or m.debugAnnouncements
 end
 local function addReport(m,row,age)
     if not announcementsEnabled(m) then return end
@@ -1254,7 +1254,7 @@ function O.drawAnnouncements(c,m,y,compact)
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now)
     -- Only the dedicated debug view repeats. Practice and real calls expire normally.
-    if m==P.preview and m.debugAnnouncements and (not list or #list==0) then
+    if m.debugAnnouncements and (not list or #list==0) then
         O.previewAnnouncements(m)
         list=reports[m]
     end
@@ -1290,7 +1290,7 @@ end
 -- Measure from the visible content so bars and text get the same clearance.
 local announcementGap=7
 local function inlineAnnouncements(c,m,y,bottom)
-    if P.cfg.separateAnnouncements then return y end
+    if (m.layout or P.cfg).separateAnnouncements then return y end
     local top=bottom+announcementGap
     local finish=O.drawAnnouncements(c,m,top)
     return finish==top and y or finish

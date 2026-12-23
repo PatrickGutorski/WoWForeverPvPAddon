@@ -208,6 +208,7 @@ function UI:item(x,y,size,key,slot,live,borderless)
             elseif HandleModifiedItemClick then HandleModifiedItemClick(itemLink) end
         end
     end
+    if self.readOnly then return n,border end
     local hover=self:hit(x,y,size,size,click,function(tip)
         if equipped() then
             if tip.SetInventoryItem and pcall(tip.SetInventoryItem,tip,"player",slot) then return end
