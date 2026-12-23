@@ -346,6 +346,15 @@ do
     GetBattlefieldStatus,GetBattlefieldTimeWaited=nil,nil
     event("UPDATE_BATTLEFIELD_STATUS")
 end
+local function shown(text)
+    for _,l in ipairs(P.hud.ui.pools.text) do
+        if l.visible and l.text==text then return true end
+    end
+end
+C_Reputation={GetFactionDataByID=function(id)
+    if id==890 then return C_Reputation.standing end
+end,standing={name="Silverwing Sentinels",reaction=5,currentReactionThreshold=3000,
+    nextReactionThreshold=9000,currentStanding=8950}}
 bg=true
 P.minimap:Hide()
 event("PLAYER_ENTERING_WORLD")
@@ -354,7 +363,15 @@ assert(P.d.live.markers[1].state=="Horde" and P.d.live.alliance==1)
 assert(P.view==2 and P.d.live.damageDone==nil)
 event("PLAYER_DEAD")
 assert(P.d.live.observedDeaths==1 and P.d.log==nil)
+assert(P.d.live.startRep==8950 and P.d.live.repGained==0)
 now=now+120
+do
+    local rep=C_Reputation.standing
+    rep.reaction,rep.currentReactionThreshold,rep.nextReactionThreshold,rep.currentStanding=6,9000,21000,9050
+    P.cfg.showReputation=true
+    P.tick()
+    assert(P.d.live.repGained==100 and shown("+100 rep") and shown("3,000/h"))
+end
 points=34
 event("CURRENCY_DISPLAY_UPDATE")
 event("CHAT_MSG_BG_SYSTEM_ALLIANCE","Flag returned")
@@ -364,6 +381,15 @@ event("PVP_MATCH_COMPLETE",1,120)
 P.tick()
 local m=P.d.matches[1]
 assert(m.wait==75)
+assert(m.repGained==100 and P.analytics.summary(5).repGained==100)
+C_Reputation.standing.currentStanding=9100
+P.tick()
+assert(m.repGained==150 and shown("+150 rep") and shown("4,500/h"))
+assert(P.analytics.summary(5).byMap[m.map].repGained==150)
+P.cfg.showReputation=false
+P.render()
+assert(not shown("+150 rep"))
+C_Reputation=nil
 do
     local stats=P.analytics.summary(5,{matches={m,{ended=now,map=m.map,wait=0}}})
     assert(stats.q==1 and stats.wait==75 and stats.byMap[m.map].q==1)
@@ -567,6 +593,15 @@ do
             assert(not onCard("872 / 800"))
             selectPeriod(5)
             assert(onCard("872 / 800"))
+            assert(not onCard("+150 rep"))
+            P.cfg.showReputation=true
+            P.refresh()
+            assert(onCard("+150 rep"))
+            openHistory()
+            assert(onCard("+150 rep"))
+            P.cfg.showReputation=false
+            P.nav[1].action()
+            assert(not onCard("+150 rep"))
             local function marks()
                 local counts={}
                 for _,label in ipairs(P.window.profileUI.pools.text) do
@@ -1119,11 +1154,6 @@ local function announcementCount()
     end
     return count
 end
-local function shown(text)
-    for _,l in ipairs(P.hud.ui.pools.text) do
-        if l.visible and l.text==text then return true end
-    end
-end
 points=4876
 cmd("session")
 assert(P.earned==0 and P.earnedRP==0)
@@ -1573,28 +1603,29 @@ local function toggleRep()
     P.setting("Reputation bar")
 end
 toggleRep()
-assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==173 and shown("Battle Alerts"))
+assert(P.cfg.showReputation and factionID==890 and not shown("25.0%") and not shown(rep.name) and P.hud.h==170 and shown("Battle Alerts"))
 checkBanner(74)
-assert(shown("3,000 / 12,000") and buttons["25.0%"].y==-56)
+assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-56)
 local repHit
 for _,h in ipairs(P.hud.ui.pools.hits) do
     if h.visible and type(h.tip)=="string" and h.tip:find(rep.name,1,true) then repHit=h end
 end
 checkTooltip(assert(repHit))
+assert(repHit.tip:find("25.0%",1,true))
 P.view=3
 rep.currentStanding=15000
 P.tick()
-assert(shown("50.0%"))
+assert(shown("6,000 / 12,000"))
 checkBanner(74)
 P.view=1
 P.team=0
 rep.reaction=8; rep.nextReactionThreshold=rep.currentReactionThreshold
 P.render()
-assert(factionID==889 and shown("100.0%") and not shown("Exalted"))
+assert(factionID==889 and shown("Maximum standing") and not shown("Exalted"))
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
-    if w==327 then assert(x==30 and y==56 and h==16 and trackAlpha==.78); colors[color]=true end
+    if w==160 then assert(x==12 and y==56 and h==16 and trackAlpha==.78); colors[color]=true end
     return originalBar(self,x,y,w,h,progress,color,trackAlpha)
 end
 rep.nextReactionThreshold=21000

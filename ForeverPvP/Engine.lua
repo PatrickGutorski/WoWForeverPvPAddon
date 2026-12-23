@@ -216,6 +216,31 @@ local function announcement(m,message)
     end
 end
 
+P.reputationIDs={
+    Frost={[0]=729,730}, Pines={[0]=889,890},
+    Basin={[0]=510,509}, Isles={[0]=2798,2799},
+}
+function P.reputationInfo(scene)
+    local factions=P.reputationIDs[scene]
+    local id=factions and factions[P.team]
+    if not id or not C_Reputation then return end
+    return read(function()
+        local info=C_Reputation.GetFactionDataByID(id)
+        if not info then return end
+        return info.name,info.reaction,info.currentReactionThreshold,
+            info.nextReactionThreshold,info.currentStanding
+    end)
+end
+
+-- Absolute standing continues across tier changes. Keep the baseline on the
+-- live record so a UI reload or enabling the bar mid-match preserves it.
+local function trackReputation(m)
+    local _,_,_,_,standing=P.reputationInfo(P.objectives.scene(m.map))
+    if not standing then return end
+    m.startRep=m.startRep or standing
+    m.repGained=math.max(0,standing-m.startRep)
+end
+
 local function begin(map,id)
     local d=P.d
     local duration=read(api.GetActiveMatchDuration)
@@ -515,6 +540,7 @@ local function finish(winner,elapsed,abandoned)
     local d=P.d
     local m=d.live
     if not m then return end
+    trackReputation(m)
     m.ended=time()
     m.result=abandoned and "Partial" or "Unknown"
     if not abandoned then
@@ -545,11 +571,16 @@ local function sync()
     if kind~="pvp" then P.completed=nil; return end
     if P.completed and P.completed.instance~=id then P.completed=nil end
     if P.completed then
-        if time()-P.completed.ended<6 then capture(P.completed); P.analytics.changed(P.completed) end
+        if time()-P.completed.ended<6 then
+            trackReputation(P.completed)
+            capture(P.completed)
+            P.analytics.changed(P.completed)
+        end
         return
     end
     if not d.live then begin(map,id) end
     local m=d.live
+    trackReputation(m)
     m.seen=time()
     requestScores(m)
     -- Most requests produce an event within five seconds. Keep polling

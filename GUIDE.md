@@ -173,7 +173,9 @@ Forever PvP requests a score refresh every five seconds when supported, listens 
 
 The pre-match clock counts down in gold, turns red for the last ten seconds and switches to mint elapsed time at the start. Before the first warning, Est. uses a two-minute preparation window and the instance age when available. A PvP start timer or battleground countdown message replaces that estimate. Waiting means the game has not supplied enough timing information.
 
-Enable **Settings → Battle HUD → Reputation bar** to show progress within your current standing above the match clock and honor. Hover for faction, standing and points remaining. This account-wide option defaults to off. The bar is hidden when faction data is unavailable.
+Enable **Settings → Battle HUD → Reputation bar** to show faction progress, reputation gained this battle and rep per hour above the timer and honor. Hover over the bar for your standing, percentage and points remaining. The result HUD keeps the final gain and rate. The dashboard shows gains in recent battles, history and match details, plus totals for the selected period and battleground.
+
+The account-wide setting defaults to off and controls visibility. Tracking starts with the first readable faction standing in each battle, even if you enable the bar later. The bar stays hidden when faction data is unavailable. Totals skip battles without a recorded gain.
 
 
 ### Dashboard performance

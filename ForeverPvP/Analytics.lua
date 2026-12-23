@@ -38,6 +38,7 @@ local function add(s,m)
         s.rp=s.rp+m.rp
         s.rpSec=s.rpSec+m.duration
     end
+    if m.repGained then s.repGained=(s.repGained or 0)+m.repGained end
     if m.wait and m.wait>0 then s.wait=s.wait+m.wait; s.q=s.q+1 end
     if m.killingBlows and m.honorableKills and m.deaths then
         s.k=s.k+m.killingBlows; s.hk=s.hk+m.honorableKills; s.d=s.d+m.deaths; s.played=s.played+1
@@ -101,7 +102,7 @@ function A.session()
     summaries[1]=nil
 end
 -- Final rewards and the roster can arrive after the match is saved.
-local fields={"result","duration","honorGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","wait"}
+local fields={"result","duration","honorGained","repGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","wait"}
 local last={}
 function A.changed(m)
     local changed=last.match~=m

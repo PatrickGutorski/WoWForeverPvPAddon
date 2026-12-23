@@ -150,21 +150,27 @@ local function matchStats(c,y,m,value)
 end
 local bannerHeight,stripHeight=74,20
 local stripY=bannerHeight-stripHeight
-local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
+local function strip(c,y,elapsed,battle)
     local iconY=y+(stripHeight-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
         or " gained this session. Hourly rate includes queues and idle time."
     local divider=O.hudWidth/2
-    local function metric(x,right,icon,title,gain,tint)
+    local function metric(x,right,icon,title,gain,tint,suffix)
         local width=right-x
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
-        c:label(x+21,y,width-101,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
-        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
+        local text=gain and "+"..digits(gain)..(suffix or "") or "—"
+        local rateWidth=suffix and 68 or 79
+        c:label(x+21,y,width-rateWidth-22,stripHeight,text,suffix and 12 or 13,tint)
+        c:label(right-rateWidth,y,rateWidth,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
         c:hit(x,y,width,stripHeight,nil,title..hint)
     end
     c:art("Strip",0,y,O.hudWidth,stripHeight,(battle or y==stripY) and "bg" or "card",-4,.87)
     c:art("Tile",divider,iconY,1,14,"track",-2)
+    return metric,divider,iconY
+end
+local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
+    local metric,divider,iconY=strip(c,y,elapsed,battle)
     if timer then
         c:icon("Clock",12,iconY,14,tint)
         c:label(33,y,divider-39,stripHeight,timer,timer:find("^AFK") and 11 or 13,tint)
@@ -180,24 +186,14 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
     end
 end
 -- Indexed by the character's home faction (0 Horde, 1 Alliance).
-local reputationIDs={
-    Frost={[0]=729,730}, Pines={[0]=889,890},
-    Basin={[0]=510,509}, Isles={[0]=2798,2799},
-}
+local reputationIDs=P.reputationIDs
 local function progressBar(c,x,y,width,progress,amount,fill)
     c:bar(x,y,width,16,progress,fill or "84622f",.78)
     c:label(x+8,y,width-76,16,amount,11,"white","LEFT",true)
     c:label(x+width-68,y,60,16,fmt("%.1f%%",progress*100),11,"white","RIGHT",true)
 end
 local function reputation(scene)
-    local factions=reputationIDs[scene]
-    local id=factions and factions[P.team]
-    if not id then return end
-    local name,tier,low,high,current=read(function()
-        local info=C_Reputation.GetFactionDataByID(id)
-        return info.name,info.reaction,info.currentReactionThreshold,
-            info.nextReactionThreshold,info.currentStanding
-    end)
+    local name,tier,low,high,current=P.reputationInfo(scene)
     if not name or not tier then return end
     local standing=_G["FACTION_STANDING_LABEL"..tier] or "Standing "..tier
     local label=standing
@@ -213,15 +209,20 @@ local function reputation(scene)
     end
     return name,label,progress,standing,amount
 end
-local function reputationBar(c,m,y)
+local function reputationBar(c,m,y,elapsed)
     local name,_,progress,standing,amount
     if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000"
     else name,_,progress,standing,amount=reputation(scenic(m.map)) end
     if not name then return y end
-    c:icon("Ranks",11,y+3,14,"gold")
-    progressBar(c,30,y+2,O.hudWidth-41,progress,amount or "Maximum standing")
-    c:hit(11,y,O.hudWidth-22,20,nil,name.." • "..standing)
-    return y+24
+    local tip=name.." • "..standing.."|n"..fmt("%.1f%%",progress*100)
+    local metric,divider=strip(c,y,elapsed,true)
+    local width=divider-24
+    c:bar(12,y+2,width,16,progress,"84622f",.78)
+    c:label(12,y+2,width,16,amount or "Maximum standing",11,"white","CENTER",true)
+    c:hit(12,y,width,stripHeight,nil,tip)
+    metric(divider+12,O.hudWidth-12,"Ranks","Reputation",c.readOnly and 275 or m.repGained,"blue"," rep")
+    c:art("Tile",0,y+stripHeight,O.hudWidth,1,"track",-2)
+    return y+stripHeight+1
 end
 local markIDs={Frost=20560,Basin=20559,Pines=20558,Isles=274895}
 local function markCount(id)
@@ -691,7 +692,7 @@ local function drawHUD(c,m,mode,cfg)
         end
         if m~=d.live then honor=value(honor,"honorGained") end
         local elapsed=m.at and (m.ended or time())-m.at or m.duration
-        local timeY=cfg.showReputation and reputationBar(c,m,stripY) or stripY
+        local timeY=cfg.showReputation and reputationBar(c,m,stripY,elapsed) or stripY
         if timeY>stripY then
             y=timeY+stripHeight+6
         end
@@ -870,13 +871,18 @@ local function header(x,y,w,title,more,action)
         c:hit(x+w-103,y,103,25,action)
     end
 end
+local function repText(record)
+    if P.cfg.showReputation and record.repGained then return "+"..digits(record.repGained).." rep" end
+end
 local function battle(m,x,y,w)
     local tint=resultColor(m.result)
     c:art(scenic(m.map),x-12,y-4,212,55,"white",-4,.45)
     c:art("MapFade",x+124,y-4,76,55,"card",-3)
     c:badge("Battle",x,y+5,36,tint)
-    c:label(x+48,y+1,w-142,22,m.map,14)
+    local gain=repText(m)
+    c:label(x+48,y+1,w-(gain and 246 or 142),22,m.map,14,"text","LEFT",true)
     c:label(x+48,y+23,w-142,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
+    if gain then c:label(x+w-198,y+1,104,22,gain,12,"blue","RIGHT") end
     c:label(x+w-94,y+1,92,22,m.result,14,tint,"RIGHT")
     c:label(x+w-94,y+23,92,19,statText("honorGained",digits(m.honorGained)).." honor",12,"sub","RIGHT")
     c:hit(x,y,w,46,function() openMatch(m) end,"Open the full scoreboard and equipment")
@@ -1140,6 +1146,11 @@ local function mapDetail()
     end
     c:label(X+W-290,161,284,30,periods[period],12,"sub","RIGHT")
     local a=A.summary(period,profile).byMap[map] or A.empty
+    local gain=repText(a)
+    if gain then
+        c:label(X+W-216,106,200,30,gain,16,"blue","RIGHT",true)
+        c:label(X+W-216,86,200,20,"Reputation gained",12,"sub","RIGHT")
+    end
     if gear.tab==2 then
         G.matches(a.matches,209)
     else
@@ -1522,7 +1533,8 @@ local function overview()
     c:art("Strip",X,12,W,86,"bg",-5,.54)
     c:label(X+16,16,W-206,27,displayName(character(),profileKey or P.key),18,"text","LEFT",true)
     c:label(X+16,43,W-206,22,progress,13,"gold","LEFT",true)
-    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..statText("honorGained",digits(s.h)).." honor   •   "..signed(s.rp).." RP",12,"sub")
+    local periodGain=repText(s)
+    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..statText("honorGained",digits(s.h)).." honor   •   "..signed(s.rp).." RP"..(periodGain and "   •   "..periodGain or ""),12,"sub")
     c:hit(X,12,W-184,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
     local function panel(x,y,w,h,color,layer,alpha)
         c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
@@ -1581,7 +1593,9 @@ local function overview()
         end
         panel(x,346,w,68,"nav",-4)
         if rep then
-            c:label(x+11,360,w-22,18,tier,12,"gold")
+            local gain=repText(a)
+            c:label(x+11,360,w-(gain and 118 or 22),18,tier,12,"gold")
+            if gain then c:label(x+w-107,360,96,18,gain,12,"blue","RIGHT") end
             progressBar(c,x+11,380,w-22,rep,amount or "Maximum standing")
         else
             c:label(x,346,w,68,"Reputation unavailable",11,"sub","CENTER")
@@ -1679,6 +1693,8 @@ local function detail()
     c:art(scenic(m.map),X+W-320,82,320,96,"white",-4,.5)
     c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
     c:badge("Battle",X+14,97,46,resultColor(m.result))
+    local gain=repText(m)
+    if gain then c:label(X+519,93,150,26,gain,15,"blue","RIGHT") end
     c:label(X+74,93,440,26,m.map.."   •   "..m.result,18,resultColor(m.result))
     c:label(X+74,119,440,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
     local totals=table.concat({combat(m),statText("damageDone",digits(m.damageDone)).." damage",
@@ -1837,7 +1853,7 @@ function G.panelSettings(group)
     c:art("Strip",X+20,223,440,1,"track")
     if i==1 then
         switch(X+20,237,440,"Reputation bar",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
-        c:label(X+20,287,440,24,"Show reputation progress when a faction is available.",13,"sub")
+        c:label(X+20,287,440,24,"Show faction progress, rep gained and rep per hour.",13,"sub")
         c:label(X+20,350,260,24,"Last battleground view",14)
         c:label(X+284,350,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
         c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
