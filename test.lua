@@ -559,6 +559,21 @@ do
     assert(P.d==live and not menu:IsShown() and buttons["Offline • saved"].visible and buttons["7,654"].visible)
     assert(buttons["Next reward"].visible and buttons["Battle standard"].visible)
     assert(buttons["500 RP to Rank 7"].visible and buttons["~1h 00m in battle"].visible)
+    for _,result in ipairs({"Loss","Partial","Unknown","Win"}) do
+        other.matches[1].result=result
+        P.refresh()
+        local badge=buttons[result]
+        assert(badge.visible and badge.align=="CENTER" and badge.y==-486)
+        assert(badge.rgb==(({Win="60e8c1",Loss="ff8995"})[result] or "a9bcd4"))
+        local tile,wholeRow
+        for _,t in ipairs(f.ui.pools.tex) do
+            if t.visible and t.x==badge.x and t.width==badge.width and t.height==42 and t.y==-463 then tile=true end
+        end
+        for _,hit in ipairs(f.ui.pools.hits) do
+            if hit.visible and hit.x==badge.x-10 and hit.y==-457 and hit.width==944 and hit.height==54 then wholeRow=true end
+        end
+        assert(tile and wholeRow)
+    end
     local separators=0
     for _,t in ipairs(f.ui.pools.tex) do
         if t.visible and t.width==1 and (t.y==-21 or t.y==-48 or t.y==-71) then separators=separators+1 end

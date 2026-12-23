@@ -884,18 +884,47 @@ end
 local function repText(record)
     if P.cfg.showReputation and record.repGained then return "+"..digits(record.repGained).." rep" end
 end
-local function battle(m,x,y,w)
+local function battle(m,y,history)
+    local height=history and 55 or 54
     local tint=resultColor(m.result)
-    c:art(scenic(m.map),x-12,y-4,212,55,"white",-4,.45)
-    c:art("MapFade",x+124,y-4,76,55,"card",-3)
-    c:badge("Battle",x,y+5,36,tint)
+    local result=m.result or "Unknown"
+    local badgeWidth=(result=="Win" or result=="Loss") and 46 or 66
+    c:art(scenic(m.map),X,y,212,height,"white",-4,.45)
+    c:art("MapFade",X+136,y,76,height,"card",-3)
+    -- Keep the result inside the badge, including partial and unknown matches.
+    c:art("Tile",X+10,y+6,badgeWidth,42,"bg",-2,.85)
+    c:art("Tile",X+10,y+6,badgeWidth,42,tint,-1,.16)
+    c:icon("Battle",X+10+(badgeWidth-18)/2,y+10,18,tint)
+    c:label(X+10,y+29,badgeWidth,16,result,11,tint,"CENTER")
+    local left=22+badgeWidth
+    c:label(X+left,y+5,302-left,22,m.map,14,"text","LEFT",true)
+    c:label(X+left,y+27,302-left,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
+
+    local function stat(x,w,title,value,color)
+        c:label(X+x,y+6,w,17,title,11,"sub","CENTER")
+        c:label(X+x,y+23,w,24,value or "—",14,color,"CENTER")
+    end
+    if history then
+        c:label(X+310,y+5,220,22,combat(m),13,"sub")
+        c:label(X+310,y+27,220,19,"Queue "..clock(m.wait and m.wait>0 and m.wait).."   •   "..signed(m.rp).." RP",12,"sub")
+    else
+        stat(308,68,"KB",m.killingBlows,statColors.killingBlows)
+        stat(376,72,"HK",m.honorableKills,statColors.honorableKills)
+        stat(448,74,"Deaths",m.deaths or m.observedDeaths,statColors.deaths)
+        stat(686,98,"Rank points",signed(m.rp),"mint")
+        local rate=m.duration and m.duration>0 and m.honorGained and math.floor(m.honorGained*3600/m.duration)
+        stat(790,112,"Honor / hour",rate and digits(rate),statColors.honorGained)
+    end
+    c:art("Strip",X+538,y+11,1,32,"track")
     local gain=repText(m)
-    c:label(x+48,y+1,w-(gain and 246 or 142),22,m.map,14,"text","LEFT",true)
-    c:label(x+48,y+23,w-142,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
-    if gain then c:label(x+w-198,y+1,104,22,gain,12,statColors.repGained,"RIGHT") end
-    c:label(x+w-94,y+1,92,22,m.result,14,tint,"RIGHT")
-    c:label(x+w-94,y+23,92,19,statText("honorGained",digits(m.honorGained)).." honor",12,"sub","RIGHT")
-    c:hit(x,y,w,46,function() openMatch(m) end,"Open the full scoreboard and equipment")
+    if gain then
+        c:label(X+552,y+5,116,22,statText("honorGained",digits(m.honorGained)).." honor",13,"sub","CENTER")
+        c:label(X+552,y+27,116,19,gain,12,statColors.repGained,"CENTER")
+    else
+        stat(552,116,"Honor",digits(m.honorGained),statColors.honorGained)
+    end
+    c:icon("Right",X+W-32,y+18,18,"mint")
+    c:hit(X,y,W,height,function() openMatch(m) end,"Open the full scoreboard and equipment")
 end
 local ranks={"Tabard","PvP trinket","Cloak","Necklace","Combat potions","Tabard","Battle standard","Epic wrists and belt","Epic boots","Epic gloves","Mounts","Epic legs and shoulders","Epic chest and helm","Epic weapons"}
 local function scroll(n)
@@ -1652,11 +1681,7 @@ local function overview()
         local m=s.matches[i]
         local y=457+(i-1)*58
         panel(X,y,W,54,"card",-5)
-        battle(m,X+12,y+4,438)
-        c:label(X+475,y,215,54,combat(m),12,"sub")
-        c:label(X+697,y,120,54,signed(m.rp).." RP",13,"mint","RIGHT")
-        c:label(X+825,y,100,54,m.duration and m.duration>0 and m.honorGained and digits(math.floor(m.honorGained*3600/m.duration)).."/h" or "—",12,statColors.honorGained,"RIGHT")
-        c:hit(X+455,y,W-455,54,function() openMatch(m) end,"Open scoreboard • Honor per hour excludes queue time")
+        battle(m,y,false)
     end
 end
 local function mapView()
@@ -1716,13 +1741,8 @@ function G.matches(matches,top)
         matches=filtered
     end
     list(#matches,top,61,1,function(i,y)
-        local m=matches[i]
         c:card(X,y,W,55)
-        battle(m,X+12,y+4,444)
-        c:label(X+461,y+6,210,21,combat(m),13)
-        c:label(X+461,y+27,210,19,"Queue "..clock(m.wait and m.wait>0 and m.wait).."   •   "..signed(m.rp).." rank points",12,"sub")
-        c:icon("Right",X+W-39,y+17,21,"mint")
-        c:hit(X+458,y,W-458,55,function() openMatch(m) end,"KB = killing blows. HK = honorable kills. D = deaths.")
+        battle(matches[i],y,true)
     end)
 end
 local function detail()
