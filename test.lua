@@ -2529,10 +2529,10 @@ do
     end
     assert(#messages==0)
     simulateMatch("ab")
-    assert(shown(hint) and timerIcon("Chat"))
+    assert(not shown(hint) and timerIcon("Chat"))
     locked=true
     event("PLAYER_REGEN_DISABLED")
-    assert(not shown(hint) and not timerIcon("Chat"))
+    assert(not shown(hint) and timerIcon("Chat"))
     locked=false
     event("PLAYER_REGEN_ENABLED")
     local h=assert(timerHit())
@@ -2548,10 +2548,11 @@ do
     local msg=h.macrotext1:sub(4)
     O.echo(P.d.live,msg,"Other")
     O.echo(P.d.live,"unrelated",P.guid)
-    assert(not P.cfg.timerAnnounced and shown(hint))
+    P.render()
+    assert(timerIcon("Chat") and not shown(hint))
     event("CHAT_MSG_INSTANCE_CHAT","Lumber Mill contested by Horde - 00:17 remaining","Player",nil,nil,nil,nil,nil,nil,nil,nil,123,"ID")
     advance(.25)
-    assert(P.cfg.timerAnnounced and not shown(hint) and timerIcon("Check"))
+    assert(not shown(hint) and timerIcon("Check"))
     advance(2)
     P.render()
     assert(timerIcon("Chat") and not shown(hint))
