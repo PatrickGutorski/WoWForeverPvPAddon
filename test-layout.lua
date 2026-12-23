@@ -1,6 +1,29 @@
 local P,cmd=...
 local L,cfg=P.layout,P.cfg
 local hud,calls,enemies=unpack(L.frames)
+-- Emulate WoW's relative anchors and the absolute anchor while dragging.
+for _,f in ipairs(L.frames) do
+    local point,center,top=f.SetPoint,f.GetCenter,f.GetTop
+    function f:GetWidth() return self.width end
+    function f:GetHeight() return self.height end
+    function f:SetPoint(anchor,target,relative,x,y)
+        point(self,anchor,target,relative,x,y)
+        self.anchor,self.dx,self.dy=anchor,x,y
+    end
+    function f:GetCenter()
+        if self.x~=hud and self.x~=calls and self.x~=enemies then return center(self) end
+        local function shift(p,w) return p:find("LEFT") and -w/2 or p:find("RIGHT") and w/2 or 0 end
+        return self.x:GetCenter()+shift(self.y,self.x.width)-shift(self.anchor,self.width)+self.dx
+    end
+    function f:GetTop()
+        if self.x~=hud and self.x~=calls and self.x~=enemies then return top(self) end
+        local function shift(p,h) return p:find("TOP") and 0 or p:find("BOTTOM") and -h or -h/2 end
+        return self.x:GetTop()+shift(self.y,self.x.height)-shift(self.anchor,self.height)+self.dy
+    end
+    function f:StartMoving()
+        self:SetPoint("TOP",UIParent,"CENTER",L.coordinates(self))
+    end
+end
 local function has(frame,text,rgb)
     for _,label in ipairs(frame.ui.pools.text) do
         if label.visible and label.text==text and (not rgb or label.rgb==rgb) then return true end
@@ -99,9 +122,9 @@ L.inline.scripts.OnMouseDown()
 assert(L.selected==2 and has(L.window,"Separate"))
 L.inline.scripts.OnDragStart()
 assert(L.moving==1)
-hud.cx,hud.top=41,95
+hud.cx,hud.top=41,150
 L.inline.scripts.OnDragStop()
-assert(L.draft.x==41 and L.draft.y==95 and not L.draft.callX and enemies.x==hud)
+assert(L.draft.x==41 and L.draft.y==150 and not L.draft.callX and enemies.x==hud)
 assert(L.selected==2 and not L.moving)
 assert(has(L.window,"Inline alerts share Battle HUD size and position."))
 assert(not has(L.window,"Inside Battle HUD") and not has(L.window,"Select Battle HUD"))
@@ -172,10 +195,10 @@ do
 end
 assert(not has(enemies,"72%"))
 enemies.scripts.OnDragStart()
-assert(L.moving==1 and not has(L.window,"Reset X/Y"))
-hud.cx,hud.top=130,189
+assert(L.moving==3 and not has(L.window,"Reset X/Y"))
+enemies.cx=enemies.cx+32
 enemies.scripts.OnDragStop()
-assert(L.draft.x==130 and L.draft.y==189 and not L.draft.worldX and enemies.x==hud)
+assert(not L.draft.x and not L.draft.worldX and enemies.x==hud and L.draft.worldDock.offset==32)
 assert(L.draft.callX==200 and L.draft.callY==200)
 press("Cancel")
 P.nav[12].action()
@@ -267,18 +290,6 @@ assert(not L.draft and not P.window:IsShown() and P.hud:IsShown() and not cfg.hi
 P.d.live=live
 cmd("settings")
 -- Simulate dropping calls near the right edge of the HUD, then far away.
-function enemies:GetCenter()
-    if self.x==hud then return hud:GetCenter()*hud.scale/self.scale end
-    return (rawget(self,"cx") or 0)+600/self.scale
-end
-function enemies:GetTop()
-    if self.x==hud then return (hud:GetTop()-hud.height)*hud.scale/self.scale-4 end
-    return (rawget(self,"top") or 0)+400/self.scale
-end
-for _,f in ipairs(L.frames) do
-    function f:GetWidth() return self.width end
-    function f:GetHeight() return self.height end
-end
 P.nav[12].action()
 open("Edit Battle Alerts")
 press("Separate")
@@ -297,24 +308,64 @@ do
     d.worldX,d.worldY=304,200
     L.refresh()
     enemies.scripts.OnDragStart()
-    assert(calls.x==enemies and hud.x==enemies)
+    assert(calls.x==UIParent and hud.x==UIParent)
     enemies.cx,enemies.top=324,180
     enemies.scripts.OnDragStop()
-    assert(d.x==-180 and d.y==180 and d.callX==144 and d.callY==360)
+    assert(d.x==-200 and d.y==200 and d.callX==104 and d.callY==400)
     assert(d.worldX==324 and d.worldY==180)
     press("Right")
-    assert(d.x==-179.5 and d.callX==145 and d.worldX==324.5)
+    assert(d.x==-200 and d.callX==105 and d.worldX==324)
     press("Edit X")
     L.input:SetText("1000")
     L.input.scripts.OnEnterPressed()
-    assert(d.worldX==416 and d.callX==328 and d.x==-88)
+    assert(d.worldX==324 and d.callX==1000 and d.x==-200)
     IsShiftKeyDown=function() return true end
     calls.scripts.OnDragStart()
     IsShiftKeyDown=shift
-    calls.cx,calls.top=100,-350
+    calls.cx,calls.top=106,398
     calls.scripts.OnDragStop()
-    assert(d.x==-88 and d.worldX==416 and d.callY==-350)
-    d.worldFree,d.callScale=nil,nil
+    assert(d.x==-200 and d.worldX==324 and d.callY==398)
+    press("Attached")
+    assert(calls.x==hud and d.callAttached and not has(L.window,"Start"))
+    press("Position options")
+    press("Right")
+    press("Start")
+    press("Increase Gap")
+    press("Increase Offset")
+    assert(calls.anchor=="TOPLEFT" and calls.y=="TOPRIGHT" and calls.dx==5 and calls.dy==-1)
+    calls.scripts.OnDragStart()
+    calls.top=176
+    calls.scripts.OnUpdate(calls)
+    assert(L.guide:IsShown() and has(L.guide,"Right  •  Gap 5  •  Offset 24"))
+    calls.scripts.OnDragStop()
+    assert(d.x==-200 and d.y==200 and d.callDock.offset==24 and calls.x==hud)
+    press("Threats")
+    press("Attached")
+    press("Battle Alerts")
+    assert(enemies.x==calls)
+    hud.scripts.OnDragStart()
+    assert(calls.groupOutline:IsShown() and enemies.groupOutline:IsShown())
+    hud.cx,hud.top=-120,220
+    hud.scripts.OnDragStop()
+    assert(d.x==-120 and d.y==220 and calls.x==hud and enemies.x==calls)
+    assert(not calls.groupOutline:IsShown())
+    press("Alerts")
+    assert(has(L.window,"Threat Tracker","839bb9"))
+    calls.scripts.OnDragStart()
+    calls.cx,calls.top=-445,220
+    calls.scripts.OnDragStop()
+    assert(d.callDock.side=="Left" and calls.x==hud)
+    calls.scripts.OnDragStart()
+    calls.cx=calls.cx-65
+    calls.scripts.OnDragStop()
+    assert(not d.callAttached and d.separateAnnouncements and enemies.x==calls)
+    press("Attached")
+    assert(d.callDock.side=="Left")
+    press("Separate")
+    press("Threats")
+    press("Separate")
+    press("Alerts")
+    d.worldFree,d.callScale,d.worldDock=nil,nil,nil
 end
 for _,scale in ipairs({1,1.2,.8,1.13}) do
     L.draft.scale=scale
@@ -429,7 +480,7 @@ do
     calls.grip.scripts.OnDragStop()
     assert(calls.scale==2 and hud.scale==1.25)
     press("Threats")
-    assert(has(L.window,"Attached threats share Battle HUD size and position."))
+    assert(has(L.window,"Attach to"))
     assert(not has(L.window,"SIZE & POSITION") and not has(L.window,"Select Battle HUD"))
     assert(not L.scaleSlider:IsShown() and not enemies.grip:IsShown())
     assert(enemies.scale==hud.scale and enemies.x==hud)
@@ -488,12 +539,46 @@ assert(not L.draft.worldFree and not L.draft.separateAnnouncements and not L.dra
 assert(hud.scale==1 and enemies.scale==1 and not L.grid:IsShown())
 press("Cancel")
 assert(cfg.separateAnnouncements and cfg.callScale==1.25 and cfg.callX==savedX and not cfg.worldFree)
+-- Persist a chain across editor sessions, including hidden parents and Cancel.
+cmd("edit")
+press("Alerts")
+press("Attached")
+press("Threat Tracker")
+press("Position options")
+press("Right")
+press("End")
+press("Increase Gap")
+press("Save")
+assert(cfg.callAttached and cfg.callDock.parent==3 and cfg.callDock.gap==5)
+cmd("edit")
+press("Alerts")
+assert(calls.x==enemies and calls.anchor=="BOTTOMLEFT" and calls.y=="BOTTOMRIGHT")
+assert(calls.scale==hud.scale and enemies.scale==hud.scale)
+assert(not has(L.window,"Hide options"))
+press("Position options")
+press("Decrease Gap")
+assert(L.draft.callDock.gap==4 and cfg.callDock.gap==5)
+press("Separate")
+assert(calls.scale==1.25 and L.draft.callX==savedX and L.draft.callY==savedY)
+press("Cancel")
+assert(cfg.callAttached and cfg.callDock.gap==5)
+do
+    local visible=w.panel:IsShown()
+    w.panel:Hide()
+    L.place(P.announcementPanel,2,cfg)
+    assert(P.announcementPanel.x==UIParent and P.announcementPanel.scale==cfg.callScale)
+    w.panel:Show()
+    L.place(P.announcementPanel,2,cfg)
+    assert(P.announcementPanel.x==w.panel and cfg.callDock.parent==3)
+    if not visible then w.panel:Hide() end
+end
 local rows,nearby=cfg.worldRows,cfg.nearby
 cmd("edit")
 press("Reset layout")
 press("Save")
 assert(not cfg.separateAnnouncements and not cfg.worldFree and not cfg.callX and not cfg.worldX)
 assert(cfg.hudScale==1 and cfg.worldScale==1 and cfg.callScale==1)
+assert(not cfg.callDock and not cfg.worldDock and not cfg.callAttached)
 assert(cfg.worldRows==rows and cfg.nearby==nearby)
 cfg.scale,cfg.hudScale,cfg.callScale,cfg.worldScale,cfg.separateAnnouncements=nil,nil,nil,nil,nil
 P.nav[11].action()

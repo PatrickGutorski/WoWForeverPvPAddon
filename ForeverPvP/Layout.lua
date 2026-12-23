@@ -45,11 +45,12 @@ end
 -- Samples read the saved panel preferences, but Save only writes layout keys.
 local gridStep=32
 local keys={"showGrid","snapGrid","snapPanels","hudScale","callScale","worldScale","x","y",
-    "callX","callY","worldX","worldY","separateAnnouncements","worldFree"}
+    "callX","callY","worldX","worldY","separateAnnouncements","worldFree",
+    "callAttached","callDock","worldDock"}
 local panels={
     {name="Battle",scale="hudScale",x="x",y="y"},
-    {name="Alerts",scale="callScale",x="callX",y="callY",free="separateAnnouncements"},
-    {name="Threats",scale="worldScale",x="worldX",y="worldY",free="worldFree"},
+    {name="Alerts",scale="callScale",x="callX",y="callY",dock="callDock"},
+    {name="Threats",scale="worldScale",x="worldX",y="worldY",dock="worldDock"},
 }
 -- Old profiles store a single scale. Leave it as the fallback for untouched panels.
 function L.scale(i,cfg)
@@ -91,13 +92,76 @@ local function sample(map,state,cfg)
     return m,m.result and 3 or state=="Small" and 1 or state=="Score" and 4 or 2
 end
 
--- Identical screen-relative anchors for samples and gameplay, including old saves.
+-- Dock records are replaced, never mutated, so Cancel preserves the saved layout.
+local defaultsDock={
+    [2]={parent=1,side="Right",align="Start",offset=0,gap=4},
+    [3]={parent=1,side="Bottom",align="Center",offset=0,gap=4},
+}
+local function dock(i,cfg)
+    return cfg[panels[i].dock] or defaultsDock[i]
+end
+local function attached(i,cfg)
+    return (i==2 and cfg.separateAnnouncements and cfg.callAttached) or (i==3 and not cfg.worldFree)
+end
+local function parent(i,cfg)
+    if i==2 and not cfg.separateAnnouncements then return 1 end
+    if not attached(i,cfg) then return end
+    local id=dock(i,cfg).parent
+    if id~=5-i or (id==2 and not cfg.separateAnnouncements) then return 1 end
+    if attached(id,cfg) and dock(id,cfg).parent==i then return 1 end
+    return id
+end
+local function follows(i,id,cfg)
+    while i do
+        if id==i then return true end
+        i=parent(i,cfg)
+    end
+    return false
+end
+local function owner(i,cfg)
+    local id=parent(i,cfg)
+    return id and owner(id,cfg) or i
+end
+function L.description(i,cfg)
+    local id=parent(i,cfg)
+    local mode=i==1 and "Independent" or not id and "Separate" or
+        i==2 and not cfg.separateAnnouncements and "Inline with Battle HUD" or
+        "Attached to "..({"Battle HUD","Battle Alerts","Threat Tracker"})[id]
+    return mode,L.scale(owner(i,cfg),cfg)
+end
+
+local sides={"Top","Right","Bottom","Left"}
+local alignments={"Start","Center","End"}
+local opposite={Top="Bottom",Right="Left",Bottom="Top",Left="Right"}
+local function vertical(side) return side=="Left" or side=="Right" end
+local function point(side,alignment)
+    local edge=side:upper()
+    if alignment=="Center" then return edge end
+    local start=alignment=="Start"
+    if vertical(side) then return (start and "TOP" or "BOTTOM")..edge end
+    return edge..(start and "LEFT" or "RIGHT")
+end
+local function dockOffsets(d)
+    if vertical(d.side) then return d.side=="Left" and -d.gap or d.gap,-d.offset end
+    return d.offset,d.side=="Bottom" and -d.gap or d.gap
+end
+-- Native relative anchors track live height changes without rewriting saved offsets.
 function L.place(f,i,cfg,hud)
     local p=panels[i]
+    local id=attached(i,cfg) and parent(i,cfg)
+    local target
+    if id then
+        if cfg==L.draft then target=L.frames[id]
+        elseif id==1 then target=hud or P.hud
+        elseif id==2 then target=P.announcementPanel
+        else target=P.world and P.world.panel end
+    end
     f:ClearAllPoints()
-    f:SetScale(L.scale(i==3 and not cfg.worldFree and 1 or i,cfg))
-    if i==3 and not cfg.worldFree and hud:IsShown() and (cfg==L.draft or not cfg.hidden) then
-        f:SetPoint("TOP",hud,"BOTTOM",0,-4)
+    local visible=target and (cfg==L.draft or target:IsShown() and (id~=1 or not cfg.hidden))
+    f:SetScale(visible and target:GetScale() or L.scale(i,cfg))
+    if visible then
+        local d=dock(i,cfg)
+        f:SetPoint(point(opposite[d.side],d.align),target,point(d.side,d.align),dockOffsets(d))
     elseif cfg[p.x] and cfg[p.y] then
         f:SetPoint("TOP",UIParent,"CENTER",cfg[p.x],cfg[p.y])
     elseif i==1 then f:SetPoint("TOPRIGHT",UIParent,"TOPRIGHT",-55,-195)
@@ -110,8 +174,7 @@ function L.coordinates(f)
 end
 
 local function free(i)
-    local key=panels[i].free
-    return not key or L.draft[key]
+    return not parent(i,L.draft)
 end
 local function copyLayout(from,to)
     for _,key in ipairs(keys) do to[key]=from[key] end
@@ -162,6 +225,7 @@ local function drawSample(i,visible)
         else L.inline:Hide() end
     end
     outline(ui,0,0,width,height,i==L.selected and "mint" or "sub")
+    if not free(i) then ui:icon("Linked",width-63,7,14,"mint") end
     f:SetSize(width,height)
     ui:finish()
     if free(i) then f.grip:Show() else f.grip:Hide() end
@@ -183,10 +247,14 @@ local function scene()
     if state~="Battle Alerts" and (state~="Objectives" or cfg.showAnnouncements==false) then
         L.alertSample=sample(maps[L.map],"Battle Alerts",cfg)
     end
+    -- Release previous links before reversing a chain.
+    L.frames[2]:ClearAllPoints()
+    L.frames[3]:ClearAllPoints()
     drawSample(1,not cfg.hidden)
     if cfg.separateAnnouncements then drawSample(2,cfg.showAnnouncements~=false)
     else L.frames[2]:Hide() end
     drawSample(3,cfg.nearby~=false)
+    if parent(2,cfg)==3 then L.place(L.frames[2],2,cfg) end
     L.frames[L.selected]:Raise()
 end
 
@@ -204,73 +272,9 @@ local function clamp(f,sx,sy)
     return math.max(-right,math.min(right,sx)),math.min(top,math.max(h-top,sy))
 end
 
--- All offsets are measured in screen units, even across different panel scales.
-local function root(i)
-    return free(i) and i or 1
-end
-local function bounds(f)
-    local x,y=L.coordinates(f)
-    local scale=f:GetScale()
-    local w,h=f:GetWidth()*scale,f:GetHeight()*scale
-    return x*scale,y*scale-h/2,w,h
-end
-local function touching(a,b)
-    local x,y,w,h=bounds(a)
-    local u,v,r,t=bounds(b)
-    local dx=math.abs(x-u)-(w+r)/2
-    local dy=math.abs(y-v)-(h+t)/2
-    return (math.abs(dx)<.5 and dy<-.5) or (math.abs(dy)<.5 and dx<-.5)
-end
-local function connected(i,solo)
-    local group={[i]={dx=0,dy=0}}
-    if not L.draft.snapPanels or solo then return group end
-    local x,y=L.coordinates(L.frames[i])
-    local scale=L.frames[i]:GetScale()
-    local changed
-    repeat
-        changed=false
-        for j,a in ipairs(L.frames) do
-            if a:IsShown() and group[root(j)] then
-                for k,b in ipairs(L.frames) do
-                    local id=root(k)
-                    if b:IsShown() and not group[id] and touching(a,b) then
-                        local f=L.frames[id]
-                        local u,v=L.coordinates(f)
-                        group[id]={dx=u*f:GetScale()-x*scale,dy=v*f:GetScale()-y*scale}
-                        changed=true
-                    end
-                end
-            end
-        end
-    until not changed
-    return group
-end
--- Clamp the whole snapped arrangement so followers keep their offsets at edges.
-local function fitGroup(f,x,y,group)
-    local scale=f:GetScale()
-    local left,right,bottom,top=-math.huge,math.huge,-math.huge,math.huge
-    local w,h=UIParent:GetWidth()/2,UIParent:GetHeight()/2
-    for id,offset in pairs(group) do
-        local frame=L.frames[id]
-        local half=frame:GetWidth()*frame:GetScale()/2
-        left=math.max(left,half-w-offset.dx)
-        right=math.min(right,w-half-offset.dx)
-        bottom=math.max(bottom,frame:GetHeight()*frame:GetScale()-h-offset.dy)
-        top=math.min(top,h-offset.dy)
-    end
-    if left<=right then x=math.max(left/scale,math.min(right/scale,x)) end
-    if bottom<=top then y=math.max(bottom/scale,math.min(top/scale,y)) end
-    return x,y
-end
-local function moveGroup(i,x,y,group)
-    local scale=L.frames[i]:GetScale()
-    group=group or connected(i)
-    if L.draft.snapPanels then x,y=fitGroup(L.frames[i],x,y,group) end
-    for id,offset in pairs(group) do
-        local p,f=panels[id],L.frames[id]
-        L.draft[p.x]=(x*scale+offset.dx)/f:GetScale()
-        L.draft[p.y]=(y*scale+offset.dy)/f:GetScale()
-    end
+local function setPosition(i,x,y)
+    local p=panels[i]
+    L.draft[p.x],L.draft[p.y]=x,y
 end
 
 local minScale,maxScale=50,200
@@ -298,7 +302,7 @@ local function finishInput(apply)
     local f=L.frames[L.selected]
     local x,y=L.coordinates(f)
     if key==1 then x=value else y=value end
-    moveGroup(L.selected,clamp(f,x,y))
+    setPosition(L.selected,clamp(f,x,y))
     L.place(f,L.selected,L.draft)
     return true
 end
@@ -361,25 +365,62 @@ local function openPicker(key)
     f:Show()
 end
 
-local function placement(i,separate)
+local function canParent(i,id)
+    return (id==1 or id==5-i and (id~=2 or L.draft.separateAnnouncements))
+        and not follows(id,i,L.draft)
+end
+local function validSide(i,id,side)
+    if not canParent(i,id) then return false end
+    local other=5-i
+    if parent(other,L.draft)==i and opposite[dock(other,L.draft).side]==side then return false end
+    if id==other and attached(other,L.draft) then
+        return opposite[dock(other,L.draft).side]~=side
+    end
+    return not (attached(other,L.draft) and parent(other,L.draft)==id and dock(other,L.draft).side==side)
+end
+local function setDock(i,id,side,alignment,offset,gap)
+    if not canParent(i,id) then id=1 end
+    if not validSide(i,id,side) then
+        for _,v in ipairs(sides) do
+            if validSide(i,id,v) then side=v; break end
+        end
+    end
+    L.draft[panels[i].dock]={parent=id,side=side,align=alignment,offset=offset,gap=gap}
+end
+local slide
+local function placement(i,mode)
     local cfg,p=L.draft,panels[i]
-    if separate and not free(i) and not cfg[p.x] then
-        -- Positions use the panel's own scale, even when leaving inline mode.
-        local source=L.frames[i==2 and 1 or i]
+    local wasFree=free(i)
+    if mode=="Separate" and not wasFree and not cfg[p.x] then
+        local inline=i==2 and not cfg.separateAnnouncements
+        local source=L.frames[inline and 1 or i]
         local x,y=L.coordinates(source)
-        if i==2 then y=y-(source.ui.inlineTop or 0) end
+        if inline then y=y-(source.ui.inlineTop or 0) end
         local ratio=source:GetScale()/L.scale(i,cfg)
         x,y=x*ratio,y*ratio
-        -- Removing inline alerts pulls the attached tracker into the same space.
-        if i==2 and not cfg.worldFree then
+        if inline and not cfg.worldFree then
             local gap=(O.hudWidth*ratio+O.announcementWidth)/2+8
             local limit=(UIParent:GetWidth()/L.scale(i,cfg)-O.announcementWidth)/2
             local beside=x+(x>0 and -gap or gap)
             if math.abs(beside)<=limit then x=beside end
         end
-        cfg[p.x],cfg[p.y]=x,y
+        setPosition(i,x,y)
     end
-    cfg[p.free]=separate
+    if i==2 then
+        cfg.separateAnnouncements=mode~="Inline"
+        cfg.callAttached=mode=="Attached"
+    else cfg.worldFree=mode=="Separate" end
+    if mode=="Attached" then
+        local d=dock(i,cfg)
+        local side=d.side
+        if not cfg[p.dock] and i==2 and select(1,L.coordinates(L.frames[1]))>0 then side="Left" end
+        -- Preserve the edge and offset on the first attachment of an aligned panel.
+        if wasFree and not cfg[p.dock] and L.frames[i]:GetScale()==L.frames[1]:GetScale() then
+            local _,_,near=slide(i,L.frames[i],L.coordinates(L.frames[i]))
+            if near then d,side=near,near.side end
+        end
+        setDock(i,d.parent,side,d.align,d.offset,d.gap)
+    end
 end
 
 local function controls()
@@ -391,7 +432,9 @@ local function controls()
         return function() finishInput(true); fn(); L.refresh() end
     end
     local linked=not free(i)
-    local bottom=linked and height-54 or height
+    local anchored=attached(i,cfg)
+    local advanced=anchored and L.advanced==i
+    local bottom=advanced and 520 or anchored and 408 or linked and height-54 or height
     L.window:SetSize(width,bottom)
     local function choice(x,y,w,title,selected,fn,tip)
         ui:card(x,y,w,30,selected and "active" or "card",-3)
@@ -425,7 +468,7 @@ local function controls()
         choice(72+(n-1)*59,tools+12,56,title,active==n,function()
             cfg.snapGrid,cfg.snapPanels=n==2,n==3
             if cfg.snapGrid then cfg.showGrid=true; updateGrid(cfg) end
-        end,n==3 and "Drag touching panels together. Shift-drag to separate." or nil)
+        end,n==3 and "Align edges without attaching. Shift-drag to ignore snapping." or nil)
     end
     ui:label(255,tools+12,76,30,"Show grid",12,cfg.showGrid and "text" or "sub","RIGHT")
     ui:card(340,tools+18,34,18,cfg.showGrid and "mint" or "track",-3)
@@ -445,22 +488,75 @@ local function controls()
         ui:label(x+33,166,79,42,panel.name,14,tint,"CENTER")
         ui:hit(x,166,116,42,change(function() L.selected=n end))
     end
-    ui:label(16,220,100,30,"Placement",13,"text")
+    ui:label(16,220,90,30,"Placement",13,"text")
     if i==1 then
         ui:label(118,220,256,30,"Independent",13,"sub","RIGHT")
     else
-        choice(118,220,125,i==2 and "Inline" or "Attached",not free(i),function() placement(i,false) end,
-            "Share Battle HUD position and scale")
-        choice(249,220,125,"Separate",free(i),function() placement(i,true) end,
-            "Drag this panel independently or resize it from the corner")
+        local modes=i==2 and {"Inline","Attached","Separate"} or {"Attached","Separate"}
+        local span=264/#modes
+        for n,mode in ipairs(modes) do
+            choice(110+(n-1)*span,220,span-4,mode,mode==(anchored and "Attached" or linked and "Inline" or "Separate"),
+                function() placement(i,mode) end)
+        end
     end
     if linked then
         L.scaleSlider:Hide()
-        ui:card(16,262,358,48,"nav")
-        ui:icon("Linked",28,278,16,"mint")
-        local message=i==2 and "Inline alerts share Battle HUD size and position."
-            or "Attached threats share Battle HUD size and position."
-        ui:label(54,262,312,48,message,12,"sub")
+        if anchored then
+            local d=dock(i,cfg)
+            local id=parent(i,cfg)
+            ui:label(16,261,90,28,"Attach to",12,"sub")
+            for n,target in ipairs({1,5-i}) do
+                local x=110+(n-1)*132
+                local name=target==1 and "Battle HUD" or target==2 and "Battle Alerts" or "Threat Tracker"
+                if canParent(i,target) then
+                    choice(x,261,128,name,id==target,function()
+                        if id~=target then setDock(i,target,d.side,d.align,0,d.gap) end
+                    end)
+                else
+                    ui:label(x,261,128,30,name,13,"dim","CENTER")
+                    ui:hit(x,261,128,30,nil,"Choose a separate panel to avoid a circular attachment.")
+                end
+            end
+            ui:label(16,296,358,22,"Drag along an edge to slide. Pull away to detach.",12,"sub")
+            local summary=d.side.."  •  "..d.align.."  •  Gap "..d.gap
+            ui:label(16,318,222,26,summary,12,"text")
+            ui:button(240,318,134,26,advanced and "Hide options" or "Position options",change(function()
+                L.advanced=not advanced and i or nil
+            end))
+            if advanced then
+                for n,side in ipairs(sides) do
+                    local x=16+(n-1)*90
+                    if validSide(i,id,side) then
+                        choice(x,351,86,side,d.side==side,function() setDock(i,id,side,d.align,0,d.gap) end)
+                    else
+                        ui:label(x,351,86,30,side,13,"dim","CENTER")
+                        ui:hit(x,351,86,30,nil,"This edge is occupied.")
+                    end
+                end
+                for n,a in ipairs(alignments) do
+                    choice(16+(n-1)*120,386,116,a,d.align==a,function() setDock(i,id,d.side,a,0,d.gap) end)
+                end
+                for n,key in ipairs({"Offset","Gap"}) do
+                    local x=16+(n-1)*182
+                    ui:label(x,422,112,30,key.."  "..(n==1 and d.offset or d.gap),12,"text")
+                    for _,sign in ipairs({-1,1}) do
+                        local bx=x+(sign==1 and 144 or 110)
+                        ui:card(bx,422,30,30,"raised")
+                        ui:icon(sign==1 and "Plus" or "Minus",bx+9,431,12,"mint")
+                        ui:hit(bx,422,30,30,change(function()
+                            local delta=sign*(P.read(IsShiftKeyDown) and 10 or 1)
+                            local off=n==1 and d.offset+delta or d.offset
+                            local gap=n==2 and math.min(64,math.max(0,d.gap+delta)) or d.gap
+                            setDock(i,id,d.side,d.align,off,gap)
+                        end),(sign==1 and "Increase " or "Decrease ")..key)
+                    end
+                end
+            end
+        else
+            ui:card(16,262,358,48,"nav")
+            ui:icon("Linked",28,278,16,"mint")
+            ui:label(54,262,312,48,"Inline alerts share Battle HUD size and position.",12,"sub")
+        end
     else
         ui:label(16,260,180,24,"SIZE & POSITION",11,"sub")
         local y=scaleY
@@ -488,7 +584,7 @@ local function controls()
                 ui:hit(bx,positionY,30,32,change(function()
                     local x,y=L.coordinates(L.frames[i])
                     local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
-                    moveGroup(i,x+(n==1 and delta or 0),y+(n==2 and delta or 0))
+                    setPosition(i,x+(n==1 and delta or 0),y+(n==2 and delta or 0))
                 end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
             end
         end
@@ -544,42 +640,166 @@ local function gridLine(value,low,high)
     return math.max(first,math.min(last,math.floor(value/gridStep+.5)))*gridStep
 end
 
+-- Top-center coordinates in the parent's scale. The nearest edge determines
+-- the perpendicular axis; movement along it changes only the alignment offset.
+slide=function(i,f,x,y)
+    local id=parent(i,L.draft)
+    local target=L.frames[id]
+    local tx,ty=L.coordinates(target)
+    local tw,th=target:GetWidth(),target:GetHeight()
+    local w,h=f:GetWidth(),f:GetHeight()
+    local d=dock(i,L.draft)
+    local dx,dy=x-tx,ty-y+(h-th)/2
+    local horizontal=math.abs(dx)-(tw+w)/2
+    local upright=math.abs(dy)-(th+h)/2
+    local side=horizontal>upright and (dx>0 and "Right" or "Left") or (dy>0 and "Bottom" or "Top")
+    local distance=math.max(horizontal,upright)
+    if distance>d.gap+26/f:GetScale() then return end
+    if not validSide(i,id,side) then
+        -- A blocked edge must not silently detach a panel over its sibling.
+        if not validSide(i,id,d.side) then return end
+        side=d.side
+    end
+    local v=vertical(side)
+    local along=v and ty-y or x-tx+(tw-w)/2
+    -- Keep some of the dragged edge in contact, even at a corner.
+    along=math.max(12-(v and h or w),math.min((v and th or tw)-12,along))
+    local span=v and th-h or tw-w
+    local alignment,off="Start",along
+    for n,name in ipairs(alignments) do
+        local delta=along-(n-1)*span/2
+        if math.abs(delta)<math.abs(off) or (math.abs(delta)==math.abs(off) and d.align==name) then
+            alignment,off=name,delta
+        end
+    end
+    local offset=math.abs(off)*f:GetScale()<=7 and 0 or math.floor(off+.5)
+    along=along+offset-off
+    local sx,sy
+    if v then
+        sx=tx+(side=="Right" and 1 or -1)*((tw+w)/2+d.gap)
+        sy=ty-along
+    else
+        sx=tx+(w-tw)/2+along
+        sy=ty+(side=="Top" and h+d.gap or -th-d.gap)
+    end
+    return sx,sy,{parent=id,side=side,align=alignment,offset=offset,gap=d.gap}
+end
+
+-- Capture the whole footprint before StartMoving changes the root anchor.
+-- A group taller than the screen can still be placed by its main panel.
+local function footprint(i,f)
+    local x,y=L.coordinates(f)
+    local left,right,top,bottom=-f:GetWidth()/2,f:GetWidth()/2,0,-f:GetHeight()
+    local linked=false
+    for id,child in ipairs(L.frames) do
+        if id~=i and child:IsShown() and follows(id,i,L.draft) then
+            linked=true
+            child.groupOutline:Show()
+            local cx,cy=L.coordinates(child)
+            left=math.min(left,cx-x-child:GetWidth()/2)
+            right=math.max(right,cx-x+child:GetWidth()/2)
+            top=math.max(top,cy-y)
+            bottom=math.min(bottom,cy-y-child:GetHeight())
+        end
+    end
+    if not linked then return end
+    local w,h=UIParent:GetWidth()/(2*f:GetScale()),UIParent:GetHeight()/(2*f:GetScale())
+    return {xmin=-w-left,xmax=w-right,ymin=-h-bottom,ymax=h-top}
+end
 local function destination(f)
     local x,y=L.coordinates(f)
     local cfg=L.draft
-    if not (cfg.snapGrid or cfg.snapPanels) then return x,y end
+    if L.solo and attached(L.moving,cfg) then return x,y end
+    if attached(L.moving,cfg) then
+        local sx,sy,d=slide(L.moving,f,x,y)
+        if d then return sx,sy,d end
+        return x,y
+    end
+    if not L.bounds and (L.solo or not (cfg.snapGrid or cfg.snapPanels)) then return x,y end
     local scale=f:GetScale()
     local w,h=f:GetWidth(),f:GetHeight()
     local sx,sy=x,y
-    if cfg.snapGrid then
+    local edge
+    if cfg.snapGrid and not L.solo then
         -- Saved positions use top center. Snap the visible top left in UIParent units.
         local halfW,halfH=UIParent:GetWidth()/2,UIParent:GetHeight()/2
-        sx=gridLine((x-w/2)*scale,-halfW,halfW-w*scale)/scale+w/2
-        sy=gridLine(y*scale,h*scale-halfH,halfH)/scale
+        local b=L.bounds
+        local xmin,xmax,ymin,ymax=-halfW,halfW-w*scale,h*scale-halfH,halfH
+        if b and b.xmin<=b.xmax then xmin,xmax=(b.xmin-w/2)*scale,(b.xmax-w/2)*scale end
+        if b and b.ymin<=b.ymax then ymin,ymax=b.ymin*scale,b.ymax*scale end
+        sx=gridLine((x-w/2)*scale,xmin,xmax)/scale+w/2
+        sy=gridLine(y*scale,ymin,ymax)/scale
     elseif cfg.snapPanels and not L.solo then
         local limit=10/scale
         for i,other in ipairs(L.frames) do
-            if other:IsShown() and not L.group[root(i)] then
+            if other:IsShown() and not follows(i,L.moving,cfg) then
                 local ox,oy=L.coordinates(other)
                 local ratio=other:GetScale()/scale
                 ox,oy=ox*ratio,oy*ratio
                 local ow,oh=other:GetWidth()*ratio,other:GetHeight()*ratio
-                if math.abs(x-ox)<=(w+ow)/2+limit and math.abs(y-h/2-oy+oh/2)<=(h+oh)/2+limit then
-                    sx=align(x,w,ox,ow,limit,sx)
-                    sy=align(y-h/2,h,oy-oh/2,oh,limit,sy-h/2)+h/2
+                local dx,dy=x-ox,y-h/2-oy+oh/2
+                local ex,ey=math.abs(dx)-(w+ow)/2,math.abs(dy)-(h+oh)/2
+                -- Only align centers along a shared edge. Never snap panels on top of each other.
+                if math.abs(ex)<=limit and ey<=limit then
+                    sx=ox+(dx<0 and -1 or 1)*(w+ow)/2
+                    sy=align(y-h/2,h,oy-oh/2,oh,limit,y-h/2)+h/2
+                    edge=dx<0 and "Right" or "Left"
+                    limit=math.abs(ex)
+                elseif math.abs(ey)<=limit and ex<=limit then
+                    sy=dy>0 and oy+h or oy-oh
+                    sx=align(x,w,ox,ow,limit,x)
+                    edge=dy>0 and "Bottom" or "Top"
+                    limit=math.abs(ey)
                 end
             end
         end
     end
-    if cfg.snapPanels then return fitGroup(f,sx,sy,L.group) end
-    return clamp(f,sx,sy)
+    local b=L.bounds
+    if b then
+        if b.xmin<=b.xmax then sx=math.max(b.xmin,math.min(b.xmax,sx)) end
+        if b.ymin<=b.ymax then sy=math.max(b.ymin,math.min(b.ymax,sy)) end
+    end
+    sx,sy=clamp(f,sx,sy)
+    return sx,sy,nil,edge
 end
 
+local function dashed(ui,w,h)
+    for x=0,w-1,12 do
+        local len=math.min(7,w-x)
+        ui:art("Strip",x,0,len,2,"mint")
+        ui:art("Strip",x,h-2,len,2,"mint")
+    end
+    for y=0,h-1,12 do
+        local len=math.min(7,h-y)
+        ui:art("Strip",0,y,2,len,"mint")
+        ui:art("Strip",w-2,y,2,len,"mint")
+    end
+end
 local function guide(f)
-    local x,y=destination(f)
+    local x,y,d,snap=destination(f)
     local frame=L.guide
     frame:ClearAllPoints()
     frame:SetPoint("TOP",UIParent,"CENTER",x,y)
+    local caption=d and (d.side.."  •  Gap "..d.gap.."  •  Offset "..d.offset)
+        or attached(L.moving,L.draft) and "Release to detach" or ""
+    if frame.caption~=caption or frame.snap~=snap then
+        frame.caption,frame.snap=caption,snap
+        local ui=frame.ui
+        local w,h=f:GetWidth(),f:GetHeight()
+        ui:begin()
+        dashed(ui,w,h)
+        if caption~="" then
+            ui:card(w/2-104,5,208,24,"dark")
+            ui:label(w/2-104,5,208,24,caption,12,"mint","CENTER")
+        end
+        if d or snap then
+            local edge=snap or opposite[d.side]
+            local gap=d and d.gap or 0
+            if vertical(edge) then ui:art("Strip",edge=="Left" and -gap or w+gap,0,2,h,"mint")
+            else ui:art("Strip",0,edge=="Top" and -gap or h+gap,w,2,"mint") end
+        end
+        ui:finish()
+    end
 end
 
 local function stopResize()
@@ -621,7 +841,9 @@ local function resizeHandle(f,i)
             L.draft[p.scale]=nextScale
             L.draft[p.x],L.draft[p.y]=left/nextScale+w/2,top/nextScale
             L.place(f,i,L.draft,L.frames[1])
-            if i==1 and not free(3) then L.place(L.frames[3],3,L.draft,f) end
+            for id=2,3 do
+                if attached(id,L.draft) and follows(id,i,L.draft) then L.frames[id]:SetScale(nextScale) end
+            end
             controls()
         end)
     end)
@@ -651,7 +873,7 @@ local function interaction(f,i)
     f:SetScript("OnEnter",function()
         if not L.draft then return end
         move:Show()
-        if not free(i) then link:Show() end
+        if i==2 and not L.draft.separateAnnouncements then link:Show() end
     end)
     f:SetScript("OnLeave",leave)
     f:SetScript("OnHide",leave)
@@ -662,36 +884,28 @@ local function interaction(f,i)
     end)
 end
 
+local function endDrag()
+    local f=L.frames[L.moving]
+    f:SetScript("OnUpdate",nil)
+    f:StopMovingOrSizing()
+    L.guide:Hide()
+    for _,sample in ipairs(L.frames) do sample.groupOutline:Hide() end
+end
 local function dragHandle(handle,index)
     handle:RegisterForDrag("LeftButton")
     handle:SetScript("OnDragStart",function()
         if not L.draft or L.moving or L.resizing then return end
-        local i=root(index)
+        local i=index==2 and not L.draft.separateAnnouncements and 1 or index
         local f=L.frames[i]
-        L.solo=L.draft.snapPanels and P.read(IsShiftKeyDown)
-        L.group=connected(i,L.solo)
-        for id,offset in pairs(L.group) do
-            if id~=i then
-                local follower=L.frames[id]
-                local scale=follower:GetScale()
-                follower:ClearAllPoints()
-                follower:SetPoint("TOP",f,"TOP",offset.dx/scale,offset.dy/scale)
-            end
-        end
-        f:StartMoving()
+        L.solo=P.read(IsShiftKeyDown)
         L.moving=i
-        if L.draft.snapGrid or L.draft.snapPanels then
-            local w,h=f:GetWidth(),f:GetHeight()
+        L.bounds=footprint(i,f)
+        f:StartMoving()
+        if attached(i,L.draft) or (not L.solo and (L.draft.snapGrid or L.draft.snapPanels)) then
             local frame=L.guide
+            frame.caption=nil
             frame:SetScale(f:GetScale())
-            frame:SetSize(w,h)
-            local ui=frame.ui
-            ui:begin()
-            ui:art("Strip",0,0,w,2,"mint")
-            ui:art("Strip",0,h-2,w,2,"mint")
-            ui:art("Strip",0,0,2,h,"mint")
-            ui:art("Strip",w-2,0,2,h,"mint")
-            ui:finish()
+            frame:SetSize(f:GetWidth(),f:GetHeight())
             guide(f)
             frame:Show()
             f:SetScript("OnUpdate",guide)
@@ -699,15 +913,21 @@ local function dragHandle(handle,index)
     end)
     handle:SetScript("OnDragStop",function()
         local i=L.moving
-        if not i or root(index)~=i then return end
+        if not i then return end
         local f=L.frames[i]
-        f:SetScript("OnUpdate",nil)
-        L.guide:Hide()
-        L.moving=nil
-        f:StopMovingOrSizing()
-        local x,y=destination(f)
-        moveGroup(i,x,y,L.group)
-        L.group,L.solo=nil,nil
+        endDrag()
+        local x,y,d=destination(f)
+        if d then
+            L.draft[panels[i].dock]=d
+        else
+            if attached(i,L.draft) then
+                local ratio=f:GetScale()/L.scale(i,L.draft)
+                placement(i,"Separate")
+                x,y=x*ratio,y*ratio
+            end
+            setPosition(i,x,y)
+        end
+        L.moving,L.solo,L.bounds=nil,nil,nil
         L.refresh()
     end)
 end
@@ -717,6 +937,16 @@ local function mover(f,i)
     f.ui.readOnly=true
     f.ui.hit=function() end
     f:SetFrameStrata("DIALOG")
+    local border=CreateFrame("Frame",nil,f)
+    border:SetAllPoints(f)
+    border:Hide()
+    f.groupOutline=border
+    local ui=P.UI.canvas(border,true)
+    border:SetScript("OnShow",function()
+        ui:begin()
+        outline(ui,0,0,f:GetWidth(),f:GetHeight(),"mint")
+        ui:finish()
+    end)
     resizeHandle(f,i)
     interaction(f,i)
     dragHandle(f,i)
@@ -838,6 +1068,7 @@ function L.open(i)
     -- Older layouts preferred panel alignment when both were enabled.
     if L.draft.snapPanels then L.draft.snapGrid=false end
     L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
+    L.advanced=nil
     L.selected=i or 1
     P.window:Hide()
     P.world.menu:Hide()
@@ -849,7 +1080,7 @@ function L.open(i)
     P.world.panel:Hide()
     L.window:ClearAllPoints()
     L.window:SetPoint("TOP",UIParent,"CENTER",0,height/2)
-    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/height,(UIParent:GetWidth()-16)/width))
+    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/520,(UIParent:GetWidth()-16)/width))
     if L.draft.showGrid==nil then L.draft.showGrid=not not L.draft.snapGrid end
     updateGrid(L.draft)
     L.window:Show()
@@ -861,10 +1092,8 @@ function L.close(save,stayClosed)
     stopResize()
     finishInput(save)
     if L.moving then
-        L.frames[L.moving]:SetScript("OnUpdate",nil)
-        L.frames[L.moving]:StopMovingOrSizing()
-        L.guide:Hide()
-        L.moving,L.group,L.solo=nil,nil,nil
+        endDrag()
+        L.moving,L.solo,L.bounds=nil,nil,nil
     end
     if save and not P.read(InCombatLockdown) then
         copyLayout(L.draft,P.cfg)

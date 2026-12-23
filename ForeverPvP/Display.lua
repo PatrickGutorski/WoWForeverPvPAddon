@@ -1843,7 +1843,7 @@ function G.panelSettings(group)
         c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
     elseif i==2 then
         c:label(X+20,239,440,28,"Alert placement",14)
-        c:label(X+20,272,440,24,"Choose Inline or Separate in Edit HUD.",13,"sub")
+        c:label(X+20,272,440,24,"Choose Inline, Attached or Separate in Edit HUD.",13,"sub")
         c:label(X+20,300,440,24,"Outside battlegrounds, alerts use a separate panel.",13,"sub")
     else
         choices(240,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
@@ -1860,9 +1860,7 @@ function G.panelSettings(group)
     end
     c:card(X,462,W,90,"dark")
     c:label(X+20,476,620,28,"Position and size",16)
-    local mode=({"Independent",cfg.separateAnnouncements and "Separate" or "Inline with Battle HUD",
-        cfg.worldFree and "Separate" or "Attached to Battle HUD"})[i]
-    local scale=L.scale(i==2 and not cfg.separateAnnouncements and 1 or i,cfg)
+    local mode,scale=L.description(i,cfg)
     c:label(X+20,508,700,24,fmt("%s    •    Scale %.0f%%",mode,scale*100),13,"sub")
     c:button(X+W-194,486,174,40,"Edit HUD",function() L.open(i) end,true).tip="Edit "..group.name
 end
@@ -2594,7 +2592,11 @@ function P.render()
         P.minimap:SetAlpha(P.uiHidden and .65 or 1)
     end
     hud()
+    -- Resolve the parent first so the tracker binds click targets at its final position.
+    local afterTracker=P.cfg.callAttached and P.cfg.callDock and P.cfg.callDock.parent==3
+    if P.cfg.callAttached and not afterTracker then L.place(P.announcementPanel,2,P.cfg) end
     P.world.draw()
+    if afterTracker then L.place(P.announcementPanel,2,P.cfg) end
     refreshTeams()
     if not P.window:IsShown() then return end
     local periodic=gear or page==1 or page==8 or page==9
@@ -2602,6 +2604,7 @@ function P.render()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
 function P.place()
+    if P.world and P.world.panel and not P.world.pinned then P.world.panel:ClearAllPoints() end
     L.place(P.hud,1,P.cfg)
     L.place(P.announcementPanel,2,P.cfg)
 end
