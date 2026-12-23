@@ -345,13 +345,14 @@ local function composition()
     end
     local draw
     local function resize()
+        compact=P.cfg.teamOverview==true
         local w,h=compact and 380 or 1040,compact and 404 or 560
         frame:SetSize(w,h)
         frame:SetScale(math.min(1,(UIParent:GetWidth()-20)/w,(UIParent:GetHeight()-20)/h))
         frame:EnableMouseWheel(not compact)
     end
     local function selectClass(j)
-        if compact then compact=false; resize() end
+        if compact then P.cfg.teamOverview=false; resize() end
         filter=j
         P.cfg.teamClassFilter=classes[j]
         if j then folded["class"..j]=nil end
@@ -474,7 +475,7 @@ local function composition()
             c:button(w-254,8,98,28,"Collapse all",function() foldAll(true) end)
         end
         c:button(w-144,8,98,28,compact and "Full roster" or "Overview",function()
-            compact=not compact
+            P.cfg.teamOverview=not compact
             resize(); draw()
         end)
         c:card(w-38,8,28,28,"raised")

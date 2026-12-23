@@ -1203,7 +1203,19 @@ do
             assert((icon.x+center+half)/2==mid)
         end
     end
+    local function reopen()
+        hit(f.ui,"Close")()
+        hit(P.hud.ui,"Team composition")()
+    end
     checkCenter(520)
+    -- Simulate loading a saved view that differs from the current frame.
+    P.db.settings.teamOverview=true
+    reopen()
+    assert(f.width==380 and has("Full roster"))
+    click("Full roster")
+    assert(P.db.settings.teamOverview==false)
+    reopen()
+    assert(f.width==1040 and has("Overview"))
     assert(f:IsShown() and has("Priest (1)") and has("Mage (1)") and has("YOU"))
     assert(has("11") and has("Rank") and has("1 / 10") and not has("Performance") and not has("Dmg"))
     hit(f.ui,"Filter by Mage")()
@@ -1222,6 +1234,8 @@ do
     P.render()
     assert(not has("+1") and has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
     click("Overview")
+    assert(P.db.settings.teamOverview==true)
+    reopen()
     checkCenter(190)
     assert(f.width==380 and has("Full roster") and not has("YOU") and has("1 / 10"))
     P.teamRows={}
@@ -1237,6 +1251,8 @@ do
     P.render()
     assert(has("+1"))
     hit(f.ui,"Filter by Priest")()
+    assert(P.db.settings.teamOverview==false)
+    reopen()
     assert(f.width==1040 and has("YOU") and not has("Mage (1)"))
     hit(f.ui,"Show all classes")()
     assert(P.db.settings.teamClassFilter==nil)
@@ -1267,10 +1283,6 @@ do
         if t.visible and t.height==6 and t.drawOrder==-1 then widths[#widths+1]=t.width end
     end
     assert(#widths==6 and widths[3]==3*widths[1] and widths[4]==2*widths[3])
-    local function reopen()
-        hit(f.ui,"Close")()
-        hit(P.hud.ui,"Team composition")()
-    end
     hit(f.ui,"Filter by Hunter")()
     assert(P.db.settings.teamClassFilter=="HUNTER")
     reopen()
