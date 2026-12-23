@@ -30,6 +30,20 @@ local function has(frame,text,rgb)
     end
     return false
 end
+local function checkAlertRows(frame,left)
+    local count=0
+    for _,t in ipairs(frame.ui.pools.tex) do
+        if t.visible and t.width==2 and t.height==18 and t.x==left+6 then
+            local aligned=false
+            for _,label in ipairs(frame.ui.pools.text) do
+                if label.visible and label.x==left+14 and label.y==t.y+3 then aligned=true end
+            end
+            assert(aligned)
+            count=count+1
+        end
+    end
+    assert(count==4)
+end
 local function press(title,top)
     local ui=L.picker:IsShown() and L.picker.ui or L.window.ui
     for _,hit in ipairs(ui.pools.hits) do
@@ -157,6 +171,7 @@ press("Battle")
 assert(L.selected==1)
 press("Alerts")
 assert(has(hud,"Battle Alerts","ffffff") and has(hud,"3 Incoming") and not calls:IsShown())
+checkAlertRows(hud,12)
 assert(not has(L.window,"Drag during play"))
 press("Cancel")
 open("Reputation bar")
@@ -166,6 +181,7 @@ press("Separate")
 assert(calls:IsShown() and calls.width==P.objectives.announcementWidth and calls.ui.pools.text.used==13 and calls.ui.pools.text[2].text=="4")
 assert(not P.announcementPanel:IsShown() and not calls.ui.pools.hits and not has(hud,"Battle Alerts"))
 assert(has(calls,"3 Incoming"))
+checkAlertRows(calls,0)
 assert(has(L.window,"Inline") and not cfg.separateAnnouncements)
 hud.scripts.OnMouseDown()
 assert(L.selected==1)

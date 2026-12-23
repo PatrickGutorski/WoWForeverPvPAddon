@@ -156,6 +156,9 @@ end
 function UI:icon(name,x,y,size,color)
     return self:art(name,x-size*.16,y-size*.16,size*1.32,size*1.32,color or "sub")
 end
+function UI:rowIndicator(left,y,height,tint)
+    self:art("Strip",left+6,y+3,2,height-6,tint)
+end
 UI.panelHeaderHeight=28
 function UI:panelHeader(y,w,icon,title,count,muted)
     local h=UI.panelHeaderHeight

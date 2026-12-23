@@ -1309,6 +1309,7 @@ function O.drawAnnouncements(c,m,y,compact)
     local messageX=compact and 116 or 162
     local messageEnd=compact and width-49 or width-80
     local inset=compact and 0 or 12
+    local textX=inset+14
     local headerHeight=compact and O.announcementHeaderHeight+4 or 28
     c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
     O.announcementHeader(c,y,compact,#list)
@@ -1316,12 +1317,12 @@ function O.drawAnnouncements(c,m,y,compact)
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
-        c:art("Tile",20,y+4,2,16,r.tint,-1)
+        c:rowIndicator(inset,y,24,r.tint)
         if not r.name or r.tag:match("^E?FC ") then
-            announcementText(c,28,y,messageEnd-32,r)
+            announcementText(c,textX,y,messageEnd-textX-4,r)
         else
             local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
-            c:label(28,y,messageX-34,24,name,12,"white")
+            c:label(textX,y,messageX-textX-6,24,name,12,"white")
             announcementText(c,messageX,y,messageEnd-messageX-4,r)
         end
         if not compact then c:bar(width-80,y+11,30,2,remaining/lifetime,r.tint) end

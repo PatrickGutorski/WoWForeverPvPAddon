@@ -225,7 +225,7 @@ local function row(ui,e,y,w,preview,active,assignedName)
     local age=math.max(0,now-e.at)
     local selected=preview and e.selected or e.guid and e.guid==W.units.target
     if selected then ui:card(6,y,w-12,h,"active")
-    elseif e.reason then ui:art("Strip",6,y+3,2,h-6,"red") end
+    elseif e.reason then ui:rowIndicator(0,y,h,"red") end
     ui:art("Strip",12,y+h,w-24,1,"track",-2,.35)
     local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class]
     if coords then
