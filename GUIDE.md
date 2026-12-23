@@ -58,7 +58,7 @@ Click the crossed swords on the minimap to open or close the journal. Right-clic
 
 ### Panel visibility
 
-In **Edit HUD**, choose **Visibility** beside Grid. Select **HUD**, **Calls** or **Enemies** to see that panel’s master switch and five area switches. Switch panels to edit several at once. Choose **Layout** to return to positioning. **Save** applies all changes together. **Cancel** or Escape discards them. Samples stay available even when an area is off.
+In **Edit HUD**, choose **Visibility** below the panel tabs. Select **HUD**, **Calls** or **Enemies** to see that panel’s master switch and five area switches. Switch panels to edit several at once. Choose **Layout** to return to positioning. **Save** applies all changes together. **Cancel** or Escape discards them. Samples stay available even when an area is off.
 
 For the full table, open **Settings → HUD layout → Visibility**. Click a cell to change it immediately for all characters. The current area is highlighted.
 
@@ -78,13 +78,13 @@ Nearby enemies appear when detected. Instance contacts stay out of World PvP enc
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. Drag the editor by its title if it covers a panel. Click a sample or choose a tab to change its settings.
 
-- **HUD** controls visibility, the default battleground view and the reputation bar. **All panel sizes** cycles through 100%, 120% and 80% for the whole layout.
+- **HUD** controls visibility, the default battleground view and the reputation bar. **Panel scale** sets all three panels to 80%, 100% or 120%.
 - **Calls** shows announcements below objectives or in a separate panel.
-- **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached to HUD** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
+- **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 
-Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the direction buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
+Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
 
-**Snap to grid** aligns the panel’s top center to the nearest grid intersection. **Snap to panels** aligns edges and centers within 10 UI units of a nearby separate panel. Enable both to prefer panel alignment and use the grid on the remaining axis. A mint outline shows where the panel will land. Direction buttons bypass snapping for fine adjustments.
+**Snap to grid** aligns the panel’s top center to the nearest grid intersection. **Snap to panels** aligns edges and centers within 10 UI units of a nearby separate panel. Enable both to prefer panel alignment and use the grid on the remaining axis. A mint outline shows where the panel will land. The minus and plus buttons bypass snapping for fine adjustments.
 
 **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
 
@@ -96,7 +96,7 @@ Right-click the HUD background for settings. In a battleground, the view button 
 - **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and inline announcements.
 - **Objectives** adds objective status, timers and predictions when available.
 
-Use the **Sample** arrows under **Edit HUD → HUD** to try all four maps, countdowns, warnings, results and the outside-battle layout. The Announcements sample loops even when announcements are off. Sample choices leave the saved battle default unchanged. The editor cannot send calls, play sample audio or add match records.
+Use the map and state dropdowns at the top of **Edit HUD → HUD** to try all four maps, countdowns, warnings, results and the outside-battle layout. The Announcements sample loops even when announcements are off. For example, select **Alterac Valley** and **Score** to preview a compact scoreboard. Only **Battle default** changes the saved starting view. The Calls tab offers Objectives and Announcements samples. Enemies always uses the open world. The editor cannot send calls, play sample audio or add match records.
 
 After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 

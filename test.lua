@@ -25,6 +25,7 @@ function widget:SetPoint(point,x,y,dx,dy)
     if point=="TOP" and y=="CENTER" then self.cx,self.top=dx,dy
     else self.cx,self.top=nil,nil end
 end
+function widget:GetFrameLevel() return 1 end
 function widget:GetScale() return self.scale end
 function widget:GetCenter() return rawget(self,"cx") and self.cx+600/self.scale or 800 end
 function widget:GetTop() return rawget(self,"top") and self.top+400/self.scale or 600 end
@@ -1858,8 +1859,10 @@ do
     local states={"Waiting","Estimated","Countdown","Starting","Small","Score","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
         for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            L.state=states[i]
-            L.refresh()
+            local default=L.draft.bgView
+            press("State")
+            press(states[i])
+            assert(not L.picker:IsShown() and L.state==states[i] and L.draft.bgView==default)
             assert(not P.window:IsShown() and not P.hud:IsShown() and sample:IsShown() and not P.preview)
             assert((sampleShown("Announcements") or false)==(i==7 or i==8),map)
             if i==8 then
@@ -1902,13 +1905,15 @@ do
                 assert(not sampleShown("On this map") and not sampleShown("Weekly rank points"))
             end
         end
-        press(">",416)
+        press("Map")
+        press(({"Alterac Valley","Warsong Gulch","Darkspear Islands","Arathi Basin"})[j])
     end
     press("Cancel")
     assert(not L.draft and P.window:IsShown())
     P.cfg.showAnnouncements=false
     cmd("edit")
-    for n=1,4 do press(">",450) end
+    press("State")
+    press("Announcements")
     assert(sampleShown("Announcements") and not P.cfg.showAnnouncements)
     local oldTime=GetTime
     local start=GetTime and GetTime() or time()
@@ -1919,7 +1924,7 @@ do
     press("Calls")
     press("Announcements")
     assert(sampleShown("3 incoming") and not P.cfg.showAnnouncements)
-    press("Placement")
+    press("Separate")
     press("Save")
     assert(not P.announcementPanel:IsShown())
     fixture("ab")
@@ -1947,21 +1952,21 @@ do
     P.view=1; P.render()
     assert(not panel.scripts.OnDragStart and not rawget(panel,"dragBar"))
     P.view=2
-    toggleCalls("Placement")
+    toggleCalls("Inline")
     assert(not panel:IsShown() and announcementCount()==4)
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
         local match=P.d.live
         cmd("edit")
-        press("Battle default")
+        press(L.views[mode])
         press("Save")
         assert(P.cfg.bgView==mode and P.view==mode and P.d.live==match)
     end
     P.cfg.bgView=previous
     P.d.live=nil
     cmd("live")
-    toggleCalls("Placement")
+    toggleCalls("Separate")
     assert(not panel:IsShown())
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
@@ -2001,7 +2006,7 @@ do
     L.refresh()
     assert(L.frames[2]:IsShown() and L.frames[2].height==22 and not panel:IsShown())
     press("Cancel")
-    toggleCalls("Placement")
+    toggleCalls("Inline")
     assert(not panel:IsShown())
     cmd("settings")
 end
@@ -2159,7 +2164,7 @@ do
     local live,mode,scale=P.d.live,P.view,P.cfg.scale
     assert(O.callsActive())
     cmd("edit")
-    P.pressEditor("All panel sizes")
+    P.pressEditor("120%")
     assert(not O.callsActive() and P.layout.window:IsShown())
     assert(not P.hud:IsShown() and P.d.live==live and P.view==mode)
     locked=true

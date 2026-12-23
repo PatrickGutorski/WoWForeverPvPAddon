@@ -60,8 +60,6 @@ local maps={
 }
 local states={"Default view","Small","Score","Objectives","Announcements","Waiting","Estimated",
     "Countdown","Starting","AFK","Inactive","Win","Loss","Partial","Unknown","Outside battle"}
-local stateIndex={}
-for i,state in ipairs(states) do stateIndex[state]=i end
 -- Saved IDs predate Score. View 3 is the match summary.
 L.views={[1]="Small",[4]="Score",[2]="Objectives"}
 function L.nextView(current)
@@ -179,123 +177,181 @@ local function scene()
     L.frames[L.selected]:Raise()
 end
 
+local width,height=390,606
+local function closePicker()
+    L.picker:Hide()
+    L.picking=nil
+end
+
+-- The two-column state list fits within the editor even at minimum UI scale.
+local function openPicker(key)
+    local f=L.picker
+    if key==L.picking then closePicker(); return end
+    L.picking=key
+    local map=key=="Map"
+    local values=map and maps or L.selected==2 and {"Objectives","Announcements"} or states
+    local cols=map and 1 or 2
+    local rows=math.ceil(#values/cols)
+    local w=map and 188 or 358
+    f:SetSize(w,rows*29+10)
+    local ui=f.ui
+    ui:begin()
+    ui:art("Strip",0,0,w,rows*29+10,"track",-7)
+    ui:art("Strip",1,1,w-2,rows*29+8,"nav",-6)
+    for n,v in ipairs(values) do
+        local name=map and v[2] or v
+        local active=map and L.map==n or not map and L.state==name
+        local span=(w-10)/cols
+        local x,y=5+math.floor((n-1)/rows)*span,5+(n-1)%rows*29
+        if active then
+            ui:card(x,y,span,29,"active")
+            ui:icon("Check",x+span-22,y+8,13,"mint")
+        end
+        ui:label(x+9,y,span-33,29,name,12,active and "mint" or "text")
+        ui:hit(x,y,span,29,function()
+            if map then
+                L.map=n
+                if L.state=="Outside battle" then L.state="Default view" end
+            else L.state=name end
+            L.refresh()
+        end)
+    end
+    ui:finish()
+    f:Show()
+end
+
 local function controls()
+    closePicker()
     local ui,cfg,i=L.window.ui,L.draft,L.selected
     local p=panels[i]
     ui:begin()
-    ui:icon("Settings",16,16,18,"mint")
-    ui:label(44,8,91,34,"Edit HUD",18)
-    ui:button(138,11,94,28,L.showAreas and "Layout" or "Visibility",function()
-        L.showAreas=not L.showAreas
-        controls()
-    end).tip=L.showAreas and "Back to panel layout" or "Choose where this panel appears"
-    ui:button(238,11,84,28,"Grid",function()
-        L.showGrid=not L.showGrid
-        if L.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
-        controls()
-    end,L.showGrid)
     local function change(fn)
         return function() fn(); L.refresh() end
     end
+    ui:icon("Settings",18,15,18,"mint")
+    ui:label(45,6,190,36,"Edit HUD",18)
+    ui:button(266,10,108,27,"Diagnostics",L.diagnostics)
+    local scene=L.match and O.scene(L.match.map) or "Watch"
+    ui:art(scene,0,47,width,88,"white",-7)
+    ui:art("Strip",0,47,width,88,"bg",-6,.70)
+    ui:label(16,51,190,25,i==3 and "SAMPLE" or "SAMPLE MAP",11,"mint")
+    if i~=3 then ui:label(212,51,162,25,"SAMPLE STATE",11,"mint") end
+    local function picker(key,x,w,value)
+        ui:card(x,80,w,36,"raised")
+        ui:label(x+10,80,w-36,36,value,13)
+        ui:icon("Right",x+w-22,92,12,"mint"):SetTexCoord(0,1,1,1,0,0,1,0)
+        ui:hit(x,80,w,36,function() openPicker(key) end,key)
+    end
+    if i==3 then
+        ui:card(16,80,358,36,"card")
+        ui:label(27,80,336,36,"Open world   •   Nearby enemies",13)
+    else
+        picker("Map",16,188,maps[L.map][2])
+        picker("State",212,162,L.state)
+    end
     for n,panel in ipairs(panels) do
-        ui:button(14+(n-1)*104,52,100,32,panel.name,change(function() selectPanel(n) end),i==n)
+        local x=16+(n-1)*121
+        local selected=n==i
+        ui:card(x,147,116,34,selected and "mint" or "raised")
+        ui:icon(({"Overview","Call","Battle"})[n],x+13,157,14,selected and "bg" or "sub")
+        ui:label(x+33,147,79,34,panel.name,13,selected and "bg" or "text","CENTER")
+        ui:hit(x,147,116,34,change(function() selectPanel(n) end))
     end
-    local y=94
-    local height=L.showAreas and 27 or 33
-    local function row(title,value,fn)
-        ui:card(14,y,308,height,"card")
-        ui:label(25,y,144,height,title,13)
-        ui:label(171,y,139,height,value,13,value=="Off" and "sub" or "mint","RIGHT")
-        ui:hit(14,y,308,height,change(fn))
-        y=y+height+3
+    ui:art("Strip",16,220,358,1,"track")
+    for n,title in ipairs({"Layout","Visibility"}) do
+        local x=16+(n-1)*179
+        local selected=L.showAreas==(n==2)
+        ui:label(x,185,179,34,title,13,selected and "mint" or "sub","CENTER")
+        if selected then ui:art("Strip",x,219,179,2,"mint") end
+        ui:hit(x,185,179,34,function() L.showAreas=n==2; controls() end)
     end
-    local function toggle(title,key,on)
-        row(title,on and "On" or "Off",function() cfg[key]=not on end)
+    local function switch(x,y,w,h,title,on,fn)
+        ui:label(x+6,y,w-49,h,title,w<180 and 12 or 13,on and "text" or "sub")
+        local left,top=x+w-39,y+(h-18)/2
+        ui:card(left,top,34,18,on and "mint" or "track",-3)
+        ui:card(left+(on and 18 or 3),top+3,13,12,on and "bg" or "sub",-2)
+        ui:hit(x,y,w,h,change(fn))
     end
-    if not L.showAreas then
-        row("All panel sizes",string.format("%.0f%%",(cfg.scale or 1)*100),function()
-            cfg.scale=cfg.scale==1.2 and .8 or cfg.scale==.8 and 1 or 1.2
-        end)
+    local y=229
+    local function toggle(title,on,fn)
+        switch(16,y,358,30,title,on,fn)
+        y=y+32
     end
-    if i==1 then row("Gameplay HUD",cfg.hidden and "Hidden" or "Visible",function() cfg.hidden=not cfg.hidden end)
-    elseif i==2 then toggle("Announcements","showAnnouncements",cfg.showAnnouncements~=false)
-    else toggle("Nearby enemies","nearby",cfg.nearby~=false) end
+    local function choices(title,items,value,fn)
+        ui:label(22,y,103,30,title,13,"sub")
+        local span=246/#items
+        for n,item in ipairs(items) do
+            local x=128+(n-1)*span
+            local active=value==item[1]
+            ui:card(x,y,span-3,30,active and "active" or "raised")
+            ui:label(x,y,span-3,30,item[2],12,active and "mint" or "text","CENTER")
+            ui:hit(x,y,span-3,30,change(function() fn(item[1]) end))
+        end
+        y=y+34
+    end
+    if i==1 then toggle("Gameplay HUD",not cfg.hidden,function() cfg.hidden=not cfg.hidden end)
+    elseif i==2 then toggle("Announcements",cfg.showAnnouncements~=false,function() cfg.showAnnouncements=cfg.showAnnouncements==false end)
+    else toggle("Nearby enemies",cfg.nearby~=false,function() cfg.nearby=cfg.nearby==false end) end
     if L.showAreas then
+        ui:label(22,270,344,26,"SHOW IN",11,"mint")
+        y=301
         for _,area in ipairs(L.areas) do
             local key=area[1]
-            row(area[2],L.enabled(i,key,cfg) and "On" or "Off",function() L.toggleArea(cfg,i,key) end)
+            toggle(area[2],L.enabled(i,key,cfg),function() L.toggleArea(cfg,i,key) end)
         end
+        ui:label(22,462,344,26,"The panel switch above applies to every area.",12,"sub")
     else
+        choices("Panel scale",{{.8,"80%"},{1,"100%"},{1.2,"120%"}},cfg.scale or 1,function(v) cfg.scale=v end)
         if i==1 then
-            row("Battle default",L.views[cfg.bgView] or "Objectives",function()
-                cfg.bgView=L.nextView(cfg.bgView)
-                L.state="Default view"
+            choices("Battle default",{{1,"Small"},{4,"Score"},{2,"Objectives"}},cfg.bgView or 2,function(v)
+                cfg.bgView,L.state=v,"Default view"
             end)
-            toggle("Reputation","showReputation",cfg.showReputation)
+            toggle("Reputation",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
         elseif i==2 then
-            row("Placement",cfg.separateAnnouncements and "Separate" or "Below objectives",function()
-                cfg.separateAnnouncements=not cfg.separateAnnouncements
-            end)
-            if not cfg.separateAnnouncements then
-                local visible=not cfg.bgView or cfg.bgView==2
-                ui:label(18,y,300,32,visible and "Inline calls appear in Objectives view." or "Inline calls need Objectives view.",12,visible and "sub" or "gold")
-            end
+            choices("Placement",{{false,"Inline"},{true,"Separate"}},not not cfg.separateAnnouncements,function(v) cfg.separateAnnouncements=v end)
+            ui:label(22,y,344,30,cfg.separateAnnouncements and "Shown independently of the battle view." or "Inline calls appear below objectives.",12,"sub")
         else
-            row("Placement",cfg.worldFree and "Separate" or "Attached to HUD",function() cfg.worldFree=not cfg.worldFree end)
-            row("Visible rows",tostring(cfg.worldRows or 8),function()
-                cfg.worldRows=({[4]=6,[6]=8,[8]=10,[10]=4})[cfg.worldRows or 8] or 8
-            end)
-            row("Show players",cfg.onlyKos and "Kill on Sight only" or "All enemies",function() cfg.onlyKos=not cfg.onlyKos end)
+            choices("Placement",{{false,"Attached"},{true,"Separate"}},not not cfg.worldFree,function(v) cfg.worldFree=v end)
+            choices("Visible rows",{{4,"4"},{6,"6"},{8,"8"},{10,"10"}},cfg.worldRows or 8,function(v) cfg.worldRows=v end)
+            toggle("Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
+        end
+        ui:art("Strip",16,400,358,1,"track")
+        ui:label(22,403,180,25,"POSITION",11,"mint")
+        if free(i) then
+            local x,y=L.coordinates(L.frames[i])
+            ui:label(204,403,164,25,"Shift-click for ±10",11,"sub","RIGHT")
+            for n,axis in ipairs({"X","Y"}) do
+                local left=16+(n-1)*136
+                ui:card(left,432,130,32,"card")
+                ui:label(left+30,432,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
+                for _,d in ipairs({-1,1}) do
+                    local bx=left+(d==1 and 100 or 0)
+                    ui:card(bx,432,30,32,"raised")
+                    ui:icon(d==1 and "Plus" or "Minus",bx+9,442,12,"mint")
+                    ui:hit(bx,432,30,32,change(function()
+                        local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
+                        cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
+                    end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
+                end
+            end
+            ui:button(288,432,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
+        else
+            ui:label(22,432,226,32,"Position follows the HUD.",12,"sub")
+            ui:button(252,432,122,32,"Select HUD",change(function() L.selected=1 end))
         end
     end
-    ui:art("Strip",14,279,308,1,"track")
-    if free(i) then
-        local x,y=L.coordinates(L.frames[i])
-        ui:label(18,286,198,28,string.format("X   %.0f      Y   %.0f",x,y),13,"sub")
-        ui:button(218,286,104,28,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
-        for n,v in ipairs({{"Left",-1,0},{"Right",1,0},{"Up",0,1},{"Down",0,-1}}) do
-            ui:button(14+(n-1)*78,320,74,28,v[1],change(function()
-                local step=P.read(IsShiftKeyDown) and 10 or 1
-                cfg[p.x],cfg[p.y]=x+v[2]*step,y+v[3]*step
-            end))
-        end
-        ui:label(18,350,300,24,"Drag a panel. Shift-click to nudge by 10.",12,"sub")
-    else
-        ui:label(18,291,300,28,"This panel follows the HUD.",14)
-        ui:label(18,319,300,22,"Choose Separate to position it on its own.",12,"sub")
-        ui:button(14,347,308,28,"Select HUD",change(function() L.selected=1 end))
-    end
-    ui:art("Strip",14,384,308,1,"track")
-    ui:label(18,389,191,24,"SAMPLE  •  Temporary",11,"sub")
-    ui:button(214,388,108,24,"Diagnostics",L.diagnostics).tip="Copy performance counts and unavailable game events"
-    if i==3 then
-        ui:label(18,420,300,28,"Outside battle",14)
-        if not cfg.worldFree and cfg.hidden then
-            ui:label(18,452,300,26,"Hidden HUD uses separate placement.",12,"gold")
-        end
-    else
-        local function picker(y,value,fn)
-            ui:button(14,y,36,29,"<",change(function() fn(-1) end))
-            ui:label(54,y,228,29,value,13,"text","CENTER")
-            ui:button(286,y,36,29,">",change(function() fn(1) end))
-        end
-        picker(416,maps[L.map][2],function(delta)
-            L.map=(L.map-1+delta)%#maps+1
-            if L.state=="Outside battle" then L.state="Default view" end
-        end)
-        if i==1 then
-            picker(450,L.state,function(delta) L.state=states[(stateIndex[L.state]-1+delta)%#states+1] end)
-        else ui:label(18,450,300,29,"Objectives",13,"sub","CENTER") end
-    end
-    ui:button(14,490,150,30,"Snap to grid",change(function()
+    ui:art("Strip",16,490,358,1,"track")
+    switch(16,498,80,34,"Grid",L.showGrid,function()
+        L.showGrid=not L.showGrid
+        if L.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
+    end)
+    switch(96,498,130,34,"Snap to grid",cfg.snapGrid,function()
         cfg.snapGrid=not cfg.snapGrid
         if cfg.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
-    end),cfg.snapGrid).tip="Align the top center to the grid when you drop a panel."
-    ui:button(172,490,150,30,"Snap to panels",change(function()
-        cfg.snapPanels=not cfg.snapPanels
-    end),cfg.snapPanels).tip="Align nearby edges and centers. Panel alignment takes priority over grid lines."
-    ui:button(14,535,150,34,"Cancel",function() L.close(false) end)
-    ui:button(172,535,150,34,"Save",function() L.close(true) end,true)
+    end)
+    switch(226,498,148,34,"Snap to panels",cfg.snapPanels,function() cfg.snapPanels=not cfg.snapPanels end)
+    ui:button(16,550,175,38,"Cancel",function() L.close(false) end)
+    ui:button(199,550,175,38,"Save",function() L.close(true) end,true)
     ui:finish()
 end
 
@@ -374,6 +430,7 @@ local function mover(f,i)
     f.ui.hit=function() end
     f:SetFrameStrata("DIALOG")
     f:SetScript("OnMouseDown",function()
+        closePicker()
         if L.selected==i then return end
         if i==2 then selectPanel(i) else L.selected=i end
         L.refresh()
@@ -414,7 +471,7 @@ end
 
 function L.setup(panel,drawHUD,drawCalls,openTeams)
     L.drawHUD,L.drawCalls,L.openTeams=drawHUD,drawCalls,openTeams
-    local f=panel("ForeverPvPLayout",336,584)
+    local f=panel("ForeverPvPLayout",width,height)
     L.window=f
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetPoint("LEFT",24,0)
@@ -423,6 +480,19 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     f:SetScript("OnHide",function() if L.draft then L.close(false) end end)
     f:RegisterEvent("PLAYER_REGEN_DISABLED")
     f:SetScript("OnEvent",function() if L.draft then L.close(false,true) end end)
+    L.picker=CreateFrame("Frame",nil,f)
+    L.picker:SetPoint("TOPLEFT",16,-118)
+    L.picker:SetFrameLevel(f:GetFrameLevel()+10)
+    L.picker:EnableMouse(true)
+    L.picker.ui=P.UI.canvas(L.picker,true)
+    L.picker:Hide()
+    f:SetScript("OnMouseDown",closePicker)
+    -- Dismiss an open list when clicking elsewhere in the game.
+    if pcall(L.picker.RegisterEvent,L.picker,"GLOBAL_MOUSE_DOWN") then
+        L.picker:SetScript("OnEvent",function(self)
+            if L.picking and not L.window:IsMouseOver() and not self:IsMouseOver() then closePicker() end
+        end)
+    end
     L.grid=CreateFrame("Frame",nil,UIParent)
     L.grid:SetAllPoints(UIParent)
     L.grid:SetFrameStrata("HIGH")
@@ -462,7 +532,7 @@ function L.open(i)
     P.hud:Hide()
     P.announcementPanel:Hide()
     P.world.panel:Hide()
-    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/584,(UIParent:GetWidth()-16)/336))
+    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/height,(UIParent:GetWidth()-16)/width))
     if L.showGrid or L.draft.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
     L.window:Show()
     L.refresh()
@@ -483,6 +553,7 @@ function L.close(save,stayClosed)
     end
     L.draft,L.match,L.live=nil,nil,nil
     if P.copy then P.copy:Hide() end
+    closePicker()
     L.window:Hide()
     L.grid:Hide()
     for _,f in ipairs(L.frames) do f:Hide() end
