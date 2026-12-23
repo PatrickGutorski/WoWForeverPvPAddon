@@ -328,7 +328,7 @@ function W.draw()
     if not pinned and (#rows==0 or P.cfg.nearby==false or not P.layout.visible(3)) then
         W.clearTargets()
         f:Hide()
-        if P.d.live or P.preview then W.menu:Hide() end
+        if P.d.live then W.menu:Hide() end
         return
     end
     if pinned then

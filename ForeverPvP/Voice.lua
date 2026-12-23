@@ -48,7 +48,7 @@ local function playNext()
     local call=queue[1]
     if not call then busy=false; return end
     if P.cfg.pingOnly or P.cfg.voiceVolume==0 or P.lineMuted(call.scene,call.name,call.action)
-        or call.match~=(P.preview or P.d.live) or call.match.result or not P.cfg[call.category]
+        or call.match~=P.d.live or call.match.result or not P.cfg[call.category]
         or (call.index==1 and time()-call.at>=10) then
         table.remove(queue,1)
         return playNext()
@@ -70,7 +70,7 @@ local function enqueue(m,category,name,action,words)
     local scene=P.objectives.scene(m.map)
     if scene and P.lineMuted(scene,name,action) then return end
     if P.cfg.pingOnly then
-        if m==(P.preview or P.d.live) and not m.result then
+        if m==P.d.live and not m.result then
             playAlert(clipPath(selected,"Ping"))
         end
         return

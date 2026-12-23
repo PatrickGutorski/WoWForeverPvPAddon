@@ -38,7 +38,6 @@ function L.toggleArea(cfg,i,area)
     cfg.visibility[area][i]=not enabled
 end
 function L.visible(i)
-    if P.preview then return i~=3 end
     return L.enabled(i,L.area())
 end
 
@@ -71,10 +70,7 @@ function L.nextView(current)
     return 1
 end
 
--- The interactive /fpvp test command and the editor share fixtures, never a match.
-function L.sample(code,state,cfg)
-    local map=maps[3]
-    for _,v in ipairs(maps) do if v[1]==code then map=v end end
+local function sample(map,state,cfg)
     local m={map=map[2],events={{text=map[3],at=time()}},duration=812,bars=map[4],
         killingBlows=8,honorableKills=42,deaths=3,damageDone=124820,healingDone=12460,
         honorGained=380,rp=90,layout=cfg}
@@ -86,7 +82,7 @@ function L.sample(code,state,cfg)
     else
         O.preview(m)
         m.debugAnnouncements=state=="Announcements"
-        if not state or state=="Objectives" or m.debugAnnouncements then O.previewAnnouncements(m) end
+        if state=="Objectives" or m.debugAnnouncements then O.previewAnnouncements(m) end
         if state=="AFK" then m.warning="AFK est. 00:45"
         elseif state=="Inactive" then m.warning="PvP! 00:20"
         elseif state=="Win" or state=="Loss" or state=="Partial" or state=="Unknown" then m.result=state end
@@ -172,7 +168,7 @@ local function scene()
     if state=="Outside battle" then
         L.match,L.view=nil,1
     else
-        L.match,L.view=L.sample(maps[L.map][1],state,cfg)
+        L.match,L.view=sample(maps[L.map],state,cfg)
     end
     drawSample(1,not cfg.hidden)
     if L.match and cfg.separateAnnouncements and not L.match.result then

@@ -236,7 +236,6 @@ local function begin(map,id)
     d.live=m
     P.summary=nil
     P.view=P.cfg.bgView==4 and 4 or P.cfg.bgView==1 and 1 or 2
-    P.preview=nil
 end
 
 local keys={"name","classToken","faction","killingBlows","honorableKills","deaths","damageDone","healingDone","honorGained"}

@@ -384,7 +384,7 @@ local function composition()
     end
     local function refresh()
         if not frame or not frame:IsShown() then return end
-        if match~=P.d.live or match.result or P.preview then frame:Hide(); return end
+        if match~=P.d.live or match.result then frame:Hide(); return end
         if seen==P.teamRows and lines then return end
         seen=P.teamRows
         rebuild()
@@ -392,7 +392,7 @@ local function composition()
     end
     local function open()
         if frame and frame:IsShown() then frame:Hide(); return end
-        if not P.d.live or P.preview then return end
+        if not P.d.live then return end
         if not frame then
             frame=panel("ForeverPvPTeams",1160,626)
             frame.rowSlider=false
@@ -418,8 +418,7 @@ local function composition()
     return open,refresh
 end
 local openTeams,refreshTeams=composition()
-local function endPreview()
-    P.preview=nil
+local function dismissSummary()
     P.summary=nil
     if not P.d.live then P.view=3 end
     P.render()
@@ -436,10 +435,10 @@ local function drawCalls(ui,m)
 end
 local function detachedAnnouncements()
     local f=P.announcementPanel
-    local m=P.preview or P.d.live
+    local m=P.d.live
     -- Outside a match there are no objective rows to host inline calls.
     local outside=not m and L.area()~="pvp"
-    local separate=P.cfg.separateAnnouncements or outside or (P.cfg.hidden and not P.preview) or not L.visible(1)
+    local separate=P.cfg.separateAnnouncements or outside or P.cfg.hidden or not L.visible(1)
     if P.uiHidden or not L.visible(2) or not separate or (not m and not outside) or (m and m.result) then
         f:Hide()
         return
@@ -454,7 +453,6 @@ end
 local hud
 local function drawHUD(c,m,mode,cfg)
     local d=P.d
-    local practice=m and m==P.preview
     local duel=not c.readOnly and (P.duel or P.encounter)
     local title=m and m.map or duel and (P.duel and "Duel" or "World PvP") or "Forever PvP"
     local live=m and not m.result
@@ -475,7 +473,7 @@ local function drawHUD(c,m,mode,cfg)
     end
     local idle=not (m or duel)
     if idle then rankHeader(c,d)
-    else c:label(10,titleTop,practice and 254 or 282,24,(practice and "Test • " or "")..title,16) end
+    else c:label(10,titleTop,282,24,title,16) end
     if m then
         local x,top=10,27
         local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())
@@ -513,13 +511,10 @@ local function drawHUD(c,m,mode,cfg)
         c:icon(icon,x+4.5,top+4.5,14,"text")
         c:hit(x,top,size,size,fn,tip)
     end
-    if practice then
-        tool(277,"Close",endPreview,"End practice view")
-    end
     local function switch()
         if live then
             P.view=L.nextView(P.view)
-            if not P.preview then P.cfg.bgView=P.view end
+            P.cfg.bgView=P.view
         else
             P.view=small and 3 or 1
         end
@@ -527,7 +522,7 @@ local function drawHUD(c,m,mode,cfg)
     end
     local tip=live and ("Show "..L.views[L.nextView(mode)]) or "Expand or collapse"
     if m then tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip) end
-    if live and not practice then tool(335,"Battle",openTeams,"Team composition")
+    if live then tool(335,"Battle",openTeams,"Team composition")
     else tool(335,"Overview",toggle,"Open journal") end
     local y=bannerHeight+6
     local function row(a,b,color,icon)
@@ -598,7 +593,7 @@ hud=function()
     detachedAnnouncements()
     local f=P.hud
     O.beginCalls()
-    if P.uiHidden or not L.visible(1) or (P.cfg.hidden and not P.preview) then
+    if P.uiHidden or not L.visible(1) or P.cfg.hidden then
         O.endCalls()
         -- Never leave secure call buttons floating over an invisible HUD.
         if not O.callsActive() then f:Hide() end
@@ -607,7 +602,7 @@ hud=function()
     P.metrics.renders=P.metrics.renders+1
     f:Show()
     f.ui:begin()
-    local height=drawHUD(f.ui,P.preview or P.d.live or P.summary,P.view,P.cfg)
+    local height=drawHUD(f.ui,P.d.live or P.summary,P.view,P.cfg)
     f.ui:finish()
     O.endCalls()
     f:SetHeight(height)
@@ -1635,12 +1630,6 @@ local function logs()
         entry(y,"Field",e.kind.."   •   "..e.zone,stamp(e.at).."   "..(e.detail or ""),e.x and e.y and fmt("%.1f, %.1f",100*e.x,100*e.y) or "","blue",nil,e.detail)
     end,"Honor gains, duels and unattributed deaths will appear here.")
 end
-local function practice(arg)
-    if P.d.live then print("Leave the battleground before practicing."); return end
-    P.preview,P.view=L.sample(arg)
-    O.previewAudio(P.preview)
-end
-
 function G.voiceControls()
     local f=P.window
     local slider=f.voiceSlider
@@ -1997,7 +1986,7 @@ local nav={}
 P.nav=nav
 -- Historical pages are driven by their data. Live equipment and
 -- reputation pages retain their periodic refresh.
-local displayed,preview
+local displayed
 local function source()
     if gear then return A.detailRevision or 0 end
     if page==1 or page==2 or page==3 then return A.summary(period,profile) end
@@ -2456,7 +2445,7 @@ function P.refresh()
     end
     if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
     if P.window.voiceSlider then P.window.voiceSlider:Hide() end
-    displayed,preview=source(),P.preview
+    displayed=source()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
     local f=P.window
@@ -2525,7 +2514,7 @@ function P.render()
     refreshTeams()
     if not P.window:IsShown() then return end
     local periodic=gear or page==1 or page==8 or page==9
-    if preview~=P.preview or displayed~=source() or periodic and time()-P.last>=4 then P.refresh()
+    if displayed~=source() or periodic and time()-P.last>=4 then P.refresh()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
 function P.place()
@@ -2717,7 +2706,7 @@ function L.diagnostics()
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)
-    local cmd,arg=input:match("^(%S*)%s*(.-)%s*$")
+    local cmd=input:match("^(%S*)")
     if cmd=="edit" then
         if L.draft then L.close(false) else L.open() end
         return
@@ -2731,17 +2720,15 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
         print("Forever PvP • Save or cancel your HUD changes first.")
         return
     end
-    if P.uiHidden and (cmd=="test" or cmd=="export") then P.uiHidden=nil end
+    if P.uiHidden and cmd=="export" then P.uiHidden=nil end
     if cmd=="" then toggle()
-    elseif cmd=="test" then
-        practice(arg)
-    elseif cmd=="live" then return endPreview()
+    elseif cmd=="live" then return dismissSummary()
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
     elseif cmd=="minimap" then P.resetMinimap()
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, edit, test ab/wsg/av/di, live, session, gear, export") end
+    else print("/fpvp  •  hud, settings, edit, live, session, gear, export") end
     P.render()
 end

@@ -72,7 +72,7 @@ For the full table, open **Settings → HUD layout → Visibility**. Click a cel
 
 **Show all everywhere** enables all three panels and every area. **Reset area defaults** restores the table above. Individual area switches respect the master switches in Edit HUD. The minimap shortcut still hides the entire addon temporarily.
 
-Nearby enemies appear when detected. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD and callout practice still display their samples.
+Nearby enemies appear when detected. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD still displays samples.
 
 ### Edit HUD
 
@@ -98,8 +98,6 @@ Right-click the HUD background for settings. In a battleground, the view button 
 
 Use the **Sample** arrows under **Edit HUD → HUD** to try all four maps, countdowns, warnings, results and the outside-battle layout. The Announcements sample loops even when announcements are off. Sample choices leave the saved battle default unchanged. The editor cannot send calls, play sample audio or add match records.
 
-To practice interactive callouts, use `/fpvp test ab` outside a battleground. With announcements enabled, four sample calls count down from 5, 3, 2 and 1 seconds. Restart practice to replay them. Click the X or type `/fpvp live` to stop practice. Practice statistics stay out of your records.
-
 After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 
 ### Reading the objective panel
@@ -108,9 +106,9 @@ Objective timers appear in gold beside the name, with a thin progress bar undern
 
 In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name.
 
-**Settings → Audio → Voice audio** has independent switches for player calls and game objective updates. Both default to off. Choose Male (Michael) or Female (Heart), then select Play sample to hear “Stables under attack.” Turn on **Ping only** to replace speech with a short tone for every enabled category. Play sample previews the ping. Announcement volume adjusts speech and pings in 25% steps from 0% to 100%. Open **Voice lines** and select a battleground and objective to turn individual game updates and player calls on or off. Each category must also be enabled. Starting practice plays one player call and one game update using the enabled categories and selected sound. Restart practice to replay them. The addon uses bundled English clips on the Sound Effects channel. Voice credits and licenses are in `Media/Voices`.
+**Settings → Audio → Voice audio** has independent switches for player calls and game objective updates. Both default to off. Choose Male (Michael) or Female (Heart), then select Play sample to hear “Stables under attack.” Turn on **Ping only** to replace speech with a short tone for every enabled category. Play sample previews the ping. Announcement volume adjusts speech and pings in 25% steps from 0% to 100%. Open **Voice lines** and select a battleground and objective to turn individual game updates and player calls on or off. Each category must also be enabled. The addon uses bundled English clips on the Sound Effects channel. Voice credits and licenses are in `Media/Voices`.
 
-**Announcements** combine player calls with battleground countdowns, captures, assaults, flag changes and Alterac Valley Herald reports. Click the announcement icon to mute or unmute audio without hiding calls. A red X marks muted audio. Unmuting with both categories off enables pings for both. If volume is zero, unmuting restores it to 100%. The feed appears below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 5 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Use **Edit HUD → Calls** to turn the feed off or change its placement. It defaults to on. **Separate** keeps the panel visible during active battles and practice even when empty, including in Small and Score views. Calls stay in memory and never change ownership or capture times.
+**Announcements** combine player calls with battleground countdowns, captures, assaults, flag changes and Alterac Valley Herald reports. Click the announcement icon to mute or unmute audio without hiding calls. A red X marks muted audio. Unmuting with both categories off enables pings for both. If volume is zero, unmuting restores it to 100%. The feed appears below the estimate and its guidance, newest first. On maps without an estimate, they follow the objectives. Each readable call stays visible for 5 seconds with its own countdown, even when several players call the same base. Hover for the original message. The section hides when empty. Use **Edit HUD → Calls** to turn the feed off or change its placement. It defaults to on. **Separate** keeps the panel visible during active battles even when empty, including in Small and Score views. Calls stay in memory and never change ownership or capture times.
 
 **Other addons** can trigger announcements through readable instance chat, including leader messages. Supported English patterns include BG Defender Forever, Incoming-BG, IncBGS, Incoming and IncCaller callouts. Examples include `ST - 3 incoming`, `GM clear` and `Attack Farm - 2 defenders`. SAFE and All Clear appear as Clear. OMW appears as On my way. Warsong FC and EFC directions identify the flag being carried. Custom formats and private addon messages are outside this parser.
 
@@ -118,9 +116,9 @@ In Objectives, Arathi Basin and Darkspear Islands show live points above the ico
 
 **Match updates** — Left-click Estimate or its base target to share the projected time left, outcome and bases needed in instance chat. Darkspear’s approximate target assumes equal income per base and no more flag deliveries. In Warsong Gulch, click the score for captures needed. In Alterac Valley, click the score for surviving bunkers and towers.
 
-**Objective timers** — Hover over a timed assault, flag drop or flag reset to see **Announce**. Left-click its name or countdown to share the objective, attacking faction when known, and time remaining in instance chat. Practice messages stay local. If a chat draft opens, press Enter to send it.
+**Objective timers** — Hover over a timed assault, flag drop or flag reset to see **Announce**. Left-click its name or countdown to share the objective, attacking faction when known, and time remaining in instance chat. If a chat draft opens, press Enter to send it.
 
-**Callout wheel** — Gold crossed swords indicate attack. A mint shield indicates defense. Outside combat, hover over one icon for 0.5 seconds to open the wheel. In combat, hover opens it immediately. Moving away cancels the wait. Click to open immediately. Click a segment or press 1 through 5 for counts (5 means 5+), or C for Clear or Attack. These shortcuts temporarily replace existing bindings while the wheel is visible, including the 0.4-second closing delay. Move outside for 0.4 seconds to dismiss it. Enemy-held objectives offer Attack or a count of defenders. Other objectives offer incoming counts or Clear. Right-click the center to switch wheels. If ownership changes during combat, an R on the icon indicates you should switch wheels. Click the center to cancel. Practice calls stay local.
+**Callout wheel** — Gold crossed swords indicate attack. A mint shield indicates defense. Outside combat, hover over one icon for 0.5 seconds to open the wheel. In combat, hover opens it immediately. Moving away cancels the wait. Click to open immediately. Click a segment or press 1 through 5 for counts (5 means 5+), or C for Clear or Attack. These shortcuts temporarily replace existing bindings while the wheel is visible, including the 0.4-second closing delay. Move outside for 0.4 seconds to dismiss it. Enemy-held objectives offer Attack or a count of defenders. Other objectives offer incoming counts or Clear. Right-click the center to switch wheels. If ownership changes during combat, an R on the icon indicates you should switch wheels. Click the center to cancel.
 
 WoW locks secure buttons during combat. If ownership changes during combat, the icon changes and a small R appears in the corner. Right-click for the current mode until combat ends. If a button has not yet been configured, the ordinary HUD control prepares a draft. Check the draft and press Enter to send it.
 
@@ -138,8 +136,7 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 |---|---|
 | /fpvp | Open or close the journal |
 | /fpvp edit | Open the HUD editor or cancel the current draft |
-| /fpvp test ab | Practice Arathi Basin calls. Also accepts wsg, av or di. |
-| /fpvp live | End practice or dismiss summary |
+| /fpvp live | Dismiss the match summary |
 | /fpvp hud | Toggle visibility |
 | /fpvp settings | Open the settings menu |
 | /fpvp session | Start a new session without clearing records |

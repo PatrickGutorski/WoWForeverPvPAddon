@@ -6,11 +6,11 @@ P.world=W
 local function field(t,k) return t[k] end
 local function safe(t,k) return read(field,t,k) end
 local function allowed()
-    return P.d and not P.d.live and not P.preview and not P.duel and read(IsInInstance)==false
+    return P.d and not P.d.live and not P.duel and read(IsInInstance)==false
 end
 -- Instance contacts can populate the panel without becoming world encounters.
 local function tracking()
-    return allowed() or (P.d and not P.preview and not P.duel and P.cfg.nearby~=false and P.layout.visible(3)
+    return allowed() or (P.d and not P.duel and P.cfg.nearby~=false and P.layout.visible(3)
         and (P.d.live or read(IsInInstance)))
 end
 local function reset()

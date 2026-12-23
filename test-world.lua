@@ -17,7 +17,7 @@ UnitIsUnit=function(u) return u=="nameplate1target" end
 UnitAffectingCombat=function() return inCombat end
 UnitCanAttack=function() return true end
 CheckInteractDistance=function() return close end
-P.preview,P.d.live,P.duel,P.d.encounters=nil,nil,nil,nil
+P.d.live,P.duel,P.d.encounters=nil,nil,nil
 P.team,P.d.team,P.cfg.worldFree=1,1,true
 P.guid="Player-self"
 local played={}
@@ -359,7 +359,7 @@ do
     C_Map.GetBestMapForUnit=function() return map end
     P.cfg.hidden,P.cfg.nearby,P.cfg.showAnnouncements=false,true,true
     P.cfg.separateAnnouncements,P.cfg.worldFree=false,false
-    P.uiHidden,P.preview,P.d.live=nil,nil,nil
+    P.uiHidden,P.d.live=nil,nil
     local function check(hud,calls,enemies)
         P.render()
         assert(P.hud:IsShown()==hud,L.area().." HUD")

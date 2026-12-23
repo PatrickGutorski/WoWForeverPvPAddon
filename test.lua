@@ -105,6 +105,16 @@ UnitNameUnmodified=const("Player Example")
 event("PLAYER_LOGIN")
 assert(P.d.displayName=="Player Example" and P.key=="Player-Realm")
 local cmd=SlashCmdList.FOREVERPVPCONTROL
+-- Exercise the live renderer with simulated matches, never a shipping test command.
+local function fixture(code)
+    local maps={ab={"Arathi Basin","1240 / 980"},di={"Darkspear Islands"},av={"Alterac Valley"},wsg={"Warsong Gulch","2 / 1"}}
+    local map=maps[code]
+    local m={map=map[1],bars=map[2],events={},duration=812,instance=select(8,GetInstanceInfo())}
+    P.objectives.preview(m)
+    P.objectives.previewAnnouncements(m)
+    P.d.live,P.view=m,2
+    P.render()
+end
 local b=P.minimap
 b.scripts.OnClick(b,"LeftButton")
 assert(P.window:IsShown())
@@ -209,14 +219,14 @@ do
             end
             return bar(self,x,y,w,h,...)
         end
-        cmd("test "..scene)
+        fixture(scene)
         assert(checked>0,scene)
         if scene=="ab" then
             assert(buttons.Stables.rgb=="83bfff" and buttons.Farm.rgb=="ff8995")
             assert(buttons["Lumber Mill"].rgb=="ffffff")
         elseif scene=="di" then
             assert(buttons["Shipwreck Cove"].rgb=="ff8995" and buttons.Camp.rgb=="83bfff")
-            assert(buttons.Ruins.rgb=="ffffff" and buttons[P.preview.nodes[5].name].rgb=="ffffff")
+            assert(buttons.Ruins.rgb=="ffffff" and buttons[P.d.live.nodes[5].name].rgb=="ffffff")
         end
         for x,center in pairs(centers) do
             local aligned=false
@@ -226,6 +236,7 @@ do
             assert(aligned,"Announcement button must center on the entire objective row")
         end
     end
+    P.d.live=nil
     P.UI.bar=bar
     P.cfg.showAnnouncements=announcements
 end
@@ -1455,9 +1466,9 @@ local late={map="Arathi Basin",markers={{name="Farm",state="Contested",side="All
 O.markers(late)
 assert(late.nodes[5].state=="Contested" and not late.nodes[5].ends and not O.forecast(late,100,50))
 do
-    local saved,preview,view=P.d.live,P.preview,P.view
+    local saved,view=P.d.live,P.view
     local game={map="Alterac Valley",opening=true,team=1,events={},duration=245,at=now-245}
-    P.d.live,P.preview,P.view=game,nil,2
+    P.d.live,P.view=game,2
     local yell="The West Frostwolf Tower is under attack! If left unchecked, the Alliance will destroy it!"
     event("CHAT_MSG_MONSTER_YELL",yell,"Herald")
     local west=game.nodes[8]
@@ -1486,13 +1497,13 @@ do
     assert(game.nodes[5].ends==now+301)
     tower.state="Destroyed"; O.markers(game)
     assert(not game.nodes[5].ends)
-    P.d.live,P.preview,P.view=saved,preview,view
+    P.d.live,P.view=saved,view
 end
 -- Screenshot regression: four simultaneous assaults without readable yells.
 do
-    local saved,preview,view,poi=P.d.live,P.preview,P.view,C_AreaPoiInfo
+    local saved,view,poi=P.d.live,P.view,C_AreaPoiInfo
     local game={map="Alterac Valley",opening=true,team=1,events={},duration=293,at=now-293}
-    P.d.live,P.preview,P.view=game,nil,2
+    P.d.live,P.view=game,2
     local ids={1354,1407,1400,1369,1388,999}
     C_AreaPoiInfo={
         GetAreaPOIForMap=function(map) assert(map==123); return ids end,
@@ -1514,7 +1525,7 @@ do
     local late={map=game.map,joinedLate=true,markers=game.markers}
     O.markers(late)
     assert(not late.nodes[1].ends and late.nodes[12].ends==now+154)
-    P.d.live,P.preview,P.view,C_AreaPoiInfo=saved,preview,view,poi
+    P.d.live,P.view,C_AreaPoiInfo=saved,view,poi
 end
 local av={map="Alterac Valley"}
 send(av,"ALLIANCE","Tower Point is under attack! If left unchallenged, the Alliance will destroy it!")
@@ -1531,8 +1542,8 @@ do
     send(game,"NEUTRAL","North Dun Baldar Bunker was destroyed by the Horde!")
     send(game,"ALLIANCE","Tower Point is under attack!")
     send(game,"ALLIANCE","The Alliance has taken the Iceblood Graveyard!")
-    local preview,view=P.preview,P.view
-    P.preview=game
+    local preview,view=P.d.live,P.view
+    P.d.live=game
     P.view=1; P.render()
     assert(shown("4 / 3") and not shown("Destroyed") and not shown("Graveyards"))
     local function checkScores(left,right,icons)
@@ -1620,7 +1631,7 @@ do
     for i=1,8 do game.nodes[i].state=i<=4 and "Alliance" or "Horde" end
     checkScores(1,1,"TTTTBBBB")
     assert(shown("4/4"))
-    P.preview,P.view=preview,view
+    P.d.live,P.view=preview,view
 end
 local di={map="Darkspear Islands",opening=true,team=1}
 send(di,"NEUTRAL","The Alliance has taken control of the Shipwreck Cove!")
@@ -1825,12 +1836,12 @@ do
         P.objectives.report(m,"ST 3 incoming","Scout")
         P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
         assert(#played==4 and played[4]=="Female\\stablesunderattack")
-        P.d.live=nil
-        cmd("test ab")
+        P.speakCall(m,"gameVoice","Stables","under attack")
         assert(#played==5 and played[5]=="Female\\stablesunderattack")
-        cmd("live")
         P.cfg.playerVoice=true
-        cmd("test ab")
+        P.speakPlayer(m,"Stables","3 incoming")
+        P.speakCall(m,"gameVoice","Stables","under attack")
+        P.view=2
         assert(#played==7 and played[6]=="Female\\stables3incoming" and played[7]=="Female\\stablesunderattack")
         P.render()
         assert(#played==7)
@@ -1841,7 +1852,7 @@ do
             error("Missing "..tip)
         end
         audioIcon(P.hud,"Mute announcements")
-        assert(P.announcementsMuted() and P.objectives.report(P.preview,"ST 3 incoming","Scout"))
+        assert(P.announcementsMuted() and P.objectives.report(P.d.live,"ST 3 incoming","Scout"))
         P.render()
         assert(#played==7 and shown("3 incoming"))
         audioIcon(P.hud,"Unmute announcements")
@@ -2019,7 +2030,7 @@ do
     press("Placement")
     press("Save")
     assert(not P.announcementPanel:IsShown())
-    cmd("test ab")
+    fixture("ab")
     local function toggleCalls(setting)
         cmd("edit")
         press("Calls")
@@ -2049,13 +2060,14 @@ do
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
-        local practice=P.preview
+        local match=P.d.live
         cmd("edit")
         press("Battle default")
         press("Save")
-        assert(P.cfg.bgView==mode and P.view==2 and P.preview==practice)
+        assert(P.cfg.bgView==mode and P.view==mode and P.d.live==match)
     end
     P.cfg.bgView=previous
+    P.d.live=nil
     cmd("live")
     toggleCalls("Placement")
     assert(not panel:IsShown())
@@ -2102,18 +2114,18 @@ do
     cmd("settings")
 end
 for _,sample in ipairs({{"wsg","2/3","1/3"},{"di","1100","980"},{"ab","1240","980"}}) do
-    cmd("test "..sample[1])
+    fixture(sample[1])
     P.view=1; P.render()
-    assert(shown(P.preview.bars))
+    assert(shown(P.d.live.bars))
     for mode=2,3 do
         P.view=mode; P.render()
-        assert(not shown(P.preview.bars) and not shown("Flag control"))
+        assert(not shown(P.d.live.bars) and not shown("Flag control"))
         assert(shown("Alliance") and shown("Horde") and shown(sample[2]) and shown(sample[3]))
     end
     cmd("live")
 end
 local saved=P.cfg.bgView
-cmd("test ab")
+fixture("ab")
 local function switch(button)
     for _,h in ipairs(P.hud.ui.pools.hits) do
         if h.visible and h.x==306 then h.scripts.OnClick(h,button); return end
@@ -2121,9 +2133,9 @@ local function switch(button)
     error("Missing view control")
 end
 local fullHeight=P.hud.h
-assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
+assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
 assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage"))
-assert(not shown("First to 2,000") and not shown(P.preview.bars) and shown("1240"))
+assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
 switch("LeftButton"); assert(P.view==1 and P.hud.h==74 and not shown("Stables"))
 switch("RightButton"); assert(P.view==4 and P.hud.h>74 and P.hud.h<fullHeight)
 assert(shown("1240") and shown("980") and not shown("Stables") and not shown("Estimate") and not shown("Announcements"))
@@ -2131,7 +2143,9 @@ switch("LeftButton"); assert(P.view==2 and P.hud.h==fullHeight)
 switch("RightButton"); assert(P.view==1)
 switch("LeftButton"); assert(P.view==4)
 switch("LeftButton"); assert(P.view==2 and not shown("Damage"))
-assert(P.cfg.bgView==saved)
+assert(P.cfg.bgView==2)
+P.cfg.bgView=saved
+P.d.live=nil
 cmd("live")
 -- Simulated time and chat. No live chat calls.
 local t,scheduled,messages=0,{},{}
@@ -2156,7 +2170,7 @@ local function press(name,btn)
     end
     error("No callout control for "..name)
 end
-cmd("test ab")
+fixture("ab")
 assert(shown("1240") and shown("980") and shown("Win  07:36"))
 assert(announcementCount()==4 and shown("5s") and shown("3s") and shown("2s") and shown("1s"))
 assert(shown("Announcements") and buttons["Battle started"].y<buttons["Estimate"].y)
@@ -2168,25 +2182,21 @@ advance(3); P.render()
 assert(announcementCount()==1 and shown("1s") and shown("3 incoming"))
 advance(1); P.render()
 assert(not shown("Announcements"))
-cmd("test ab")
+fixture("ab")
 assert(announcementCount()==4)
 P.cfg.showAnnouncements=false
-cmd("test ab")
+fixture("ab")
 assert(not shown("Announcements"))
 P.cfg.showAnnouncements=true
-press("Farm")
-advance(1)
-assert(#messages==0)
+P.d.live=nil
 cmd("live")
 bg=true
-local function practice(code)
+local function simulateMatch(code)
     P.d.live=nil
     local announcements=P.cfg.showAnnouncements
     P.cfg.showAnnouncements=false
-    cmd("test "..code)
+    fixture(code)
     P.cfg.showAnnouncements=announcements
-    P.d.live=P.preview; P.preview=nil; P.d.live.instance=select(8,GetInstanceInfo())
-    P.render()
 end
 -- Simulate protected frames. Only verify macro attributes, never run chat.
 local create=CreateFrame
@@ -2225,17 +2235,18 @@ CreateFrame=function(kind,name,parent,template)
 end
 P.d.live=nil
 cmd("test ab")
-for i=1,6 do assert(choices[i].type1=="none" and choices[i].macrotext1=="") end
-assert(not rawget(choices[7],"type1") and not rawget(choices[7],"macrotext1"))
+assert(not P.d.live and not P.preview and not P.layout.draft and #choices==0)
+cmd("edit")
+assert(P.layout.frames[1]:IsShown() and #choices==0 and not P.hud:IsShown())
+cmd("edit")
 do
     local function timerHit()
         for _,h in ipairs(P.hud.ui.pools.hits) do
             if h.visible and h.tip=="Announce" then return h end
         end
     end
-    timerHit().action("LeftButton")
     assert(#messages==0)
-    practice("ab")
+    simulateMatch("ab")
     local h=assert(timerHit())
     local node=P.d.live.nodes[3]
     local ends=node.ends
@@ -2429,7 +2440,7 @@ assert(not launchers[1].enemy and launchers[2].enemy and modeAsset(1)=="Gear")
 P.view=1; P.render()
 assert(not launchers[1].visible)
 for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
-    practice(pair[1])
+    simulateMatch(pair[1])
     local other=P.d.live
     local target=({av="IBT",wsg="A flag",di="SC"})[pair[1]]
     local enemyIndex=({av=7,wsg=1,di=1})[pair[1]]
@@ -2502,23 +2513,23 @@ do
         end
         error("Missing "..tip)
     end
-    practice("ab")
+    simulateMatch("ab")
     assert(share("Announce|nCurrent bases")=="Estimated 07:36 left (Win). We need 3 bases to win.")
     assert(share("Announce|nMinimum"):find("3 bases"))
-    practice("di")
+    simulateMatch("di")
     assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
     assert(share("Announce"):find("Ruins contested"))
-    practice("wsg")
+    simulateMatch("wsg")
     P.d.live.bars="2 / 1"
     P.render()
     assert(share("Announce|nFlag score"):find("1 capture to win"))
     assert(share("Announce"):find("Horde flag dropped"))
-    practice("av")
+    simulateMatch("av")
     assert(share("Announce|nAlliance"):find("Fortifications remaining"))
     assert(share("Announce"):find("contested"))
 end
 -- Replay an event storm using the deferred timer mock.
-practice("ab")
+simulateMatch("ab")
 local renders,scans,rosters=0,0,0
 local render=P.render
 P.render=function() renders=renders+1; render() end

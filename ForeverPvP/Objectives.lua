@@ -595,7 +595,7 @@ local function makeWheel(toggle,attack)
         slot.choices[i]=b
     end
     -- Bind only while visible, including in combat. Use the same secure
-    -- buttons for mouse and keyboard so practice and live calls stay separate.
+    -- buttons for mouse and keyboard.
     menu:SetAttribute("prefix",prefix)
     menu:SetAttribute("_onshow",[[
         self:RegisterAutoHide(0.4)
@@ -857,8 +857,7 @@ local function routeCall(enemy,outbound,i)
     return carrier.." "..verb.." "..side.." "..routeNames[i]
 end
 local function secureCall(m,node,x,y,w,h,icon)
-    local practice=m==P.preview
-    if (not practice and m~=P.d.live) or m.ended or not SecureHandlerWrapScript then return end
+    if m~=P.d.live or m.ended or not SecureHandlerWrapScript then return end
     local enemy=enemyHeld(m,node)
     if InCombatLockdown() then
         local old=slots[used+1]
@@ -890,8 +889,7 @@ local function secureCall(m,node,x,y,w,h,icon)
         s.defense.menu:Hide()
     end
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
-    if not changed and s.active and s.name==node.name and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m and s.practice==practice then return end
-    s.practice=practice
+    if not changed and s.active and s.name==node.name and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m then return end
     s.active,s.name,s.x,s.y,s.scale,s.match=true,node.name,left+x,top-y,scale,m
     s.toggle:SetScale(scale)
     s.toggle:ClearAllPoints()
@@ -935,19 +933,17 @@ local function secureCall(m,node,x,y,w,h,icon)
             choice.shortcut:SetText(i==6 and "C" or wsg and tostring(i) or "")
             choice:SetScript("PostClick",function(_,button,down)
                 if down or button~="LeftButton" then return end
-                if practice then O.report(m,text,"Practice"); print("Practice • "..text); return end
                 if P.d.live~=m then return end
                 P.metrics.chatAttempts=P.metrics.chatAttempts+1
                 calls[node]={message=text,at=GetTime(),attempted=GetTime(),count=not wsg and i<6 and i or nil}
             end)
-            choice:SetAttribute("type1",practice and "none" or "macro")
-            choice:SetAttribute("macrotext1",practice and "" or "/i "..text)
+            choice:SetAttribute("type1","macro")
+            choice:SetAttribute("macrotext1","/i "..text)
         end
     end
     s.toggle:Show()
 end
 local function deliver(m,pending)
-    if m==P.preview then O.report(m,pending.message,"Practice"); print("Practice • "..pending.message); pending.confirmed=true; return end
     if m~=P.d.live or m.ended then return end
     local open=(ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
     if open and pcall(open,"/i "..pending.message) then return end
@@ -967,12 +963,7 @@ local function call(m,node,button)
     if not clear then pending.count=count end
     pending.message=callText(node,pending.count,enemyHeld(m,node))
     calls[node]=pending
-    if clear or manual or m~=P.preview then deliver(m,pending)
-    else
-        C_Timer.After(1,function()
-            if calls[node]==pending then deliver(m,pending) end
-        end)
-    end
+    deliver(m,pending)
     P.render()
 end
 local function unclaimed(m,node)
@@ -1009,10 +1000,10 @@ local function callButton(c,m,node,x,y,w,icon)
             "Tunnel draft • Left for out, right for in")
         return
     end
-    local prefix=m==P.preview and "Practice only" or "Manual /i draft"
+    local prefix="Manual /i draft"
     local action=enemyHeld(m,node) and "Left-click per defender. Right-click for Attack." or "Left-click per attacker. Right-click for Clear."
     c:hit(x,y,w,h,function(btn) call(m,node,btn) end,
-        prefix.." • "..node.name..(unclaimed(m,node) and "" or " ("..node.state..")").."|n"..action.."|nPress Enter to send a draft. Practice stays local.")
+        prefix.." • "..node.name..(unclaimed(m,node) and "" or " ("..node.state..")").."|n"..action.."|nPress Enter to send a draft.")
 end
 
 local function objectiveIcon(c,asset,x,y,tint,contested)
@@ -1050,8 +1041,7 @@ local function factionScore(c,x,y,side,value,progress)
 end
 local function announce(m,button,message)
     if button~="LeftButton" or not message or m.ended or m.result then return end
-    if m==P.preview then print("Practice • "..message); return end
-    if P.preview or m~=P.d.live then return end
+    if m~=P.d.live then return end
     local send=(C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     if send then
         local ok,result=pcall(send,message,"INSTANCE_CHAT")
@@ -1253,7 +1243,7 @@ function O.drawAnnouncements(c,m,y,compact)
     if not announcementsEnabled(m) then return y end
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now)
-    -- Only the dedicated debug view repeats. Practice and real calls expire normally.
+    -- Only the dedicated debug view repeats. Live calls expire normally.
     if m.debugAnnouncements and (not list or #list==0) then
         O.previewAnnouncements(m)
         list=reports[m]
@@ -1357,7 +1347,7 @@ function O.draw(c,m,y,scoreOnly)
     return inlineAnnouncements(c,m,y,bottom)
 end
 
--- Seed once, oldest first, so practice uses the normal countdown and expiry.
+-- Seed once, oldest first, using the normal countdown and expiry.
 function O.previewAnnouncements(m)
     reports[m]=nil
     local samples={
@@ -1372,20 +1362,6 @@ function O.previewAnnouncements(m)
     O.report(m,calls[1],nil,3)
     O.report(m,calls[2],nil,2)
     O.report(m,calls[3],nil,0)
-end
-
--- Use the same category switches and voice queue as live events.
-function O.previewAudio(m)
-    local scene=O.scene(m.map)
-    local target=({Basin="Stables",Frost="Icewing Bunker",Isles="Abandoned Tower",Pines="Alliance flag"})[scene]
-    if not target then return end
-    if scene=="Pines" then
-        target=(m.team or P.team)==1 and "Alliance flag" or "Horde flag"
-        P.speakPlayer(m,target,"EFC out our Tun")
-    else
-        P.speakPlayer(m,target,"3 incoming")
-    end
-    P.speakCall(m,"gameVoice",target,scene=="Pines" and "picked up" or "under attack")
 end
 
 function O.preview(m)
