@@ -229,7 +229,7 @@ local function row(ui,e,y,w,preview,fixed,active,assignedName)
     local h=fixed or 28+(reason and 18 or 0)+(warning and 18 or 0)
     local selected=preview and e.selected or e.guid and e.guid==W.units.target
     if selected then ui:card(6,y,w-12,h,"active") end
-    local accent=selected and "mint" or warning and "violet" or reason and "red"
+    local accent=not selected and (warning and "violet" or reason and "red")
     if accent then ui:art("Strip",6,y+3,2,h-6,accent) end
     ui:art("Strip",12,y+h,w-24,1,"track",-2,.7)
     local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class]
@@ -238,7 +238,6 @@ local function row(ui,e,y,w,preview,fixed,active,assignedName)
         icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
         icon:SetTexCoord(unpack(coords))
     else ui:icon("Battle",14,y+5,16,"sub") end
-    if reason then ui:icon("Graveyard",w-82,y+6,16,"red") end
     ui:label(40,y,170,25,assignedName or e.name,13,(fresh or warning) and color(e) or "dim")
     if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
     elseif fresh and e.targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
