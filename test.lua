@@ -2512,6 +2512,12 @@ do
     for i=1,6 do assert(bindings[("12345C"):sub(i,i)]==choices[i].name) end
     choices[7].scripts.OnClick("RightButton")
     for i=1,6 do assert(bindings[("12345C"):sub(i,i)]==choices[i+7].name) end
+    assert(not rawget(choices[14],"macrotext1") and not rawget(choices[14],"type1"))
+    choices[13].scripts.OnEnter()
+    local center=buttons.Attack
+    assert(center.text=="Attack" and choices[13].macrotext1=="/i Attack ST")
+    choices[13].scripts.OnLeave()
+    assert(center.text=="Cancel")
     choices[14].scripts.OnClick("LeftButton")
     assert(not next(bindings))
     first.scripts.OnEnter(first,true)
