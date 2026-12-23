@@ -659,12 +659,15 @@ local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
+G.diagnosticGroup={name="Diagnostics",banner="Watch",icon="Clock",tabs={"Diagnostics"},
+    note="Review performance and game event support for your current character."}
 G.settingsGroups={
     {name="HUD layout",banner="Basin",icon="Settings",tabs={"HUD layout","Visibility"}},
     {name="Audio",banner="Watch",icon="Call",tabs={"Announcement pings"},note="Choose which battleground updates play a short ping."},
     {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
     {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export"},note="Manage your session and copy match data."},
+    G.diagnosticGroup,
 }
 local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1]}
 function G.settingsTab()
@@ -1752,6 +1755,11 @@ local function settings()
         if tab=="Tracking" then
             options[#options+1]={"Overview","Nearby enemies","Change visibility, filters, rows and placement in Edit HUD.","Edit panel",function() L.open(3) end}
         end
+    elseif tab=="Diagnostics" then
+        options={
+            {"Clock","Performance report",fmt("%d of 60 summaries saved  •  %d unavailable game events",
+                #P.d.performance,#P.unavailable),"Open report",G.diagnostics},
+        }
     elseif tab=="Activity & export" then
         options={
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
@@ -2404,9 +2412,9 @@ function P.refresh()
         navigation(i,98+(row-1)*36,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
     heading(376,"SETTINGS")
-    c:button(14,588,navWidth-8,38,"Edit HUD",function() L.open() end,true).tip="Edit HUD"
+    c:button(14,596,navWidth-8,38,"Edit HUD",function() L.open() end,true).tip="Edit HUD"
     for i,group in ipairs(G.settingsGroups) do
-        navigation(10+i,376+(i-1)*40,group.name,group.icon,page==11 and view.settings==group,function()
+        navigation(10+i,376+(i-1)*36,group.name,group.icon,page==11 and view.settings==group,function()
             view.settings=group
             show(11)
         end,group.name)
@@ -2618,9 +2626,7 @@ local function export()
     end
     copyReport("Match CSV selected  •  Copy and paste into a file",out)
 end
-function L.diagnostics()
-    if not L.draft then return end
-    L.returnToCopy=false -- The shared copy window now contains editor-only data.
+function G.diagnostics()
     local keys={"events","widgets","pois","scores","batches","scans","rosters","renders","requests","restricted","chatFailures","chatAttempts","chatEchoes","summaries","pages"}
     local out={"minute,"..table.concat(keys,",")}
     local log=P.d.performance
@@ -2644,10 +2650,6 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
         if L.draft then L.close(false) else L.open() end
         return
     end
-    if cmd=="debug" then
-        if L.draft then L.diagnostics() else print("Forever PvP • Open Edit HUD for diagnostics.") end
-        return
-    end
     if L.draft and cmd~="minimap" then
         if cmd=="live" then return L.close(false,true) end
         print("Forever PvP • Save or cancel your HUD changes first.")
@@ -2659,9 +2661,10 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
     elseif cmd=="minimap" then P.resetMinimap()
+    elseif cmd=="debug" then view.settings=G.diagnosticGroup; show(11)
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, edit, live, session, gear, export") end
+    else print("/fpvp  •  hud, settings, debug, edit, live, session, gear, export") end
     P.render()
 end

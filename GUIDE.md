@@ -142,7 +142,7 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 | /fpvp session | Start a new session without clearing records |
 | /fpvp gear | Open the gear catalog |
 | /fpvp export | Select match CSV for copying |
-| /fpvp debug | Open diagnostics while in Edit HUD |
+| /fpvp debug | Open Settings → Diagnostics |
 
 In **Maps → Match history**, choose All battlegrounds or a map, then click a match to see its roster. Open the time range dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.
 
@@ -157,7 +157,7 @@ The client controls access to scores, player names, widgets, currencies and syst
 1. Check the loading message and all four maps in Edit HUD. Try changing scale and moving panels. Check both Save and Cancel.
 2. Queue, accept, check expansion, and compare the objective feed with the default UI.
 3. At match end stay on the scoreboard for six seconds. Compare winner, duration, personal numbers, currency changes and rank against Blizzard's panels.
-4. Leave, then /reload and confirm one entry in Maps → Match history. Review **Edit HUD → Diagnostics** for unsupported events.
+4. Leave, then /reload and confirm one entry in Maps → Match history. Review **Settings → Diagnostics → Open report** for unsupported events.
 
 Run luajit test.lua from the project root for the simulated checks. They don't validate the live API.
 
@@ -180,7 +180,7 @@ The HUD continues to update the clock, objectives and honor live. Combat statist
 
 ### Troubleshooting slowdowns
 
-Open **Edit HUD → Diagnostics** after a warning and copy the newest rows. The addon keeps up to 60 one-minute summaries per character, saved with the normal addon data. The newest minute may be incomplete. The report contains timestamps, counts and any unavailable game event names.
+Open **Settings → Diagnostics → Open report** after a warning and copy the newest rows. The addon keeps up to 60 one-minute summaries per character, saved with the normal addon data. The newest minute may be incomplete. The report contains timestamps, counts and any unavailable game event names.
 
 The first columns count received events, including live widget and map notifications and scoreboard updates. Compare these with the number of batches processed, map scans, roster reads, HUD draws and score requests. The regular one-second refresh also contributes to the totals. A high event count with few scans means batching is working. Related updates within 200 ms share a batch.
 

@@ -139,7 +139,7 @@ end
 -- Every settings group keeps the tabs clear of the artwork.
 do
     local ui=P.window.ui
-    for i,art in ipairs({"Basin","Watch","Pines","Dusk","Frost"}) do
+    for i,art in ipairs({"Basin","Watch","Pines","Dusk","Frost","Watch"}) do
         P.nav[10+i].action()
         local banner
         for _,t in ipairs(ui.pools.tex) do
@@ -2467,13 +2467,24 @@ P.nav[15].action()
 for _,label in ipairs(P.window.ui.pools.text) do
     assert(not label.visible or (label.text~="Callout practice" and label.text~="TEST_EVENT"))
 end
+P.nav[16].action()
+assert(buttons["Open report"].visible and not P.layout.draft)
 cmd("edit")
-P.pressEditor("Diagnostics")
+for _,label in ipairs(P.layout.window.ui.pools.text) do
+    assert(not label.visible or label.text~="Diagnostics")
+end
+cmd("edit")
+P.nav[15].action()
+cmd("debug")
+assert(P.window:IsShown() and buttons["Open report"].visible)
+local report=buttons["Open report"]
+for _,hit in ipairs(P.window.ui.pools.hits) do
+    if hit.visible and hit.x==report.x and hit.y==report.y then hit.action(); break end
+end
 assert(P.copy:IsShown() and P.copy.edit.text:find("TEST_EVENT"))
 table.remove(P.unavailable)
 assert(P.copy.edit.text:find("chatFailures") and not P.copy.edit.text:find("Player"))
-cmd("edit")
-assert(not P.copy:IsShown())
+P.copy:Hide()
 cmd("export")
 assert(P.copy.edit.text:find("timestamp,map"))
 bg=false

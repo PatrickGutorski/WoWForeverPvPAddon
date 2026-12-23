@@ -291,7 +291,6 @@ local function controls()
     end
     ui:icon("Settings",18,15,18,"mint")
     ui:label(45,6,190,36,"Edit HUD",18)
-    ui:button(266,10,108,27,"Diagnostics",L.diagnostics)
     local scene=L.match and O.scene(L.match.map) or "Watch"
     ui:art(scene,0,47,width,88,"white",-7)
     ui:art("Strip",0,47,width,88,"bg",-6,.70)
