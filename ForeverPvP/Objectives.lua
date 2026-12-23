@@ -485,11 +485,19 @@ end
 
 -- Volatile state only. Key by the objective itself, never a recycled button.
 local calls=setmetatable({},{__mode="k"})
+local timerReports=setmetatable({},{__mode="k"})
 -- Only mark a call confirmed when the client's own instance message arrives.
 -- Never resend automatically on a missing echo (it can be filtered).
 function O.echo(m,text,guid)
     if not text or not guid or guid~=P.guid then return end
     for _,node in ipairs(m.nodes or {}) do
+        local timer=timerReports[node]
+        if timer and timer.message==text and GetTime()-timer.at<5 then
+            timer.message=nil
+            timer.checkedUntil=GetTime()+2
+            P.cfg.timerAnnounced=true
+            return true
+        end
         local pending=calls[node]
         if pending and pending.message==text and not pending.confirmed then
             pending.confirmed=true
@@ -673,7 +681,7 @@ function O.endCalls()
         local b=reportButtons[i]
         if b.buildReport then
             b:Hide()
-            b.buildReport,b.tip=nil,nil
+            b.buildReport,b.tip,b.timerNode,b.tipAnchor=nil,nil,nil,nil
             b:SetAttribute("macrotext1",nil)
         end
     end
@@ -1062,11 +1070,17 @@ local function makeReportButton()
     b:SetFrameLevel(80)
     b:SetAttribute("type1","macro")
     b:SetScript("PreClick",function(self,button)
-        if button=="LeftButton" and not InCombatLockdown() then updateReport(self) end
+        if button=="LeftButton" and not InCombatLockdown() then
+            updateReport(self)
+            local macro=self:GetAttribute("macrotext1")
+            if self.timerNode and macro then
+                timerReports[self.timerNode]={message=macro:sub(4),at=GetTime()}
+            end
+        end
     end)
     return b
 end
-local function reportHit(c,m,x,y,w,h,build,tip)
+local function reportHit(c,m,x,y,w,h,build,tip,timerNode)
     if c.readOnly then return end
     if not build then return c:hit(x,y,w,h,nil,tip) end
     local function current()
@@ -1075,7 +1089,8 @@ local function reportHit(c,m,x,y,w,h,build,tip)
     -- A normal HUD click must never open or submit a tainted chat draft.
     if not RegisterStateDriver or m~=P.d.live then return end
     if InCombatLockdown() then
-        return c:hit(x,y,w,h,nil,"Live reports unavailable during combat.|nUse the callout wheel for announcements.")
+        c:hit(x,y,w,h,nil,"Live reports unavailable during combat.|nUse the callout wheel for announcements.")
+        return
     end
     local hud=P.hud
     local left,top=hud:GetLeft(),hud:GetTop()
@@ -1083,7 +1098,8 @@ local function reportHit(c,m,x,y,w,h,build,tip)
     reportCount=reportCount+1
     local b=reportButtons[reportCount] or makeReportButton()
     reportButtons[reportCount]=b
-    b.buildReport,b.tip=current,tip
+    b.buildReport,b.tip,b.timerNode=current,tip,timerNode
+    b.tipAnchor=timerNode and "ANCHOR_TOP" or nil
     updateReport(b)
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
     if b.reportX~=left+x or b.reportY~=top-y or b.reportScale~=scale then
@@ -1094,20 +1110,39 @@ local function reportHit(c,m,x,y,w,h,build,tip)
     end
     b:SetSize(w,h)
     b:Show()
+    return true
 end
 local function objectiveHit(c,m,n,x,y,width,tip,height)
     if c.readOnly then return end
     local state=n.state
     if not n.ends or n.ends<=time() or m.ended or m.result then
-        return c:hit(x,y,width,height or buttonSize,nil,tip)
+        c:hit(x,y,width,height or buttonSize,nil,tip)
+        return
     end
-    reportHit(c,m,x,y,width,height or buttonSize,function()
+    return reportHit(c,m,x,y,width,height or buttonSize,function()
         if n.state~=state or not n.ends then return end
         local remaining=n.ends-time()
         if remaining<=0 then return end
         local side=state=="Contested" and n.side and (" by "..n.side) or ""
         return n.name.." "..state:lower()..side.." - "..clock(remaining).." remaining"
-    end,"Announce")
+    end,"Click to announce timer in instance chat",n)
+end
+
+local timerWidth=56
+local function chatTimer(c,n,right,y,height,text)
+    local x,top=right-timerWidth,y+math.floor((height-19)/2)
+    local report=timerReports[n]
+    local checked=report and report.checkedUntil and report.checkedUntil>GetTime()
+    c:art("Tile",x,top,timerWidth,19,"gold",-4,.55)
+    c:art("Tile",x+1,top+1,timerWidth-2,17,"raised",-3)
+    c:icon(checked and "Check" or "Chat",x+4,top+3,13,checked and "mint" or "gold")
+    c:label(x+18,top,timerWidth-21,19,text,11,"gold","RIGHT")
+    c.showTimerHint=not P.cfg.timerAnnounced
+end
+local function timerHint(c,y,bottom)
+    if not c.showTimerHint then return y,bottom end
+    c:label(12,y,innerWidth,20,"Click an objective timer to announce it in chat",11,"gold","CENTER")
+    return y+22,y+20
 end
 local function fortReport(m)
     return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"
@@ -1196,13 +1231,14 @@ local function nodeRow(c,m,n,y,icon,resource)
     objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
     c:label(left,y,split-left,21,n.name,12,resource and owner or "white")
-    c:label(split,y,right-split,21,status,11,n.ends and "gold" or tint,"RIGHT")
-    c:bar(left,y+barTop,right-left,2,fill,tint)
-    callButton(c,m,n,right+buttonGap,y,buttonSize)
-    objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
+    local clickable=objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
         or n.state=="Contested" and "Assault in progress. Start time unknown."
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
         or n.name.." • "..status)
+    if clickable then chatTimer(c,n,right,y,21,status)
+    else c:label(split,y,right-split,21,status,11,n.ends and "gold" or tint,"RIGHT") end
+    c:bar(left,y+barTop,right-left,2,fill,tint)
+    callButton(c,m,n,right+buttonGap,y,buttonSize)
     return y+rowStep
 end
 function O.avHeader(c,m)
@@ -1219,23 +1255,24 @@ local function avRow(c,m,index,x,y,w)
     local tint=colors[n.side or n.state] or "dim"
     local timer=contested and (n.ends and clock(n.ends-time()) or "…")
     local width=w-buttonSize-buttonGap
-    local timerWidth=timer and 38 or 0
-    local nameWidth=width-timerWidth
+    local clickable=objectiveHit(c,m,n,x,y,width,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
+    local nameWidth=width-(clickable and timerWidth+3 or timer and 38 or 0)
     local text=avNames[index]
     if nameWidth<80 then
-        text=({[1]="DB N",[2]="DB S",[7]="E FW",[8]="W FW",[9]="Aid",[15]="Relief"})[index] or shortNames[n.name] or text
+        text=({[1]="DB N",[2]="DB S",[4]="SHB",[6]="TP",[7]="E FW",[8]="W FW",
+            [9]="Aid",[11]="SHGY",[15]="Relief"})[index] or text
     end
     -- Contested bars show the attacker. Only confirmed control colors the name.
     local owner=ownerColor(n)
     c:label(x,y,nameWidth,buttonSize,text,11,destroyed and "dim" or owner or "white")
-    if timer then c:label(x+width-timerWidth,y,timerWidth,buttonSize,timer,11,"gold","RIGHT") end
+    if timer and clickable then chatTimer(c,n,x+width,y,buttonSize,timer)
+    elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"gold","RIGHT") end
     if contested and n.ends then
         c:bar(x,y+buttonSize-2,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
     local bx=x+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
     else callButton(c,m,n,bx,y,buttonSize) end
-    objectiveHit(c,m,n,x,y,width,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
 end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
@@ -1352,14 +1389,16 @@ function O.draw(c,m,y,scoreOnly)
     if scoreOnly then return y end
     c:art("Strip",12,y+3,innerWidth,1,"track",-2,.85)
     y=y+11
+    c.showTimerHint=false
     if scene=="Frost" then
         y=valley(c,m,y)
-        return O.inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
+        return O.inlineAnnouncements(c,m,timerHint(c,y,y-rowStep+buttonSize))
     end
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i),resource)
     end
-    local bottom=y-rowStep+barTop+2
+    local bottom
+    y,bottom=timerHint(c,y,y-rowStep+barTop+2)
     if resource then
         local result,seconds,reason,needed=O.forecast(m,a,b)
         local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"

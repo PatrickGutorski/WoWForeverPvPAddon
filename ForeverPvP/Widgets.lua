@@ -117,7 +117,7 @@ local function fade(self)
 end
 local function enter(self)
     if not self.tip then return end
-    GameTooltip:SetOwner(self,"ANCHOR_CURSOR")
+    GameTooltip:SetOwner(self,type(self.tipAnchor)=="string" and self.tipAnchor or "ANCHOR_CURSOR")
     if type(self.tip)=="function" then self.tip(GameTooltip)
     else GameTooltip:SetText(self.tip,1,1,1,1,true) end
     GameTooltip:Show()

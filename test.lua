@@ -2516,13 +2516,25 @@ cmd("edit")
 assert(P.layout.frames[1]:IsShown() and #choices==0 and not P.hud:IsShown())
 cmd("edit")
 do
+    local hint="Click an objective timer to announce it in chat"
+    local function timerIcon(asset)
+        for _,tex in ipairs(P.hud.ui.pools.tex) do
+            if tex.visible and tex.texturePath:find(asset..".tga",1,true) then return true end
+        end
+    end
     local function timerHit()
         for _,h in ipairs(reports) do
-            if h.visible and h.tip=="Announce" then return h end
+            if h.visible and h.tip=="Click to announce timer in instance chat" then return h end
         end
     end
     assert(#messages==0)
     simulateMatch("ab")
+    assert(shown(hint) and timerIcon("Chat"))
+    locked=true
+    event("PLAYER_REGEN_DISABLED")
+    assert(not shown(hint) and not timerIcon("Chat"))
+    locked=false
+    event("PLAYER_REGEN_ENABLED")
     local h=assert(timerHit())
     assert(h.type1=="macro" and h.macrotext1:find("^/i Lumber Mill contested"))
     local node=P.d.live.nodes[3]
@@ -2533,6 +2545,16 @@ do
     reportClick(h,"LeftButton")
     assert(table.remove(messages)=="Lumber Mill contested by Horde - 00:17 remaining")
     assert(h.macrotext1=="/i Lumber Mill contested by Horde - 00:17 remaining")
+    local msg=h.macrotext1:sub(4)
+    O.echo(P.d.live,msg,"Other")
+    O.echo(P.d.live,"unrelated",P.guid)
+    assert(not P.cfg.timerAnnounced and shown(hint))
+    event("CHAT_MSG_INSTANCE_CHAT","Lumber Mill contested by Horde - 00:17 remaining","Player",nil,nil,nil,nil,nil,nil,nil,nil,123,"ID")
+    advance(.25)
+    assert(P.cfg.timerAnnounced and not shown(hint) and timerIcon("Check"))
+    advance(2)
+    P.render()
+    assert(timerIcon("Chat") and not shown(hint))
     locked=true
     P.render()
     reportClick(h,"LeftButton")
@@ -2805,7 +2827,7 @@ assert(#messages==0)
 do
     local function share(tip)
         for _,h in ipairs(reports) do
-            if h.visible and type(h.tip)=="string" and (h.tip==tip or tip~="Announce" and h.tip:find(tip,1,true)==1) then
+            if h.visible and type(h.tip)=="string" and (h.tip==tip or tip~="Click to announce timer in instance chat" and h.tip:find(tip,1,true)==1) then
                 reportClick(h,"RightButton")
                 assert(#messages==0)
                 reportClick(h,"LeftButton")
@@ -2820,15 +2842,16 @@ do
     assert(share("Announce|nMinimum"):find("3 bases"))
     simulateMatch("di")
     assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
-    assert(share("Announce"):find("Ruins contested"))
+    assert(share("Click to announce timer in instance chat"):find("Ruins contested"))
     simulateMatch("wsg")
     P.d.live.bars="2 / 1"
     P.render()
     assert(share("Announce|nFlag score"):find("1 capture to win"))
-    assert(share("Announce"):find("Horde flag dropped"))
+    assert(share("Click to announce timer in instance chat"):find("Horde flag dropped"))
     simulateMatch("av")
+    assert(shown("Icewing") and not shown("Click an objective timer to announce it in chat"))
     assert(share("Announce|nAlliance"):find("Fortifications remaining"))
-    assert(share("Announce"):find("contested"))
+    assert(share("Click to announce timer in instance chat"):find("contested"))
 end
 -- Replay an event storm using the deferred timer mock.
 simulateMatch("ab")
