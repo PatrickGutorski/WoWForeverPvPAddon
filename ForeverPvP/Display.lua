@@ -150,12 +150,15 @@ local function matchStats(c,y,m,value)
 end
 local bannerHeight,stripHeight=74,20
 local stripY=bannerHeight-stripHeight
-local function strip(c,y,divider,color)
-    c:art("Strip",0,y,O.hudWidth,stripHeight,color,-4,color=="bg" and .87 or 1)
-    c:art("Tile",divider,y+3,1,14,"track",-2)
+local idleHeight,sessionHeight=84,26
+local function strip(c,y,divider,color,height)
+    height=height or stripHeight
+    c:art("Strip",0,y,O.hudWidth,height,color,-4,color=="bg" and .87 or 1)
+    c:art("Tile",divider,y+(height-14)/2,1,14,"track",-2)
 end
 local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
-    local iconY=y+(stripHeight-14)/2
+    local height=battle and stripHeight or sessionHeight
+    local iconY=y+(height-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
         or " gained this session. Hourly rate includes queues and idle time."
     local divider=O.hudWidth/2
@@ -163,11 +166,12 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
         local width=right-x
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
-        c:label(x+21,y,width-101,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
-        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
-        c:hit(x,y,width,stripHeight,nil,title..hint)
+        local inset=battle and 21 or 22
+        c:label(x+inset,y,width-inset-80,height,gain and "+"..digits(gain) or "—",13,tint)
+        c:label(right-79,y,79,height,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
+        c:hit(x,y,width,height,nil,title..hint)
     end
-    strip(c,y,divider,battle and "card" or "bg")
+    strip(c,y,divider,battle and "card" or "bg",height)
     if timer then
         c:icon("Clock",12,iconY,14,tint)
         c:label(33,y,divider-39,stripHeight,timer,timer:find("^AFK") and 11 or 13,tint)
@@ -249,20 +253,20 @@ local function rankProgress(c,x,y,width,r)
 end
 local function rankHeader(c,d)
     c:label(34,3,78,24,"Rank "..val(P.rank),16)
-    local tip=rankProgress(c,114,7,O.hudWidth-157,P)
+    local first=108
+    local tip=rankProgress(c,first,7,O.hudWidth-first-43,P)
     c:hit(10,3,O.hudWidth-53,24,nil,tip)
-    c:art("Strip",0,28,O.hudWidth,26,"card",-5,.48)
-    c:icon("Honor",12,33,16,statColors.honorGained)
-    c:label(34,30,66,22,digits(d.honor),13,statColors.honorGained)
-    c:hit(12,30,88,22,nil,"Current honor")
-    c:art("Strip",102,33,1,16,"track")
-    local step=50
-    local first=102+(O.hudWidth-102-step*#markOrder)/2
+    c:art("Strip",0,30,O.hudWidth,28,"card",-5,.48)
+    c:icon("Honor",12,36,16,statColors.honorGained)
+    c:label(34,33,62,22,digits(d.honor),13,statColors.honorGained)
+    c:hit(12,33,84,22,nil,"Current honor")
+    c:art("Strip",first-12,36,1,16,"track")
+    local step=(O.hudWidth-first-12)/#markOrder
     for i,scene in ipairs(markOrder) do
         local x=first+(i-1)*step
         local id=markIDs[scene]
-        c:item(x,31,20,id,nil,false,true)
-        c:label(x+22,30,step-22,22,digits(markCount(id)),13,"text","LEFT",true)
+        c:item(x,34,20,id,nil,false,true)
+        c:label(x+25,33,step-25,22,digits(markCount(id)),13,"text","LEFT",true)
     end
 end
 local show,toggle
@@ -616,12 +620,13 @@ local function drawHUD(c,m,mode,cfg)
     -- Folding only changes the content below the banner.
     local valley=live and scenic(title)=="Frost"
     local titleTop=(not live or bars or valley) and 3 or 9
+    local headerHeight=m and bannerHeight or idleHeight
     if m then c:art(scenic(title),0,0,O.hudWidth,bannerHeight,"white",-6)
     else
         local sky=factionSky[d.team]
-        local art=c:art(sky or "Watch",0,0,O.hudWidth,bannerHeight,"white",-7)
+        local art=c:art(sky or "Watch",0,0,O.hudWidth,headerHeight,"white",-7)
         if sky then art:SetTexCoord(0,1,.10,.96) end
-        c:art("Strip",0,0,O.hudWidth,bannerHeight,"bg",-6,sky and .64 or .44)
+        c:art("Strip",0,0,O.hudWidth,headerHeight,"bg",-6,sky and .64 or .44)
     end
     local idle=not (m or duel)
     c:icon(UI.panelIcons[1],12,titleTop+4,16,"mint")
@@ -656,7 +661,7 @@ local function drawHUD(c,m,mode,cfg)
         end
     else
         if not idle then c:label(10,27,210,19,"Rank "..val(P.rank).."     "..statText("honorGained",digits(d.honor)).." honor",12,"mint") end
-        gainStrip(c,stripY,P.earned,P.earnedRP,time()-P.start,false)
+        gainStrip(c,headerHeight-sessionHeight,P.earned,P.earnedRP,time()-P.start,false)
     end
     local function tool(x,icon,fn,tip)
         local top,size=titleTop+1,23
@@ -677,7 +682,7 @@ local function drawHUD(c,m,mode,cfg)
     if m then tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip) end
     if live then tool(335,"Battle",openTeams,"Team composition")
     else tool(335,"Overview",toggle,"Open journal") end
-    local y=bannerHeight+6
+    local y=headerHeight+6
     local function row(a,b,color,icon)
         local x=12
         if icon then c:icon(icon,12,y+3,16,color); x=34 end
@@ -736,17 +741,15 @@ local function drawHUD(c,m,mode,cfg)
         if view==3 then y=matchStats(c,y,m,value) end
     else
         if duel then row(GetRealZoneText(),clock(time()-duel)) end
+        local gap,rowHeight=6,30
         for _,q in ipairs(P.queues) do
-            c:card(10,y,348,30,q.ready and "active" or "card")
-            c:icon("Clock",18,y+7,16,"mint")
-            c:label(41,y,166,30,q.map,12,"text")
-            c:label(210,y,138,30,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),12,"mint","RIGHT")
-            y=y+34
+            c:card(gap,y,O.hudWidth-2*gap,rowHeight,q.ready and "active" or "card")
+            c:icon("Clock",12,y+7,16,"mint")
+            c:label(34,y,174,rowHeight,q.map,12,"text")
+            c:label(212,y,O.hudWidth-224,rowHeight,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),12,"mint","RIGHT")
+            y=y+rowHeight+gap
         end
-    end
-    if not m then
-        -- Each queue advances four pixels past its card. Leave six below the last one.
-        return #P.queues>0 and y+2 or duel and y+6 or bannerHeight
+        return #P.queues>0 and y or duel and y+6 or headerHeight
     end
     return small and y-6 or y+6
 end

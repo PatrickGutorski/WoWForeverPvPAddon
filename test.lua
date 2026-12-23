@@ -268,7 +268,7 @@ do
     P.render()
 end
 P.cfg.bgView=3
-assert(P.hud.h==74)
+assert(P.hud.h==84)
 do
     local team=P.d.team
     for side,sky in pairs({[0]="HordeSky",[1]="AllianceSky"}) do
@@ -332,7 +332,9 @@ do
     for _,mode in ipairs({1,3}) do
         P.view=mode
         P.render()
-        assert(P.hud.h==150)
+        assert(P.hud.h==162)
+        assert(buttons["Warsong Gulch"].x==34 and buttons["Arathi Basin"].x==34)
+        assert(math.abs(buttons["Warsong Gulch"].y-buttons["Arathi Basin"].y)==36)
         for _,t in ipairs(P.hud.ui.pools.tex) do
             if t.visible and t.height==30 then assert(-t.y+t.height<=P.hud.h-6) end
         end
@@ -1202,7 +1204,7 @@ points=4876
 cmd("session")
 assert(P.earned==0 and P.earnedRP==0)
 cmd("live") -- Dismiss the previous match before checking queue content.
-assert(P.hud.h==74 and shown("13.6%") and not shown("To rank 7   13.6%"))
+assert(P.hud.h==84 and shown("13.6%") and not shown("To rank 7   13.6%"))
 do
     assert(shown("225 / 1,650"))
     local amount,pct=buttons["225 / 1,650"],buttons["13.6%"]
@@ -1231,15 +1233,27 @@ assert(shown("12") and shown("8") and shown("0") and shown("20"))
 do
     local marks=0
     for _,hit in ipairs(P.hud.ui.pools.hits) do
-        if hit.visible and hit.y==-31 and hit.width==20 then
-            assert(hit.x==135+marks*50)
+        if hit.visible and hit.y==-34 and hit.width==20 then
+            assert(hit.x==108+marks*62)
             marks=marks+1
         end
     end
     assert(marks==4)
 end
-assert(P.hud.h==116 and shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
+assert(P.hud.h==126 and shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
 assert(shown("+600") and shown("1,200/h") and shown("+100") and shown("200/h"))
+assert(buttons["Enter now"].x+buttons["Enter now"].width==buttons["200/h"].x+buttons["200/h"].width)
+do
+    local aligned=0
+    for _,label in ipairs(P.hud.ui.pools.text) do
+        if label.visible and (label.text=="+600" or label.text=="5,476") then
+            assert(label.x==34)
+            if label.text=="+600" then assert(label.height==26) end
+            aligned=aligned+1
+        end
+    end
+    assert(aligned==2)
+end
 assert(buttons["1,200/h"].rgb=="a9bcd4" and buttons["200/h"].rgb=="a9bcd4")
 points=points-1200
 balance=100
