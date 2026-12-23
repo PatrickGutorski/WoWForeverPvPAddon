@@ -669,7 +669,7 @@ G.settingsGroups={
     {name="Audio",banner="Watch",icon="Call",tabs={"Voice audio","Voice lines"}},
     {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
-    {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export"},note="Manage your session, copy match data and check game events."},
+    {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export"},note="Manage your session and copy match data."},
 }
 local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1],voiceMap="Basin",voiceNode=1}
 function G.settingsTab()
@@ -1830,15 +1830,9 @@ local function settings()
         end
     elseif tab=="Activity & export" then
         options={
-            {"Battle","Callout practice","Try interactive Arathi Basin calls outside a match. Practice results are never saved.",P.preview and "End practice" or "Practice",function()
-                if P.preview then return endPreview() end
-                practice("ab")
-                if P.preview then P.window:Hide() end
-            end},
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
         }
-        for _,e in ipairs(P.unavailable) do options[#options+1]={"Field","Unavailable game event",e,"Diagnostic"} end
     elseif tab=="Voice audio" then
         G.voiceControls()
         options={
@@ -2702,7 +2696,9 @@ local function export()
     end
     copyReport("Match CSV selected  •  Copy and paste into a file",out)
 end
-local function diagnostics()
+function L.diagnostics()
+    if not L.draft then return end
+    L.returnToCopy=false -- The shared copy window now contains editor-only data.
     local keys={"events","widgets","pois","scores","batches","scans","rosters","renders","requests","restricted","chatFailures","chatAttempts","chatEchoes","summaries","pages"}
     local out={"minute,"..table.concat(keys,",")}
     local log=P.d.performance
@@ -2711,6 +2707,11 @@ local function diagnostics()
         local values={date("%Y-%m-%d %H:%M:%S",row.at)}
         for _,k in ipairs(keys) do values[#values+1]=row[k] or 0 end
         out[#out+1]=table.concat(values,",")
+    end
+    if #P.unavailable>0 then
+        out[#out+1]=""
+        out[#out+1]="Unavailable game events"
+        for _,name in ipairs(P.unavailable) do out[#out+1]=name end
     end
     copyReport("Forever PvP 0.3.95  •  Performance per minute, newest first",out)
 end
@@ -2721,12 +2722,16 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
         if L.draft then L.close(false) else L.open() end
         return
     end
+    if cmd=="debug" then
+        if L.draft then L.diagnostics() else print("Forever PvP • Open Edit HUD for diagnostics.") end
+        return
+    end
     if L.draft and cmd~="minimap" then
         if cmd=="live" then return L.close(false,true) end
         print("Forever PvP • Save or cancel your HUD changes first.")
         return
     end
-    if P.uiHidden and (cmd=="test" or cmd=="export" or cmd=="debug") then P.uiHidden=nil end
+    if P.uiHidden and (cmd=="test" or cmd=="export") then P.uiHidden=nil end
     if cmd=="" then toggle()
     elseif cmd=="test" then
         practice(arg)
@@ -2735,9 +2740,8 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
     elseif cmd=="minimap" then P.resetMinimap()
     elseif cmd=="settings" then show(11)
-    elseif cmd=="debug" then diagnostics()
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, edit, test ab/wsg/av/di, live, session, gear, export, debug") end
+    else print("/fpvp  •  hud, settings, edit, test ab/wsg/av/di, live, session, gear, export") end
     P.render()
 end

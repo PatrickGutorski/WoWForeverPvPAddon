@@ -270,7 +270,8 @@ local function controls()
         ui:button(14,347,308,28,"Select HUD",change(function() L.selected=1 end))
     end
     ui:art("Strip",14,384,308,1,"track")
-    ui:label(18,389,300,24,"SAMPLE  •  For this session only",11,"sub")
+    ui:label(18,389,191,24,"SAMPLE  •  Temporary",11,"sub")
+    ui:button(214,388,108,24,"Diagnostics",L.diagnostics).tip="Copy performance counts and unavailable game events"
     if i==3 then
         ui:label(18,420,300,28,"Outside battle",14)
         if not cfg.worldFree and cfg.hidden then
@@ -485,6 +486,7 @@ function L.close(save,stayClosed)
         P.place()
     end
     L.draft,L.match,L.live=nil,nil,nil
+    if P.copy then P.copy:Hide() end
     L.window:Hide()
     L.grid:Hide()
     for _,f in ipairs(L.frames) do f:Hide() end

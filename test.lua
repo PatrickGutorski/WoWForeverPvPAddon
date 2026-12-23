@@ -2547,8 +2547,21 @@ manager.GetDoubleStateIconRowVisualizationInfo=const({shownState=1,leftIcons=blo
 assert(not O.widget(ab,2))
 assert(renders==1 and #messages==0)
 assert(P.metrics.restricted>=3 and P.metrics.widgets>=1000 and P.metrics.renders>0)
+P.copy:Hide()
 cmd("debug")
+assert(not P.copy:IsShown())
+table.insert(P.unavailable,"TEST_EVENT")
+P.nav[15].action()
+for _,label in ipairs(P.window.ui.pools.text) do
+    assert(not label.visible or (label.text~="Callout practice" and label.text~="TEST_EVENT"))
+end
+cmd("edit")
+P.pressEditor("Diagnostics")
+assert(P.copy:IsShown() and P.copy.edit.text:find("TEST_EVENT"))
+table.remove(P.unavailable)
 assert(P.copy.edit.text:find("chatFailures") and not P.copy.edit.text:find("Player"))
+cmd("edit")
+assert(not P.copy:IsShown())
 cmd("export")
 assert(P.copy.edit.text:find("timestamp,map"))
 bg=false
