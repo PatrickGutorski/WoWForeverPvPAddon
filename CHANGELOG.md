@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.96
+
+- Open Edit HUD with `/fpvp edit` to preview, move and resize panels. Enter exact coordinates or percentages, drag a corner, or snap to the grid or nearby panels. Panels stay fixed during play.
+- Configure Battle HUD, Battle Alerts and Threat Tracker in the Settings sidebar. Each panel has its own area rules. All three are hidden in raids and dungeons by default.
+- Remember the last battleground view across matches. Previewing a sample leaves the saved view unchanged.
+- Replace voice announcements with optional ping sounds. Remove `/fpvp test` and keep samples in Edit HUD.
+- Find diagnostics, match export and session reset together under Tools.
+
 ## 0.3.95
 
 - Move and pin the separate Nearby Enemies panel from World PvP settings even when no enemies are nearby. Attached mode preserves your pin preference.
