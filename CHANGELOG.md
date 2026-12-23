@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.106
+
+- **Edit HUD** now offers Flank, Stack and Split quick layouts. You can still drag panels directly in the game and pull them away to detach.
+- Choose one anchor point to set both edge and alignment. Locks show unavailable edges. Type a gap or offset for precise spacing.
+- The compact header puts the preview map, state and **Snap to grid** together. **Reset all** asks for confirmation before changing the draft.
+
 ## 0.3.105
 
 - Arrange Battle Alerts and Threat Tracker from **Edit HUD** in the sidebar. Drag a parent to move its group, slide attached panels along edges, or pull away to detach. Position options let you adjust alignment, offset and gap.
