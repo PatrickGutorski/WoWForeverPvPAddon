@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.92
+
+- Click timed objectives and flags to share countdowns in battleground chat.
+- Share match estimates and base targets in Arathi Basin and Darkspear Islands, captures needed in Warsong Gulch, and fortifications remaining in Alterac Valley.
+- See which gear your active character owns and preview individual voice lines even in Ping only mode.
+- Improve HUD announcement readability and fix preview backgrounds and tilde rendering.
+
 ## 0.3.91
 
 - Track weekly Field of Honor quests and find Wizzik on the Tanaris map.
