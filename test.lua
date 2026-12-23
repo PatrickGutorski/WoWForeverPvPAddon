@@ -1243,6 +1243,13 @@ do
     click("Expand all")
     assert(has("YOU") and has("11"))
     local rows=P.teamRows
+    P.teamRows={rows[1],{side=0,name="Second",class="HUNTER",rank=6},
+        {side=0,name="Unknown",class="MAGE"},rows[2]}
+    P.render()
+    assert(has("Avg rank 8.5") and has("Avg rank "..mine.honorLevel..".0"))
+    hit(f.ui,"Filter by Mage")()
+    assert(has("Avg rank 8.5"))
+    hit(f.ui,"Clear class filter")()
     P.teamRows={rows[2]}
     P.render()
     assert(not has("+1") and has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
@@ -1250,6 +1257,7 @@ do
     assert(P.db.settings.teamOverview==true)
     reopen()
     checkCenter(190)
+    assert(has("Avg rank —") and has("Avg rank "..mine.honorLevel..".0"))
     assert(f.width==380 and has("Full roster") and not has("YOU") and has("1 / 10"))
     P.teamRows={}
     P.render()

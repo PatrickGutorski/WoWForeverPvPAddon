@@ -291,7 +291,7 @@ local function composition()
     local function group(rows)
         teams={peak=1}
         for s=1,2 do
-            local t={total=0}
+            local t={total=0,rankCount=0,rankSum=0}
             for j=1,unknown do t[j]={} end
             teams[s]=t
         end
@@ -300,7 +300,10 @@ local function composition()
             local j=classIndex[p.class] or unknown
             t.total=t.total+1
             t[j][#t[j]+1]=p
-            if p.rank then t.ranked=true end
+            if p.rank then
+                t.rankCount=t.rankCount+1
+                t.rankSum=t.rankSum+p.rank
+            end
             if j~=unknown then teams.peak=math.max(teams.peak,#t[j]) end
         end
         for _,t in ipairs(teams) do
@@ -311,7 +314,8 @@ local function composition()
     local function crest(c,s,x,y,size,alpha)
         local icon=c:art("Strip",x,y,size,size,"white",1,alpha)
         icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-"..factions[s])
-        icon:SetTexCoord(0,1,0,1)
+        -- Both targeting-frame crests have transparent padding on the right and bottom.
+        icon:SetTexCoord(0,.66,0,.64)
     end
     local function classIcon(c,j,x,y,size)
         local class=classes[j]
@@ -334,13 +338,22 @@ local function composition()
         bg:ClearAllPoints()
         bg:SetPoint("TOPLEFT",x,-54)
         bg:SetSize(w,48)
-        crest(c,s,x+7,compact and 65 or 61,compact and 24 or 30)
-        c:label(x+(compact and 32 or 44),54,compact and 71 or 180,45,factions[s],compact and 14 or 17,tint)
+        local size=compact and 31 or 39
+        crest(c,s,x+(compact and 4 or 7),54+(45-size)/2,size)
+        local average=t.rankCount>0 and fmt("%.1f",t.rankSum/t.rankCount) or "—"
+        local avgText="Avg rank "..average
+        if compact then
+            c:label(x+39,56,70,22,factions[s],14,tint)
+            c:label(x+39,78,130,18,avgText,12,"sub")
+        else
+            c:label(x+53,54,94,45,factions[s],17,tint)
+            c:label(x+147,54,108,45,avgText,13,"sub","CENTER")
+        end
         local cap=limits[scenic(match.map)]
         if cap and math.max(teams[1].total,teams[2].total)>cap then cap=nil end
         local count=t.total>0 and (cap and t.total.." / "..cap or tostring(t.total)) or "—"
-        local width=compact and 66 or 108
-        c:label(x+w-width-8,54,width,45,count,compact and 15 or 20,"text","RIGHT")
+        local width=compact and 60 or 92
+        c:label(x+w-width-8,compact and 56 or 54,width,compact and 22 or 45,count,compact and 14 or 20,"text","RIGHT")
         if cap and t.total>0 then c:bar(x,99,w,3,t.total/cap,tint) end
     end
     local draw
@@ -416,7 +429,7 @@ local function composition()
         local x=rosterX[s]
         local column=lines[s]
         local width=#column>visible and 343 or 355
-        local rankWidth=t.ranked and 54 or 0
+        local rankWidth=t.rankCount>0 and 54 or 0
         c:card(x,106,355,444,"nav")
         if t.total==0 then
             crest(c,s,x+149,250,56,.55)
@@ -427,7 +440,7 @@ local function composition()
             c:label(x,308,355,26,message,14,"sub","CENTER")
         else
             c:label(x+10,106,150,26,"Player",12,"sub")
-            if t.ranked then c:label(x+width-54,106,44,26,"Rank",12,"sub","RIGHT") end
+            if t.rankCount>0 then c:label(x+width-54,106,44,26,"Rank",12,"sub","RIGHT") end
         end
         for i=1,visible do
             local p=column[offset[s]+i]
@@ -453,7 +466,7 @@ local function composition()
                 local endX=x+width-rankWidth
                 c:label(x+23,y,endX-x-31-(p.own and 45 or 0),rowHeight,p.name,13,p.own and "gold" or "text")
                 if p.own then c:label(endX-50,y,42,rowHeight,"YOU",10,"gold","RIGHT") end
-                if t.ranked then
+                if t.rankCount>0 then
                     if p.rank then c:icon("Ranks",x+width-52,y+4,14,"gold") end
                     c:label(x+width-36,y,26,rowHeight,val(p.rank),14,p.rank and "gold" or "sub","RIGHT")
                 end
