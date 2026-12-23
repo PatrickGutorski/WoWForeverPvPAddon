@@ -3,6 +3,38 @@ local O=P.objectives
 local L={}
 P.layout=L
 
+-- Missing overrides use the same defaults on new and existing accounts.
+L.areas={
+    {"world","Open world",true,false,true},
+    {"city","Capital cities",true,false,false},
+    {"pvp","Battlegrounds",true,true,false},
+    {"party","Dungeons",false,false,false},
+    {"raid","Raids",false,false,false},
+}
+local defaults={}
+for _,area in ipairs(L.areas) do defaults[area[1]]=area end
+local capitals={["Stormwind City"]=true,Stormwind=true,Ironforge=true,Darnassus=true,
+    Orgrimmar=true,Undercity=true,["Thunder Bluff"]=true}
+function L.area()
+    local inside,kind=P.read(IsInInstance)
+    if not kind then kind=select(2,P.read(GetInstanceInfo)) end
+    if kind=="party" or kind=="raid" or kind=="pvp" then return kind end
+    if P.d and P.d.live then return "pvp" end
+    if inside and (not kind or kind=="none") then return "party" end
+    local id=P.read(C_Map and C_Map.GetBestMapForUnit,"player")
+    if (type(id)=="number" and id>=1453 and id<=1458) or capitals[P.read(GetRealZoneText)] then return "city" end
+    return "world"
+end
+function L.enabled(i,area)
+    local overrides=P.cfg.visibility and P.cfg.visibility[area]
+    if overrides and overrides[i]~=nil then return overrides[i] end
+    return defaults[area][i+2]
+end
+function L.visible(i)
+    if P.preview then return i~=3 end
+    return L.enabled(i,L.area())
+end
+
 -- Layout drafts contain only these account settings. Combat, tracking, audio and
 -- other settings always use the saved table, even while a sample is on screen.
 local gridStep=32
@@ -60,7 +92,7 @@ function L.place(f,i,cfg,hud)
     local p=panels[i]
     f:ClearAllPoints()
     f:SetScale(cfg.scale or 1)
-    if i==3 and not cfg.worldFree then
+    if i==3 and not cfg.worldFree and hud:IsShown() and not cfg.hidden then
         f:SetPoint("TOP",hud,"BOTTOM",0,-4)
     elseif cfg[p.x] and cfg[p.y] then
         f:SetPoint("TOP",UIParent,"CENTER",cfg[p.x],cfg[p.y])
@@ -129,7 +161,7 @@ local function scene()
     if L.match and cfg.separateAnnouncements and not L.match.result then
         drawSample(2,cfg.showAnnouncements~=false or L.match.debugAnnouncements)
     else L.frames[2]:Hide() end
-    if not L.match then drawSample(3,cfg.nearby~=false and (cfg.worldFree or not cfg.hidden))
+    if not L.match then drawSample(3,cfg.nearby~=false)
     else L.frames[3]:Hide() end
     L.frames[L.selected]:Raise()
 end
@@ -179,8 +211,8 @@ local function controls()
             cfg.separateAnnouncements=not cfg.separateAnnouncements
         end)
         if not cfg.separateAnnouncements then
-            local visible=not cfg.hidden and (not cfg.bgView or cfg.bgView==2)
-            ui:label(18,y,300,32,visible and "Inline calls appear in Objectives view." or "Inline calls need a visible Objectives HUD.",12,visible and "sub" or "gold")
+            local visible=not cfg.bgView or cfg.bgView==2
+            ui:label(18,y,300,32,visible and "Inline calls appear in Objectives view." or "Inline calls need Objectives view.",12,visible and "sub" or "gold")
         end
     else
         toggle("Nearby enemies","nearby",cfg.nearby~=false)
@@ -212,7 +244,7 @@ local function controls()
     if i==3 then
         ui:label(18,420,300,28,"Outside battle",14)
         if not cfg.worldFree and cfg.hidden then
-            ui:label(18,452,300,26,"Attached enemies need a visible HUD.",12,"gold")
+            ui:label(18,452,300,26,"Hidden HUD uses separate placement.",12,"gold")
         end
     else
         local function picker(y,value,fn)

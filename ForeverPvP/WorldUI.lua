@@ -325,7 +325,7 @@ function W.draw()
     local rows=W.rows()
     local now=time()
     local alert=W.alert
-    if not pinned and (#rows==0 or P.cfg.nearby==false or not P.cfg.worldFree and not P.hud:IsShown()) then
+    if not pinned and (#rows==0 or P.cfg.nearby==false or not P.layout.visible(3)) then
         W.clearTargets()
         f:Hide()
         if P.d.live or P.preview then W.menu:Hide() end

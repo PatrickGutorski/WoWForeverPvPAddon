@@ -349,3 +349,73 @@ event("PLAYER_DEAD")
 delayed()
 delayed()
 assert(#log==2 and #P.d.log==fieldCount+1)
+
+-- Visibility is independent of panel placement and open-world logging.
+do
+    local L=P.layout
+    local kind="none"
+    IsInInstance=function() return kind~="none",kind end
+    local map=123
+    C_Map.GetBestMapForUnit=function() return map end
+    P.cfg.hidden,P.cfg.nearby,P.cfg.showAnnouncements=false,true,true
+    P.cfg.separateAnnouncements,P.cfg.worldFree=false,false
+    P.uiHidden,P.preview,P.d.live=nil,nil,nil
+    local function check(hud,calls,enemies)
+        P.render()
+        assert(P.hud:IsShown()==hud,L.area().." HUD")
+        assert(P.announcementPanel:IsShown()==calls,L.area().." calls")
+        assert(W.panel:IsShown()==enemies,L.area().." enemies")
+    end
+    emit("PLAYER_ENTERING_WORLD")
+    add(1)
+    check(true,false,true)
+    for id=1453,1458 do map=id; check(true,false,false) end
+    map=123
+    for _,v in ipairs({"party","raid"}) do kind=v; check(false,false,false) end
+    kind="pvp"
+    P.d.live={map="Arathi Basin",duration=30,opening=true,events={}}
+    P.view=2
+    P.cfg.separateAnnouncements=true
+    check(true,true,false)
+    P.nav[11].action()
+    click(P.window.ui,"Visibility")
+    click(P.window.ui,"Battlegrounds • Announcements")
+    check(true,false,false)
+    P.cfg.separateAnnouncements=false
+    P.objectives.report(P.d.live,"Farm 3 incoming","Scout")
+    local function inline()
+        for _,label in ipairs(P.hud.ui.pools.text) do
+            if label.visible and label.text=="Announcements" then return true end
+        end
+    end
+    P.render()
+    assert(not inline())
+    click(P.window.ui,"Battlegrounds • Announcements")
+    assert(inline())
+    click(P.window.ui,"Battlegrounds • Announcements")
+    assert(not inline())
+    click(P.window.ui,"Battlegrounds • Nearby enemies")
+    add(1)
+    check(true,false,true)
+    emit("PARTY_KILL",P.guid,"Player-1")
+    assert(#log==2)
+    P.cfg.separateAnnouncements=false
+    P.cfg.showAnnouncements,P.cfg.nearby,P.cfg.hidden=false,false,true
+    press(P.window.ui,"Show all everywhere")
+    assert(P.cfg.showAnnouncements and P.cfg.nearby and not P.cfg.hidden)
+    click(P.window.ui,"Battlegrounds • Gameplay HUD")
+    add(1)
+    check(false,true,true)
+    P.d.live=nil
+    for _,v in ipairs({"party","raid","none"}) do
+        kind=v
+        add(1)
+        check(true,true,true)
+    end
+    map=1453
+    check(true,true,true)
+    press(P.window.ui,"Reset area defaults")
+    check(true,false,false)
+    kind="raid"
+    check(false,false,false)
+end

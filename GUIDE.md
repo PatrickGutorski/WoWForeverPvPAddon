@@ -56,6 +56,22 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 Click the crossed swords on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Each group remembers its last tab until you reload the UI. **Tools → Activity & export** contains match export, session reset and event diagnostics. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
+### Panel visibility
+
+Open **Settings → HUD layout → Visibility**. Click a cell to change it immediately for all characters. The current area is highlighted.
+
+| Area | Gameplay HUD | Announcements | Nearby enemies |
+|---|---|---|---|
+| Open world | On | Off | On |
+| Capital cities | On | Off | Off |
+| Battlegrounds | On | On | Off |
+| Dungeons | Off | Off | Off |
+| Raids | Off | Off | Off |
+
+**Show all everywhere** enables all three panels and every area. **Reset area defaults** restores the table above. Individual area switches respect the master switches in Edit HUD. The minimap shortcut still hides the entire addon temporarily.
+
+Nearby enemies appear when detected. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD and callout practice still display their samples.
+
 ### Edit HUD
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. Drag the editor by its title if it covers a panel. Click a sample or choose a tab to change its settings.

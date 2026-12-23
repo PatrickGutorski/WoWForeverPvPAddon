@@ -8,6 +8,11 @@ local function safe(t,k) return read(field,t,k) end
 local function allowed()
     return P.d and not P.d.live and not P.preview and not P.duel and read(IsInInstance)==false
 end
+-- Instance contacts can populate the panel without becoming world encounters.
+local function tracking()
+    return allowed() or (P.d and not P.preview and not P.duel and P.cfg.nearby~=false and P.layout.visible(3)
+        and (P.d.live or read(IsInInstance)))
+end
 local function reset()
     P.encounter=nil
     W.near,W.units,W.fight,W.alert,W.ended={}, {}, {},nil,nil
@@ -138,7 +143,7 @@ function W.play(kind)
     read(PlaySound,sounds[kind],"SFX")
 end
 local function notify(e,kind)
-    if P.cfg.nearby==false or not P.cfg["sound_"..kind] or W.pending=="stealth" then return end
+    if P.cfg.nearby==false or not P.cfg["sound_"..kind] or W.pending=="stealth" or not P.layout.visible(3) then return end
     local now=time()
     if kind=="enemy" then
         if P.cfg.onlyKos or W.pending or now-(W.lastEnemy or -100)<15 then return end
@@ -151,7 +156,7 @@ local function notify(e,kind)
     if not W.queued then
         W.queued=true
         C_Timer.After(.15,function()
-            if W.pending and allowed() then W.play(W.pending) end
+            if W.pending and tracking() and P.layout.visible(3) then W.play(W.pending) end
             W.pending,W.queued=nil,nil
         end)
     end
@@ -216,7 +221,7 @@ local function observe(u)
     end
     -- A sighting or targeting alone is never evidence of a fight.
     if not e.dead and not W.fight[id] and read(UnitAffectingCombat,"player") and read(UnitAffectingCombat,u)
-        and e.targeting and read(UnitCanAttack,"player",u) then
+        and e.targeting and read(UnitCanAttack,"player",u) and allowed() then
         P.encounter=P.encounter or now
         record(e,"Encounter")
     end
@@ -231,7 +236,7 @@ function W.event(_,event,a,b,c)
         return
     end
     if event:match("^UNIT_") and not W.units[a] then return end
-    if not allowed() then return end
+    if not tracking() then return end
     if tokens[event] then
         observe(tokens[event])
         if event=="PLAYER_TARGET_CHANGED" then W.draw() end
@@ -256,7 +261,7 @@ function W.event(_,event,a,b,c)
     elseif event=="PARTY_KILL" then
         local e=W.near[b]
         if e then e.dead,e.warning=true,nil end
-        if a and (a==P.guid or a==read(UnitGUID,"pet")) and P.cfg.worldLog~=false then
+        if a and (a==P.guid or a==read(UnitGUID,"pet")) and P.cfg.worldLog~=false and allowed() then
             record(e or resolve(b),"Victory")
         end
     elseif W.units[a] then
@@ -300,7 +305,7 @@ function W.nameplatesOff()
     return value=="0" or value==0
 end
 function W.scan()
-    if not allowed() then
+    if not tracking() then
         if P.encounter or next(W.near) or next(W.fight) then reset() end
         return
     end
@@ -330,7 +335,7 @@ function W.scan()
     end
 end
 function W.rows()
-    if not allowed() then return {} end
+    if not tracking() then return {} end
     local now=time()
     local rows={}
     local list=W.list(P.d)

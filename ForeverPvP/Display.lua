@@ -437,13 +437,16 @@ end
 local function detachedAnnouncements()
     local f=P.announcementPanel
     local m=P.preview or P.d.live
-    if P.uiHidden or not P.cfg.separateAnnouncements or not m or m.result then
+    -- Outside a match there are no objective rows to host inline calls.
+    local outside=not m and L.area()~="pvp"
+    local separate=P.cfg.separateAnnouncements or outside or (P.cfg.hidden and not P.preview) or not L.visible(1)
+    if P.uiHidden or not L.visible(2) or not separate or (not m and not outside) or (m and m.result) then
         f:Hide()
         return
     end
     local ui=f.ui
     ui:begin()
-    local height=drawCalls(ui,m)
+    local height=drawCalls(ui,m or {})
     ui:finish()
     if height>0 then f:SetHeight(height); f:Show() else f:Hide() end
 end
@@ -595,7 +598,7 @@ hud=function()
     detachedAnnouncements()
     local f=P.hud
     O.beginCalls()
-    if P.uiHidden or (P.cfg.hidden and not P.preview) then
+    if P.uiHidden or not L.visible(1) or (P.cfg.hidden and not P.preview) then
         O.endCalls()
         -- Never leave secure call buttons floating over an invisible HUD.
         if not O.callsActive() then f:Hide() end
@@ -662,7 +665,7 @@ local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
 G.settingsGroups={
-    {name="HUD layout",banner="Basin",icon="Settings",tabs={"HUD layout"},note="Choose a panel to edit at its in-game size and position."},
+    {name="HUD layout",banner="Basin",icon="Settings",tabs={"HUD layout","Visibility"}},
     {name="Audio",banner="Watch",icon="Call",tabs={"Voice audio","Voice lines"}},
     {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
@@ -1750,7 +1753,7 @@ function G.layoutSettings()
         c:card(X,y,W,96)
         c:badge(p[1],X+18,y+24,48,tint)
         c:label(X+84,y+16,240,31,p[2],17)
-        c:label(X+84,y+48,240,26,p[3] and "Visible" or "Hidden",13,tint)
+        c:label(X+84,y+48,240,26,p[3] and "Enabled" or "Disabled",13,tint)
         c:art("Strip",X+331,y+18,1,60,"track")
         c:label(X+356,y+16,396,31,p[4],14)
         c:label(X+356,y+48,396,26,p[5],13,"sub")
@@ -1760,6 +1763,42 @@ function G.layoutSettings()
     c:label(X+18,459,W-36,26,fmt("All panels   •   %.0f%% scale",(cfg.scale or 1)*100),14,"gold")
     c:label(X+18,487,W-36,22,"Edit HUD hides the dashboard. Drag a sample or use the direction buttons to fine-tune its position.",13,"sub")
     c:label(X+18,510,W-36,22,"Save applies changes to all characters. Cancel or Escape discards them.",13,"sub")
+end
+
+function G.visibility()
+    local current=L.area()
+    local function update()
+        P.render()
+        P.refresh()
+    end
+    local names={"Gameplay HUD","Announcements","Nearby enemies"}
+    for i,name in ipairs(names) do
+        c:label(X+260+(i-1)*228,122,222,34,name,14,"sub","CENTER")
+    end
+    for n,area in ipairs(L.areas) do
+        local y,key=160+(n-1)*54,area[1]
+        c:card(X,y,W,50)
+        c:label(X+18,y,232,50,area[2],14,current==key and "mint" or "text")
+        for i=1,3 do
+            local on=L.enabled(i,key)
+            c:button(X+264+(i-1)*228,y+8,214,34,on and "On" or "Off",function()
+                local cfg=P.cfg
+                cfg.visibility=cfg.visibility or {}
+                cfg.visibility[key]=cfg.visibility[key] or {}
+                cfg.visibility[key][i]=not on
+                update()
+            end,on).tip=area[2].." • "..names[i]
+        end
+    end
+    c:button(X,446,218,36,"Show all everywhere",function()
+        P.cfg.hidden,P.cfg.showAnnouncements,P.cfg.nearby=false,true,true
+        P.cfg.visibility={}
+        for _,area in ipairs(L.areas) do P.cfg.visibility[area[1]]={true,true,true} end
+        update()
+    end)
+    c:button(X+232,446,218,36,"Reset area defaults",function() P.cfg.visibility=nil; update() end)
+    c:label(X+4,500,W-8,24,"Area settings apply immediately. Panels switched off in Edit HUD stay off until enabled.",13,"sub")
+    c:label(X+4,526,W-8,24,"Outside battlegrounds, announcements use a separate panel. Nearby enemies appear when detected.",13,"sub")
 end
 
 local function settings()
@@ -1783,6 +1822,7 @@ local function settings()
             button.tip=title
         end
     end
+    if tab=="Visibility" then return G.visibility() end
     if tab=="HUD layout" then return G.layoutSettings() end
     if tab=="Voice lines" then return G.voiceLines(view.voiceMap) end
     local options={}

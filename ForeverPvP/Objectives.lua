@@ -1290,7 +1290,7 @@ end
 -- Measure from the visible content so bars and text get the same clearance.
 local announcementGap=7
 local function inlineAnnouncements(c,m,y,bottom)
-    if (m.layout or P.cfg).separateAnnouncements then return y end
+    if (m.layout or P.cfg).separateAnnouncements or (not m.layout and not P.layout.visible(2)) then return y end
     local top=bottom+announcementGap
     local finish=O.drawAnnouncements(c,m,top)
     return finish==top and y or finish
