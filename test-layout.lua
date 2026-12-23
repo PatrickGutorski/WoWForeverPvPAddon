@@ -156,6 +156,43 @@ P.render()
 assert(not L.draft and not P.window:IsShown() and P.hud:IsShown() and not cfg.hidden)
 P.d.live=live
 cmd("settings")
+-- Simulate dropping calls near the right edge of the HUD, then far away.
+for _,f in ipairs(L.frames) do
+    function f:GetWidth() return self.width end
+    function f:GetHeight() return self.height end
+end
+cmd("edit")
+press("Calls")
+press("Placement")
+press("Snap to grid")
+press("Snap to panels")
+for _,scale in ipairs({1,1.2,.8}) do
+    L.draft.scale=scale
+    L.draft.x,L.draft.y=-137,217
+    L.refresh()
+    local function drop(x,y)
+        calls.cx,calls.top=x,y
+        calls.scripts.OnDragStart()
+        assert(L.guide:IsShown())
+        calls.scripts.OnUpdate(calls)
+        calls.scripts.OnDragStop()
+        assert(not L.guide:IsShown() and not calls.scripts.OnUpdate)
+    end
+    drop(188,214)
+    assert(L.draft.callX==183 and L.draft.callY==217)
+    drop(301,-71)
+    assert(math.abs(L.draft.callX*scale/32-math.floor(301*scale/32+.5))<.001)
+    assert(math.abs(L.draft.callY*scale/32-math.floor(-71*scale/32+.5))<.001)
+end
+press("Cancel")
+assert(not cfg.snapGrid and not cfg.snapPanels)
+cmd("edit")
+press("Snap to panels")
+press("Save")
+cmd("edit")
+assert(L.draft.snapPanels and not L.draft.snapGrid)
+press("Snap to panels")
+press("Save")
 P.speakPlayer,P.speakCall=speak,game
 cfg.playerVoice=nil
 return press

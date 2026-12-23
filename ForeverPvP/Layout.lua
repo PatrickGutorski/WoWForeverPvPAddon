@@ -5,7 +5,8 @@ P.layout=L
 
 -- Layout drafts contain only these account settings. Combat, tracking, audio and
 -- other settings always use the saved table, even while a sample is on screen.
-local keys={"scale","hidden","bgView","showReputation","x","y",
+local gridStep=32
+local keys={"snapGrid","snapPanels","scale","hidden","bgView","showReputation","x","y",
     "showAnnouncements","separateAnnouncements","callX","callY",
     "nearby","worldFree","worldX","worldY","worldRows","onlyKos"}
 local panels={
@@ -89,8 +90,8 @@ local function drawGrid()
     local ui=L.grid.ui
     ui:begin()
     local w,h=UIParent:GetWidth(),UIParent:GetHeight()
-    for x=w/2%32,w,32 do ui:art("Strip",x,0,1,h,"sub",0,.14) end
-    for y=h/2%32,h,32 do ui:art("Strip",0,y,w,1,"sub",0,.14) end
+    for x=w/2%gridStep,w,gridStep do ui:art("Strip",x,0,1,h,"sub",0,.14) end
+    for y=h/2%gridStep,h,gridStep do ui:art("Strip",0,y,w,1,"sub",0,.14) end
     ui:art("Strip",w/2,0,1,h,"mint",1,.6)
     ui:art("Strip",0,h/2,w,1,"mint",1,.6)
     ui:finish()
@@ -227,8 +228,15 @@ local function controls()
             picker(450,L.state,function(delta) L.state=states[(stateIndex[L.state]-1+delta)%#states+1] end)
         else ui:label(18,450,300,29,"Objectives",13,"sub","CENTER") end
     end
-    ui:button(14,495,150,34,"Cancel",function() L.close(false) end)
-    ui:button(172,495,150,34,"Save",function() L.close(true) end,true)
+    ui:button(14,490,150,30,"Snap to grid",change(function()
+        cfg.snapGrid=not cfg.snapGrid
+        if cfg.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
+    end),cfg.snapGrid).tip="Align the top center to the grid when you drop a panel."
+    ui:button(172,490,150,30,"Snap to panels",change(function()
+        cfg.snapPanels=not cfg.snapPanels
+    end),cfg.snapPanels).tip="Align nearby edges and centers. Panel alignment takes priority over grid lines."
+    ui:button(14,535,150,34,"Cancel",function() L.close(false) end)
+    ui:button(172,535,150,34,"Save",function() L.close(true) end,true)
     ui:finish()
 end
 
@@ -246,6 +254,61 @@ function L.refresh()
     controls()
 end
 
+-- Work in panel coordinates. All three samples share the same scale.
+local function align(center,size,other,span,limit,fallback)
+    local best=fallback
+    local function consider(target)
+        local distance=math.abs(target-center)
+        if distance<=limit then best,limit=target,distance end
+    end
+    consider(other)
+    for _,sign in ipairs({-1,1}) do
+        local edge=other+sign*span/2
+        consider(edge-size/2)
+        consider(edge+size/2)
+    end
+    return best
+end
+
+local function destination(f)
+    local x,y=L.coordinates(f)
+    local cfg=L.draft
+    if not (cfg.snapGrid or cfg.snapPanels) then return x,y end
+    local scale=f:GetScale()
+    local w,h=f:GetWidth(),f:GetHeight()
+    local sx,sy=x,y
+    if cfg.snapGrid then
+        local step=gridStep/scale
+        sx=math.floor(x/step+.5)*step
+        sy=math.floor(y/step+.5)*step
+    end
+    -- Only one independent companion is visible in each scene. Attached
+    -- enemies already follow the HUD and must never attract their parent.
+    if cfg.snapPanels then
+        local limit=10/scale
+        for i,other in ipairs(L.frames) do
+            if other~=f and other:IsShown() and free(i) then
+                local ox,oy=L.coordinates(other)
+                local ow,oh=other:GetWidth(),other:GetHeight()
+                if math.abs(x-ox)<=(w+ow)/2+limit and math.abs(y-h/2-oy+oh/2)<=(h+oh)/2+limit then
+                    sx=align(x,w,ox,ow,limit,sx)
+                    sy=align(y-h/2,h,oy-oh/2,oh,limit,sy-h/2)+h/2
+                end
+            end
+        end
+    end
+    local right=math.max(0,(UIParent:GetWidth()/scale-w)/2)
+    local top=UIParent:GetHeight()/(2*scale)
+    return math.max(-right,math.min(right,sx)),math.min(top,math.max(h-top,sy))
+end
+
+local function guide(f)
+    local x,y=destination(f)
+    local frame=L.guide
+    frame:ClearAllPoints()
+    frame:SetPoint("TOP",UIParent,"CENTER",x,y)
+end
+
 local function mover(f,i)
     f.ui=P.UI.canvas(f,true)
     f.ui.readOnly=true
@@ -260,13 +323,31 @@ local function mover(f,i)
         if not free(i) then return end
         f:StartMoving()
         L.moving=i
+        if L.draft.snapGrid or L.draft.snapPanels then
+            local w,h=f:GetWidth(),f:GetHeight()
+            local frame=L.guide
+            frame:SetScale(f:GetScale())
+            frame:SetSize(w,h)
+            local ui=frame.ui
+            ui:begin()
+            ui:art("Strip",0,0,w,2,"mint")
+            ui:art("Strip",0,h-2,w,2,"mint")
+            ui:art("Strip",0,0,2,h,"mint")
+            ui:art("Strip",w-2,0,2,h,"mint")
+            ui:finish()
+            guide(f)
+            frame:Show()
+            f:SetScript("OnUpdate",guide)
+        end
     end)
     f:SetScript("OnDragStop",function()
         if L.moving~=i then return end
+        f:SetScript("OnUpdate",nil)
+        L.guide:Hide()
         L.moving=nil
         f:StopMovingOrSizing()
         local p=panels[i]
-        L.draft[p.x],L.draft[p.y]=L.coordinates(f)
+        L.draft[p.x],L.draft[p.y]=destination(f)
         L.refresh()
     end)
     f:Hide()
@@ -274,7 +355,7 @@ end
 
 function L.setup(panel,drawHUD,drawCalls,openTeams)
     L.drawHUD,L.drawCalls,L.openTeams=drawHUD,drawCalls,openTeams
-    local f=panel("ForeverPvPLayout",336,544)
+    local f=panel("ForeverPvPLayout",336,584)
     L.window=f
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetPoint("LEFT",24,0)
@@ -288,6 +369,10 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     L.grid:SetFrameStrata("HIGH")
     L.grid.ui=P.UI.canvas(L.grid,true)
     L.grid:Hide()
+    L.guide=CreateFrame("Frame",nil,UIParent)
+    L.guide:SetFrameStrata("FULLSCREEN")
+    L.guide.ui=P.UI.canvas(L.guide,true)
+    L.guide:Hide()
     L.frames={}
     for i=1,#panels do
         local sample=panel(nil,1,1)
@@ -317,15 +402,20 @@ function L.open(i)
     P.hud:Hide()
     P.announcementPanel:Hide()
     P.world.panel:Hide()
-    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/544,(UIParent:GetWidth()-16)/336))
-    if L.showGrid then drawGrid(); L.grid:Show() end
+    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/584,(UIParent:GetWidth()-16)/336))
+    if L.showGrid or L.draft.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
     L.window:Show()
     L.refresh()
 end
 
 function L.close(save,stayClosed)
     if not L.draft then return end
-    if L.moving then L.frames[L.moving]:StopMovingOrSizing(); L.moving=nil end
+    if L.moving then
+        L.frames[L.moving]:SetScript("OnUpdate",nil)
+        L.frames[L.moving]:StopMovingOrSizing()
+        L.guide:Hide()
+        L.moving=nil
+    end
     if save and not P.read(InCombatLockdown) then
         if L.draft.bgView~=P.cfg.bgView and P.d.live and not P.d.live.result then P.view=L.draft.bgView end
         copy(L.draft,P.cfg)

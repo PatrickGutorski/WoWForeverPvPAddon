@@ -66,6 +66,8 @@ Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. 
 
 Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the direction buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
 
+**Snap to grid** aligns the panel’s top center to the nearest grid intersection. **Snap to panels** aligns edges and centers within 10 UI units of a nearby separate panel. Enable both to prefer panel alignment and use the grid on the remaining axis. A mint outline shows where the panel will land. Direction buttons bypass snapping for fine adjustments.
+
 **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
 
 ### Battleground views
