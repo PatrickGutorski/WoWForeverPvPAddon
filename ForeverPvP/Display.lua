@@ -661,9 +661,9 @@ local mapFilter,gear
 local G={}
 G.tools={name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export","Diagnostics"}}
 G.settingsGroups={
-    {name="Battle HUD",panel=1,banner="Basin",icon="Overview",tabs={"Battle HUD"},note="Choose what appears on your HUD and where it is visible."},
-    {name="Battle Alerts",panel=2,banner="Watch",icon="Call",tabs={"Panel","Ping sounds"}},
-    {name="Threat Tracker",panel=3,banner="Pines",icon="Field",tabs={"Panel","Tracking","Enemy alerts"}},
+    {name="Battle HUD",panel=1,banner="Basin",icon=UI.panelIcons[1],tabs={"Battle HUD"},note="Choose what appears on your HUD and where it is visible."},
+    {name="Battle Alerts",panel=2,banner="Watch",icon=UI.panelIcons[2],tabs={"Panel","Ping sounds"}},
+    {name="Threat Tracker",panel=3,banner="Pines",icon=UI.panelIcons[3],tabs={"Panel","Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
     G.tools,
 }
@@ -1686,7 +1686,8 @@ function G.panelSettings(group)
     end
     local enabled=({not cfg.hidden,cfg.showAnnouncements~=false,cfg.nearby~=false})[i]
     c:card(X,124,480,322)
-    c:label(X+20,139,440,24,"PANEL",12,"mint")
+    c:icon(group.icon,X+20,143,16,"mint")
+    c:label(X+46,139,414,24,"PANEL",12,"mint")
     switch(X+20,170,440,"Enable "..group.name,enabled,function()
         if i==1 then cfg.hidden=enabled
         elseif i==2 then cfg.showAnnouncements=not enabled
@@ -1766,10 +1767,10 @@ local function settings()
     elseif tab=="Ping sounds" then
         G.pingControls()
         options={
-            {"Call","Player calls","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
+            {UI.panelIcons[2],"Player calls","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
             {"Maps","Game objective updates","Ping for assaults, captures, defenses and flag updates.",P.cfg.gamePing and "On" or "Off",function() P.cfg.gamePing=not P.cfg.gamePing end},
-            {"Call","Ping sound","Mute or unmute alert pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
-            {"Call","Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
+            {UI.panelIcons[2],"Ping sound","Mute or unmute alert pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
+            {UI.panelIcons[2],"Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
         }
     elseif tab=="Gear preferences" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do

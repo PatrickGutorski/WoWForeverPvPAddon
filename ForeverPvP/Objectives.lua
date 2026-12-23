@@ -1210,7 +1210,7 @@ function O.announcementHeader(c,y,compact)
     local x=compact and 8 or 18
     c:card(compact and 0 or 12,y,compact and O.announcementWidth or innerWidth,height,"raised",-4)
     local muted=P.announcementsMuted()
-    c:icon("Call",x,y+(height-14)/2,14,muted and "dim" or "mint")
+    c:icon(P.UI.panelIcons[2],x,y+(height-14)/2,14,muted and "dim" or "mint")
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
     c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Battle Alerts",12,"sub")
     if not c.readOnly then

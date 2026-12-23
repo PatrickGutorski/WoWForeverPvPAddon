@@ -301,7 +301,7 @@ local function controls()
         local x=16+(n-1)*121
         local selected=n==i
         ui:card(x,147,116,34,selected and "mint" or "raised")
-        ui:icon(({"Overview","Call","Battle"})[n],x+13,157,14,selected and "bg" or "sub")
+        ui:icon(P.UI.panelIcons[n],x+13,157,14,selected and "bg" or "sub")
         ui:label(x+33,147,79,34,panel.name,13,selected and "bg" or "text","CENTER")
         ui:hit(x,147,116,34,change(function() selectPanel(n) end))
     end

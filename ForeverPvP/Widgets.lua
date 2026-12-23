@@ -1,6 +1,7 @@
 local name,P=...
 local UI={}
 P.UI=UI
+UI.panelIcons={"BattleHUD","BattleAlerts","ThreatTracker"}
 local media="Interface\\AddOns\\"..name.."\\Media\\"
 local read=P.read
 local items=C_Item or {}

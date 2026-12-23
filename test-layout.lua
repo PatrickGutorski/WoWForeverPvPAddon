@@ -43,6 +43,15 @@ open("Reputation bar")
 open("Edit Battle HUD")
 assert(L.window:IsShown() and not P.window:IsShown() and not P.hud:IsShown())
 assert(has(L.window,"Battle") and has(L.window,"Alerts") and has(L.window,"Threats"))
+for _,icon in ipairs({"BattleHUD","BattleAlerts","ThreatTracker"}) do
+    for _,frame in ipairs({P.window,L.window}) do
+        local found=false
+        for _,texture in ipairs(frame.ui.pools.tex) do
+            if texture.visible and texture.texturePath:find(icon..".tga",1,true) then found=true end
+        end
+        assert(found,"Missing panel icon "..icon)
+    end
+end
 press("Grid")
 assert(L.grid:IsShown())
 assert(not has(L.window,"Reputation") and not has(L.window,"Visibility"))
