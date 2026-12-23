@@ -151,7 +151,7 @@ end
 local bannerHeight,stripHeight=74,20
 local stripY=bannerHeight-stripHeight
 local function strip(c,y,divider,color)
-    c:art("Strip",0,y,O.hudWidth,stripHeight,color,-4,color=="bg" and .87 or .94)
+    c:art("Strip",0,y,O.hudWidth,stripHeight,color,-4,color=="bg" and .87 or 1)
     c:art("Tile",divider,y+3,1,14,"track",-2)
 end
 local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
@@ -184,10 +184,11 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
 end
 -- Indexed by the character's home faction (0 Horde, 1 Alliance).
 local reputationIDs=P.reputationIDs
-local function progressBar(c,x,y,width,progress,amount,fill)
-    c:bar(x,y,width,16,progress,fill or "84622f",.78)
-    c:label(x+8,y,width-76,16,amount,11,"white","LEFT",true)
-    c:label(x+width-68,y,60,16,fmt("%.1f%%",progress*100),11,"white","RIGHT",true)
+local function progressBar(c,x,y,width,progress,amount,fill,height)
+    height=height or 16
+    c:bar(x,y,width,height,progress,fill or "84622f",.78)
+    c:label(x+8,y,width-76,height,amount,11,"white","LEFT",true)
+    c:label(x+width-68,y,60,height,fmt("%.1f%%",progress*100),11,"white","RIGHT",true)
 end
 local function reputation(scene)
     local name,tier,low,high,current=P.reputationInfo(scene)
@@ -212,8 +213,8 @@ local function reputationBar(c,m,y,elapsed)
     else name,_,progress,standing,amount=reputation(scenic(m.map)) end
     if not name then return y end
     local divider=O.hudWidth-118
-    strip(c,y,divider,"nav")
-    progressBar(c,12,y+2,divider-24,progress,amount or "Maximum standing","674b99")
+    strip(c,y,divider,"card")
+    progressBar(c,12,y+3,divider-24,progress,amount or "Maximum standing","674b99",14)
     c:hit(12,y,divider-24,stripHeight,nil,name.." • "..standing)
     local gain=c.readOnly and 275 or m.repGained
     local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)

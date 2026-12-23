@@ -1617,7 +1617,7 @@ end
 toggleRep()
 assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==170 and shown("Battle Alerts"))
 checkBanner(74)
-assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-56)
+assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-57)
 local repHit
 for _,h in ipairs(P.hud.ui.pools.hits) do
     if h.visible and type(h.tip)=="string" and h.tip:find(rep.name,1,true) then repHit=h end
@@ -1637,7 +1637,7 @@ assert(factionID==889 and shown("Maximum standing") and not shown("Exalted"))
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
-    if w==226 then assert(x==12 and y==56 and h==16 and trackAlpha==.78); colors[color]=true end
+    if w==226 then assert(x==12 and y==57 and h==14 and trackAlpha==.78); colors[color]=true end
     return originalBar(self,x,y,w,h,progress,color,trackAlpha)
 end
 rep.nextReactionThreshold=21000
