@@ -28,10 +28,9 @@ local function open(tip)
     error("Missing settings shortcut "..tip)
 end
 local live,practice,count,activeView=P.d.live,P.preview,#P.d.matches,P.view
-local speak,game=P.speakPlayer,P.speakCall
-P.speakPlayer=function() error("Unexpected sample audio") end
-P.speakCall=P.speakPlayer
-cfg.playerVoice=true
+local ping=P.ping
+P.ping=function() error("Unexpected sample audio") end
+cfg.playerPing=true
 open("Edit Gameplay HUD")
 assert(L.window:IsShown() and not P.window:IsShown() and not P.hud:IsShown())
 press("Grid")
@@ -216,6 +215,6 @@ press("Battlegrounds")
 press("Save")
 assert(L.enabled(1,"party") and not L.enabled(2,"pvp") and L.enabled(3,"raid"))
 cfg.visibility=nil
-P.speakPlayer,P.speakCall=speak,game
-cfg.playerVoice=nil
+P.ping=ping
+cfg.playerPing=nil
 return press

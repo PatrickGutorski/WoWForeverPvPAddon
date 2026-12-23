@@ -6,8 +6,7 @@
 Engine.lua
 Rewards.lua
 Widgets.lua
-VoiceClips.lua
-Voice.lua
+Pings.lua
 Objectives.lua
 Analytics.lua
 WorldPvP.lua

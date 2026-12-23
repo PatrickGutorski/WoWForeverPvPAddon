@@ -1,4 +1,0 @@
-Synthetic English speech generated for Forever PvP using Kokoro-82M v1.0, Michael (am_michael) and Heart (af_heart). Clips were trimmed and level adjusted.
-Model (Apache-2.0) https://huggingface.co/hexgrad/Kokoro-82M
-ONNX model and voice styles https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
-The addon distributes generated recordings only. Earlier versions used Flite and CMU ARCTIC. Their notices are retained for those recordings.

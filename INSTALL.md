@@ -18,7 +18,7 @@ Forever PvP targets World of Warcraft Forever 1.60.1.
 5. Restart the client. At character selection, select **AddOns** and enable **Forever PvP**.
 6. Log in and click the crossed-swords minimap icon. Use `/fpvp minimap` to restore the icon if needed.
 
-Copy the entire addon folder, including voice and media files. Development files such as `design`, `previews`, and `test.lua` are not required. No other addon is required.
+Copy the entire addon folder, including all media files. Development files such as `design`, `previews`, and `test.lua` are not required. No other addon is required.
 
 ## Updating and saved data
 
@@ -30,7 +30,7 @@ Updates from version 0.3.49 onward can use `/reload` after replacing the files. 
 
 - **Addon not listed:** check the manifest path above. Do not copy the whole GitHub project folder into AddOns or nest one `ForeverPvP` folder inside another. Restart the client after correcting the layout.
 - **Journal icon missing:** enter `/fpvp minimap` to show the icon and restore its default position.
-- **Voice previews are silent:** check the client's game audio settings and the addon's voice volume settings. Keep all downloaded voice assets in place.
+- **Silent pings:** Check Sound Effects in the game and Ping volume under Settings → Audio.
 - **Wrong client version:** this project targets Forever 1.60.1; compatibility with other WoW clients is not established.
 
 See the [README](README.md) for gameplay controls and feature details.

@@ -1801,158 +1801,50 @@ do
     end
     click("Audio")
     do
-        local oldSound,oldAfter=PlaySoundFile,C_Timer.After
+        local oldSound=PlaySoundFile
         local played={}
         PlaySoundFile=function(path,channel)
-            assert(channel=="SFX")
-            played[#played+1]=path:match("Voices\\(.*)%.wav$")
+            assert(channel=="SFX" and path:find("Media\\Pings\\",1,true))
+            played[#played+1]=path:match("([^\\]+)$")
+            return true
         end
-        C_Timer.After=function(_,fn) fn() end
         local function press(title)
             local label=buttons[title]
             click(nil,label.x-58,label.y+4)
         end
-        assert(not P.cfg.playerVoice and not P.cfg.gameVoice)
-        local savedCVar,savedPrint=C_CVar,print
-        local notice
-        C_CVar={GetCVar=function(key) if key=="Sound_EnableAllSound" then return "0" end end}
-        print=function(msg) notice=msg end
-        press("Play sample")
-        C_CVar,print=savedCVar,savedPrint
-        assert(#played==0 and notice:find("Game sound is disabled",1,true))
-        press("Play sample")
-        press("Voice"); press("Play sample")
-        assert(played[1]=="Male\\sample" and played[2]=="Female\\sample")
+        local cfg=P.cfg
+        assert(P.announcementsMuted())
+        cfg.playerVoice,cfg.gameVoice,cfg.voiceVolume=true,false,50
+        cfg.mutedVoiceLines={obsolete=true}
+        P.initPings()
+        assert(cfg.playerPing and not cfg.gamePing and cfg.pingVolume==50 and not cfg.mutedVoiceLines)
+        P.refresh()
         local m={map="Arathi Basin",opening=true,events={}}
         P.d.live=m
         P.objectives.report(m,"ST 3 incoming","Scout")
         P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
+        assert(#played==1 and played[1]=="50.ogg")
+        press("Game objective updates")
+        for i=1,2 do P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_NEUTRAL","The battle has begun!") end
         assert(#played==2)
-        press("Player announcements")
-        P.objectives.report(m,"ST 3 incoming","Scout")
-        P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
-        assert(#played==3 and played[3]=="Female\\stables3incoming")
-        press("Player announcements"); press("Game objective updates")
-        P.objectives.report(m,"ST 3 incoming","Scout")
-        P.objectives.message(m,"CHAT_MSG_BG_SYSTEM_HORDE","Stables is under attack!")
-        assert(#played==4 and played[4]=="Female\\stablesunderattack")
-        P.speakCall(m,"gameVoice","Stables","under attack")
-        assert(#played==5 and played[5]=="Female\\stablesunderattack")
-        P.cfg.playerVoice=true
-        P.speakPlayer(m,"Stables","3 incoming")
-        P.speakCall(m,"gameVoice","Stables","under attack")
-        P.view=2
-        assert(#played==7 and played[6]=="Female\\stables3incoming" and played[7]=="Female\\stablesunderattack")
-        P.render()
-        assert(#played==7)
-        local function audioIcon(panel,tip)
-            for _,hit in ipairs(panel.ui.pools.hits) do
-                if hit.visible and hit.tip==tip then hit.action(); return end
-            end
-            error("Missing "..tip)
+        press("Ping sound")
+        P.objectives.report(m,"Farm 3 incoming","Scout")
+        assert(#played==2 and P.announcementsMuted())
+        press("Ping sound")
+        local slider=P.window.pingSlider
+        for _,n in ipairs({25,50,75,100}) do
+            slider.scripts.OnValueChanged(slider,n)
+            press("Play ping")
+            assert(played[#played]==n..(n==100 and ".wav" or ".ogg"))
         end
-        audioIcon(P.hud,"Mute announcements")
-        assert(P.announcementsMuted() and P.objectives.report(P.d.live,"ST 3 incoming","Scout"))
-        P.render()
-        assert(#played==7 and shown("3 incoming"))
-        audioIcon(P.hud,"Unmute announcements")
-        assert(not P.announcementsMuted() and P.cfg.playerVoice and P.cfg.gameVoice)
-        cmd("live")
-        local wsg={map="Warsong Gulch",team=1}
-        P.d.live=wsg
-        assert(P.objectives.report(wsg,"EFC out our Tun","Scout"))
-        assert(played[8]=="Female\\efcoutourtun")
-        P.cfg.femaleVoice=false
-        assert(P.objectives.report(wsg,"FC up our Ramp","Scout"))
-        assert(played[9]=="Male\\fcupourramp")
-        assert(P.objectives.report(wsg,"EFC from their tunnel","Scout"))
-        assert(played[10]=="Male\\efc" and played[11]=="Male\\from" and played[12]=="Male\\their" and played[13]=="Male\\tunnel")
-        local mute="Pines|Alliance flag|Tunnel"
-        P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
-        P.cfg.mutedVoiceLines[mute]=true
-        assert(P.objectives.report(wsg,"EFC out our Tun","Scout") and #played==13)
-        press("Ping only")
-        assert(P.cfg.pingOnly)
-        press("Play sample")
-        assert(played[14]=="ping")
-        assert(P.objectives.report(wsg,"EFC out our Tun","Scout") and #played==14)
-        assert(P.objectives.report(wsg,"FC up our Ramp","Scout") and played[15]=="ping")
-        for i=1,2 do P.objectives.message(wsg,"CHAT_MSG_BG_SYSTEM_NEUTRAL","The battle has begun!") end
-        assert(#played==16 and played[16]=="ping")
-        P.cfg.voiceVolume=0
-        assert(P.objectives.report(wsg,"FC mid","Scout") and #played==16)
-        P.cfg.voiceVolume=100
-        press("Ping only")
-        assert(not P.cfg.pingOnly)
-        P.cfg.mutedVoiceLines[mute]=nil
-        P.cfg.femaleVoice=true
-        P.d.live=nil
-        P.cfg.playerVoice=false
-        press("Game objective updates"); press("Voice")
-        local slider=P.window.voiceSlider
-        local path
-        PlaySoundFile=function(file) path=file; return true end
-        slider.scripts.OnValueChanged(slider,50)
-        press("Ping only")
-        press("Play sample")
-        assert(path:find("50\\ping.ogg",1,true))
-        press("Ping only")
-        press("Play sample")
-        assert(path:find("50\\Male\\sample.ogg",1,true))
-        local function selectButton(title)
-            local label=buttons[title]
-            click(nil,label.x,label.y)
-        end
-        selectButton("Voice lines")
-        selectButton("Arathi Basin")
-        assert(not slider:IsShown())
-        click("under attack")
-        assert(P.lineMuted("Basin","Stables","under attack"))
-        assert(not P.lineMuted("Basin","Farm","under attack"))
-        local function previewLine(label)
-            local row=buttons[label]
-            click(nil,row.x+300,row.y)
-        end
-        P.cfg.pingOnly=true
-        previewLine("under attack")
-        assert(P.cfg.pingOnly and path:find("50\\Male\\stablesunderattack.ogg",1,true))
-        P.cfg.pingOnly=false
-        path=nil
-        previewLine("under attack")
-        assert(path:find("50\\Male\\stablesunderattack.ogg",1,true))
-        assert(P.lineMuted("Basin","Stables","under attack") and not P.cfg.gameVoice)
-        P.cfg.gameVoice=true
-        P.d.live=m
-        path=nil
-        P.speakCall(m,"gameVoice","Stables","under attack")
-        assert(not path)
-        P.speakCall(m,"gameVoice","Farm","under attack")
-        assert(path:find("50\\Male\\farmunderattack.ogg",1,true))
-        click("under attack")
-        selectButton("Player calls")
-        click("3 incoming")
-        P.cfg.femaleVoice=true
-        previewLine("3 incoming")
-        assert(path:find("50\\Female\\stables3incoming.ogg",1,true))
-        assert(P.lineMuted("Basin","Stables","3 incoming") and not P.cfg.playerVoice)
-        P.cfg.femaleVoice=false
-        P.cfg.playerVoice=true
-        path=nil
-        P.speakPlayer(m,"Stables","3 incoming")
-        assert(not path)
-        click("3 incoming")
-        for _,map in ipairs({"Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
-            selectButton(map)
-            selectButton("Player calls")
-        end
-        selectButton("Voice audio")
         slider.scripts.OnValueChanged(slider,0)
-        P.speakCall(m,"gameVoice","Farm","under attack")
-        assert(not path)
-        slider.scripts.OnValueChanged(slider,100)
-        P.cfg.playerVoice,P.cfg.gameVoice=false,false
+        P.objectives.report(m,"Farm 3 incoming","Scout")
+        assert(#played==6)
+        P.toggleAnnouncementAudio()
+        assert(cfg.pingVolume==100)
+        cfg.playerPing,cfg.gamePing=false,false
         P.d.live=nil
-        PlaySoundFile,C_Timer.After=oldSound,oldAfter
+        PlaySoundFile=oldSound
     end
     click("HUD layout")
     click("Edit HUD")
@@ -2080,10 +1972,10 @@ do
     local emptyIcon=panel.ui.pools.hits[1]
     assert(emptyIcon.visible and emptyIcon.tip=="Unmute announcements")
     emptyIcon.action()
-    assert(P.cfg.pingOnly and not P.announcementsMuted() and emptyIcon.tip=="Mute announcements")
+    assert(P.cfg.playerPing and P.cfg.gamePing and not P.announcementsMuted() and emptyIcon.tip=="Mute announcements")
     emptyIcon.action()
     assert(P.announcementsMuted())
-    P.cfg.playerVoice,P.cfg.gameVoice,P.cfg.pingOnly,P.cfg.announcementsMuted=false,false,false,false
+    P.cfg.playerPing,P.cfg.gamePing,P.cfg.announcementsMuted=false,false,false
     event("CHAT_MSG_SYSTEM","A duel has begun.")
     P.render()
     assert(panel.ui.pools.text.used==1)

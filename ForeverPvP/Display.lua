@@ -661,12 +661,12 @@ local mapFilter,gear
 local G={}
 G.settingsGroups={
     {name="HUD layout",banner="Basin",icon="Settings",tabs={"HUD layout","Visibility"}},
-    {name="Audio",banner="Watch",icon="Call",tabs={"Voice audio","Voice lines"}},
+    {name="Audio",banner="Watch",icon="Call",tabs={"Announcement pings"},note="Choose which battleground updates play a short ping."},
     {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
     {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export"},note="Manage your session and copy match data."},
 }
-local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1],voiceMap="Basin",voiceNode=1}
+local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1]}
 function G.settingsTab()
     return view.settings.selected or view.settings.tabs[1]
 end
@@ -1630,15 +1630,15 @@ local function logs()
         entry(y,"Field",e.kind.."   •   "..e.zone,stamp(e.at).."   "..(e.detail or ""),e.x and e.y and fmt("%.1f, %.1f",100*e.x,100*e.y) or "","blue",nil,e.detail)
     end,"Honor gains, duels and unattributed deaths will appear here.")
 end
-function G.voiceControls()
+function G.pingControls()
     local f=P.window
-    local slider=f.voiceSlider
+    local slider=f.pingSlider
     if not slider then
         slider=CreateFrame("Slider",nil,f.body)
-        f.voiceSlider=slider
+        f.pingSlider=slider
         slider:SetOrientation("HORIZONTAL")
         slider:SetSize(380,24)
-        slider:SetPoint("TOPLEFT",X+225,-460)
+        slider:SetPoint("TOPLEFT",X+225,-350)
         slider:SetMinMaxValues(0,100)
         slider:SetValueStep(25)
         slider:SetObeyStepOnDrag(true)
@@ -1650,80 +1650,15 @@ function G.voiceControls()
         slider:SetThumbTexture(thumb)
         slider:SetScript("OnValueChanged",function(self,v)
             local level=math.floor(v/25+.5)*25
-            P.cfg.voiceVolume=level
+            P.cfg.pingVolume=level
             self.caption:SetText(level.."%")
         end)
     end
-    c:card(X,450,W,45)
-    c:label(X+16,450,205,45,"Announcement volume",14)
-    slider.caption=c:label(X+W-95,450,75,45,(P.cfg.voiceVolume or 100).."%",14,"mint","RIGHT")
-    slider:SetValue(P.cfg.voiceVolume or 100)
+    c:card(X,340,W,45)
+    c:label(X+16,340,205,45,"Ping volume",14)
+    slider.caption=c:label(X+W-95,340,75,45,(P.cfg.pingVolume or 100).."%",14,"mint","RIGHT")
+    slider:SetValue(P.cfg.pingVolume or 100)
     slider:Show()
-end
-
-function G.voiceLines(scene)
-    local names=O.voiceObjectives(scene)
-    local name=names[view.voiceNode]
-    local function refreshLines()
-        offset=0
-        P.refresh()
-    end
-    for i,map in ipairs({"Basin","Frost","Pines","Isles"}) do
-        local x,w=grid(i-1,4)
-        c:button(x,120,w,32,mapNames[map],function()
-            if scene==map then return end
-            view.voiceMap,view.voiceNode,view.voicePlayer=map,1,false
-            refreshLines()
-        end,scene==map)
-    end
-    for i,title in ipairs(names) do
-        c:button(X,162+(i-1)*28,204,26,title,function()
-            view.voiceNode=i
-            if title=="Flags reset" then view.voicePlayer=false end
-            refreshLines()
-        end,i==view.voiceNode)
-    end
-    local left=X+218
-    local column=(W-218)/2
-    local player=view.voicePlayer
-    c:button(left,162,column-6,32,"Game updates",function() view.voicePlayer=false; refreshLines() end,not player)
-    if name~="Flags reset" then
-        c:button(left+column,162,column-6,32,"Player calls",function() view.voicePlayer=true; refreshLines() end,player)
-    end
-    local lines
-    if player then
-        lines={"Clear","Help","On my way","Attack","Incoming"}
-        for n=1,10 do lines[#lines+1]=n.." incoming" end
-        lines[#lines+1]="five plus incoming"
-        for n=1,5 do lines[#lines+1]=n.." defenders" end
-        lines[#lines+1]="5+ defenders"
-        lines[#lines+1]="Defenders"
-        if scene=="Pines" then
-            for _,route in ipairs(P.routeLines) do lines[#lines+1]=route end
-        end
-    elseif name=="Flags reset" then lines={"Flags reset"}
-    elseif name:find("flag") then lines={"picked up","returned","dropped","captured"}
-    elseif scene=="Frost" and view.voiceNode<=8 then lines={"under attack","defended","destroyed"}
-    else lines={"under attack","defended","Alliance control","Horde control"} end
-    local enabled=P.cfg[player and "playerVoice" or "gameVoice"]
-    c:label(left,198,W-218,28,enabled and "Choose which lines to hear." or "Voice is off for this category. You can still play samples.",12,"sub")
-    local labels={Incoming="Other incoming counts",Defenders="Other defender counts",["five plus incoming"]="5+ incoming",["1 defenders"]="1 defender"}
-    list(#lines,230,31,2,function(i,y,col)
-        local line=lines[i]
-        local x=left+col*column
-        local muted=P.lineMuted(scene,name,line)
-        c:card(x,y,column-60,29)
-        c:label(x+7,y,148,29,labels[line] or line,12)
-        c:label(x+column-97,y,30,29,muted and "Off" or "On",12,muted and "sub" or "mint","RIGHT")
-        c:hit(x,y,column-60,29,function()
-            P.cfg.mutedVoiceLines=P.cfg.mutedVoiceLines or {}
-            P.cfg.mutedVoiceLines[scene.."|"..name.."|"..line]=not muted or nil
-            P.refresh()
-        end,line)
-        c:button(x+column-56,y,48,29,"Play",function()
-            P.previewVoiceLine(name,line)
-        end)
-    end)
 end
 
 function G.layoutSettings()
@@ -1810,7 +1745,6 @@ local function settings()
     end
     if tab=="Visibility" then return G.visibility() end
     if tab=="HUD layout" then return G.layoutSettings() end
-    if tab=="Voice lines" then return G.voiceLines(view.voiceMap) end
     local options={}
     if group.name=="World PvP" then
         options=P.world.settings(tab)
@@ -1822,15 +1756,13 @@ local function settings()
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
         }
-    elseif tab=="Voice audio" then
-        G.voiceControls()
+    elseif tab=="Announcement pings" then
+        G.pingControls()
         options={
-            {"Call","Player announcements","Play alerts for player calls in battleground chat.",P.cfg.playerVoice and "On" or "Off",function() P.cfg.playerVoice=not P.cfg.playerVoice end},
-            {"Maps","Game objective updates","Announce assaults, captures, defenses and flag updates.",P.cfg.gameVoice and "On" or "Off",function() P.cfg.gameVoice=not P.cfg.gameVoice end},
-            {"Call","Announcement sound","Mute or unmute all battleground alerts. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
-            {"Call","Ping only","Replace speech with a short ping for both enabled categories.",P.cfg.pingOnly and "On" or "Off",function() P.cfg.pingOnly=not P.cfg.pingOnly end},
-            {"Players","Voice",P.cfg.pingOnly and "Choose the voice for voice line previews." or "Choose the English voice for both categories.",P.cfg.femaleVoice and "Female" or "Male",function() P.cfg.femaleVoice=not P.cfg.femaleVoice end},
-            {"Call","Play sample",P.cfg.pingOnly and "Preview the announcement ping." or "Play a sample call for Stables.","Play",P.playVoiceSample},
+            {"Call","Player announcements","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
+            {"Maps","Game objective updates","Ping for assaults, captures, defenses and flag updates.",P.cfg.gamePing and "On" or "Off",function() P.cfg.gamePing=not P.cfg.gamePing end},
+            {"Call","Ping sound","Mute or unmute announcement pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
+            {"Call","Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
         }
     elseif tab=="Gear preferences" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
@@ -2444,7 +2376,7 @@ function P.refresh()
         P.world.edit,P.world.filter=nil,nil
     end
     if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
-    if P.window.voiceSlider then P.window.voiceSlider:Hide() end
+    if P.window.pingSlider then P.window.pingSlider:Hide() end
     displayed=source()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
@@ -2623,7 +2555,7 @@ function P.setup()
     end)
     local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
-    f.voiceSlider=false
+    f.pingSlider=false
     f.slotMenu=false
     f.classMenu=false
     f.periodMenu=false

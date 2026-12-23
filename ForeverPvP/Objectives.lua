@@ -36,12 +36,6 @@ local aliases={
         {"aid station","lazarett"},{"stormpike gy","friedhof der sturmlanzen"},{"stonehearth gy","steinbruchfriedhof"},
         {"snowfall","schneefall"},{"iceblood gy","eisblutfriedhof"},{"frostwolf gy","friedhof der frostwölfe"},{"relief hut","heilerhütte"}}
 }
-function O.voiceObjectives(scene)
-    local names={unpack(maps[scene])}
-    if scene=="Isles" then names[#names+1]="Center flag" end
-    if scene=="Pines" then names[#names+1]="Flags reset" end
-    return names
-end
 function O.scene(map)
     local s=map:lower()
     if s:find("alterac") then return "Frost" end
@@ -793,20 +787,17 @@ function O.message(m,event,text,summary)
         return
     end
     local duplicate=gameReport(m,text,summary,side,nil,action and name)==false
-    if not (duplicate and P.cfg.pingOnly) then
-        if name then P.speakCall(m,"gameVoice",name,action)
-        elseif P.cfg.pingOnly then P.speakCall(m,"gameVoice","Ping") end
-    end
+    if not duplicate then P.ping(m,"gamePing") end
     return true
 end
 function O.report(m,text,_,sampleAge)
-    if (not announcementsEnabled(m) and not P.cfg.playerVoice) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
+    if (not announcementsEnabled(m) and not P.cfg.playerPing) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
     if not names then return end
     local s=reportText(text)
     local function record(node,tag,tint)
-        if not sampleAge then P.speakPlayer(m,node.name,tag) end
+        if not sampleAge then P.ping(m,"playerPing") end
         addReport(m,{name=node.name,tag=tag,tint=tint or "gold",tip=text},sampleAge)
         return true
     end
