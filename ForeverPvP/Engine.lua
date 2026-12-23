@@ -235,8 +235,9 @@ end
 -- Absolute standing continues across tier changes. Keep the baseline on the
 -- live record so a UI reload or enabling the bar mid-match preserves it.
 local function trackReputation(m)
-    local _,_,_,_,standing=P.reputationInfo(P.objectives.scene(m.map))
-    if not standing then return end
+    local _,tier,_,_,standing=P.reputationInfo(P.objectives.scene(m.map))
+    -- Leave pre-Exalted gains intact, including during late scoreboard updates.
+    if not tier or tier>=8 or not standing then return end
     m.startRep=m.startRep or standing
     m.repGained=math.max(0,standing-m.startRep)
 end

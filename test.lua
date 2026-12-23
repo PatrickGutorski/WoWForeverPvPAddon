@@ -404,11 +404,14 @@ C_Reputation.standing.currentStanding=9100
 P.tick()
 assert(m.repGained==150 and shown("+150 rep"))
 checkReputationStrip("4,500")
+C_Reputation.standing.reaction=8
+C_Reputation.standing.currentStanding=42999
+P.tick()
+assert(m.repGained==150 and not shown("+150 rep") and not shown("Maximum standing"))
 assert(P.analytics.summary(5).byMap[m.map].repGained==150)
 P.cfg.showReputation=false
 P.render()
 assert(not shown("+150 rep"))
-C_Reputation=nil
 do
     local stats=P.analytics.summary(5,{matches={m,{ended=now,map=m.map,wait=0}}})
     assert(stats.q==1 and stats.wait==75 and stats.byMap[m.map].q==1)
@@ -419,6 +422,8 @@ bg=false; P.tick()
 now=now+50; bg=true; P.tick()
 -- Both scoreboard APIs still return 19 from the previous match.
 assert(P.matchHonor(P.d.live)==0 and P.earned==19)
+assert(not P.d.live.startRep and not P.d.live.repGained)
+C_Reputation=nil
 row.honorGained=0
 event("UPDATE_BATTLEFIELD_SCORE")
 assert(P.d.live.honorGained==0)
@@ -679,7 +684,18 @@ do
             assert(dividers==4)
             assert(repFill=="674b99" and buttons["Standing 6"].rgb=="d6baff")
             assert(onCard("+150 rep") and buttons["+150 rep"].rgb=="d6baff")
+            local original=C_Reputation.GetFactionDataByID
+            C_Reputation.GetFactionDataByID=function(id)
+                if id==890 then return {name="Silverwing Sentinels",reaction=8,currentStanding=42999} end
+                return original(id)
+            end
+            P.refresh()
+            checkRewards(false)
+            assert(onCard("Standing 8") and not onCard("+150 rep"))
             openHistory()
+            assert(not onCard("+150 rep"))
+            C_Reputation.GetFactionDataByID=original
+            P.refresh()
             assert(onCard("+150 rep") and buttons["+150 rep"].rgb=="d6baff")
             P.cfg.showReputation=false
             P.nav[1].action()
@@ -1724,7 +1740,7 @@ P.view=1
 P.team=0
 rep.reaction=8; rep.nextReactionThreshold=rep.currentReactionThreshold
 P.render()
-assert(factionID==889 and shown("Maximum standing") and not shown("Exalted"))
+assert(factionID==889 and P.hud.h==149 and not shown("Maximum standing") and not shown("Exalted"))
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)

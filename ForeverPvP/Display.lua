@@ -217,10 +217,10 @@ local function reputationBar(c,m,y,elapsed)
     local name,_,progress,standing,amount
     if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000"
     else name,_,progress,standing,amount=reputation(scenic(m.map)) end
-    if not name then return y end
+    if not name or not amount then return y end
     local divider=O.hudWidth-118
     strip(c,y,divider,"card")
-    progressBar(c,12,y,divider-24,progress,amount or "Maximum standing",repFill,stripHeight,12)
+    progressBar(c,12,y,divider-24,progress,amount,repFill,stripHeight,12)
     c:hit(12,y,divider-24,stripHeight,nil,name.." • "..standing)
     local gain=c.readOnly and 275 or m.repGained
     local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
@@ -881,8 +881,26 @@ local function header(x,y,w,title,more,action)
         c:hit(x+w-103,y,103,25,action)
     end
 end
-local function repText(record)
-    if P.cfg.showReputation and record.repGained then return "+"..digits(record.repGained).." rep" end
+local function showRepGain(scene)
+    if not P.cfg.showReputation then return false end
+    -- A saved Exalted profile has a full bar and no next-tier amount.
+    if profile then
+        local _,_,progress,_,amount=profileRep(scene)
+        return not (progress==1 and not amount)
+    end
+    local _,tier=P.reputationInfo(scene)
+    return not tier or tier<8
+end
+local function repText(record,scene)
+    if record.repGained and showRepGain(scene) then return "+"..digits(record.repGained).." rep" end
+end
+local function periodRepText(summary)
+    if not P.cfg.showReputation then return end
+    local total
+    for map,stats in pairs(summary.byMap) do
+        if stats.repGained and showRepGain(scenic(map)) then total=(total or 0)+stats.repGained end
+    end
+    if total then return "+"..digits(total).." rep" end
 end
 -- Keep equal insets around the swords and result. Short sidebar rows
 -- place them side by side, while taller cards stack them.
@@ -920,7 +938,7 @@ local function battle(m,y,history)
     if history then
         c:label(X+310,y+5,220,22,combat(m),13,"sub")
         c:label(X+310,y+27,220,19,"Queue "..clock(m.wait and m.wait>0 and m.wait).."   •   "..signed(m.rp).." RP",12,"sub")
-        local gain=repText(m)
+        local gain=repText(m,scenic(m.map))
         if gain then
             c:label(X+552,y+5,116,22,statText("honorGained",digits(m.honorGained)).." honor",13,"sub","CENTER")
             c:label(X+552,y+27,116,19,gain,12,statColors.repGained,"CENTER")
@@ -931,9 +949,10 @@ local function battle(m,y,history)
         stat(308,68,"KB",m.killingBlows,statColors.killingBlows)
         stat(376,72,"HK",m.honorableKills,statColors.honorableKills)
         stat(448,74,"Deaths",m.deaths or m.observedDeaths,statColors.deaths)
-        local width=P.cfg.showReputation and 116 or 174
+        local showGain=showRepGain(scenic(m.map))
+        local width=showGain and 116 or 174
         stat(552,width,"Honor",digits(m.honorGained),statColors.honorGained)
-        if P.cfg.showReputation then
+        if showGain then
             stat(552+width,width,"Reputation",m.repGained and "+"..digits(m.repGained),statColors.repGained)
         end
         stat(900-width,width,"Rank points",signed(m.rp),"mint")
@@ -1200,7 +1219,7 @@ local function mapDetail()
     end
     c:label(X+W-290,161,284,30,periods[period],12,"sub","RIGHT")
     local a=A.summary(period,profile).byMap[map] or A.empty
-    local gain=repText(a)
+    local gain=repText(a,scene)
     if gain then
         c:label(X+W-216,106,200,30,gain,16,statColors.repGained,"RIGHT",true)
         c:label(X+W-216,86,200,20,"Reputation gained",12,"sub","RIGHT")
@@ -1616,7 +1635,7 @@ local function overview()
     end
     line(X+43,18,26,18,{{title,"text"},reward and {reward,"gold"}})
     line(X+16,45,21,13,{{progress,"gold"},estimate and {estimate,"sub"}})
-    local periodGain=repText(s)
+    local periodGain=periodRepText(s)
     line(X+16,68,22,12,{
         {digits(battles).." battles","sub"},{fmt("%.1f h timed",s.sec/3600),"sub"},
         {digits(s.h).." honor",statColors.honorGained},{signed(s.rp).." RP","sub"},
@@ -1677,7 +1696,7 @@ local function overview()
         end
         panel(x,346,w,68,"nav",-4)
         if rep then
-            local gain=repText(a)
+            local gain=repText(a,scene)
             c:label(x+11,360,w-(gain and 118 or 22),18,tier,12,statColors.repGained)
             if gain then c:label(x+w-107,360,96,18,gain,12,statColors.repGained,"RIGHT") end
             progressBar(c,x+11,380,w-22,rep,amount or "Maximum standing",repFill)
@@ -1768,7 +1787,7 @@ local function detail()
     c:art(scenic(m.map),X+W-320,82,320,96,"white",-4,.5)
     c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
     local left=28+resultBadge(X+14,96,43,m.result)
-    local gain=repText(m)
+    local gain=repText(m,scenic(m.map))
     if gain then c:label(X+370,93,138,26,gain,15,statColors.repGained,"RIGHT") end
     c:label(X+left,93,368-left,26,m.map,18,"text")
     c:label(X+left,119,514-left,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
