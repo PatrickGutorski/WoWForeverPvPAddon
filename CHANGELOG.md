@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.98
 
 - Removed the Players dashboard page and its repeat-player statistics. Match scoreboards and World PvP encounters remain available.
-- At login, remove old Field Log entries from all saved characters. Match history, World PvP encounters, balance changes and settings are preserved.
+- The addon now clears old Field Log entries for all characters at login. Match history, World PvP encounters, balance changes and settings are preserved.
 
 ## 0.3.97
 
