@@ -611,10 +611,17 @@ do
             assert(onCard("872 / 800"))
             assert(not onCard("+150 rep"))
             P.cfg.showReputation=true
+            local bar,repFill=P.UI.bar
+            function P.UI:bar(x,y,w,h,progress,color,alpha)
+                if y==380 and progress==.25 then repFill=color end
+                return bar(self,x,y,w,h,progress,color,alpha)
+            end
             P.refresh()
-            assert(onCard("+150 rep"))
+            P.UI.bar=bar
+            assert(repFill=="674b99" and buttons["Standing 6"].rgb=="d6baff")
+            assert(onCard("+150 rep") and buttons["+150 rep"].rgb=="d6baff")
             openHistory()
-            assert(onCard("+150 rep"))
+            assert(onCard("+150 rep") and buttons["+150 rep"].rgb=="d6baff")
             P.cfg.showReputation=false
             P.nav[1].action()
             assert(not onCard("+150 rep"))

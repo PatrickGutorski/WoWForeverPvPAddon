@@ -184,10 +184,11 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
 end
 -- Indexed by the character's home faction (0 Horde, 1 Alliance).
 local reputationIDs=P.reputationIDs
+local repFill="674b99"
 local function progressBar(c,x,y,width,progress,amount,fill,height,barHeight)
     height=height or 16
     barHeight=barHeight or height
-    c:bar(x,y+(height-barHeight)/2,width,barHeight,progress,fill or "84622f",.78)
+    c:bar(x,y+(height-barHeight)/2,width,barHeight,progress,fill,.78)
     c:label(x+8,y,width-76,height,amount,11,"white","LEFT",true)
     c:label(x+width-68,y,60,height,fmt("%.1f%%",progress*100),11,"white","RIGHT",true)
 end
@@ -215,14 +216,14 @@ local function reputationBar(c,m,y,elapsed)
     if not name then return y end
     local divider=O.hudWidth-118
     strip(c,y,divider,"card")
-    progressBar(c,12,y,divider-24,progress,amount or "Maximum standing","674b99",stripHeight,12)
+    progressBar(c,12,y,divider-24,progress,amount or "Maximum standing",repFill,stripHeight,12)
     c:hit(12,y,divider-24,stripHeight,nil,name.." • "..standing)
     local gain=c.readOnly and 275 or m.repGained
     local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
     local tip="Reputation gained in this battle"
     if rate then tip=tip.."|n"..digits(rate).." rep per hour" end
-    c:icon("Ranks",divider+10,y+3,14,"d6baff")
-    c:label(divider+30,y,O.hudWidth-divider-34,stripHeight,gain and "+"..digits(gain).." rep" or "—",12,"d6baff")
+    c:icon("Ranks",divider+10,y+3,14,statColors.repGained)
+    c:label(divider+30,y,O.hudWidth-divider-34,stripHeight,gain and "+"..digits(gain).." rep" or "—",12,statColors.repGained)
     c:hit(divider+1,y,O.hudWidth-divider-1,stripHeight,nil,tip)
     c:art("Tile",0,y+stripHeight,O.hudWidth,1,"track",-2)
     return y+stripHeight+1
@@ -888,7 +889,7 @@ local function battle(m,x,y,w)
     local gain=repText(m)
     c:label(x+48,y+1,w-(gain and 246 or 142),22,m.map,14,"text","LEFT",true)
     c:label(x+48,y+23,w-142,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
-    if gain then c:label(x+w-198,y+1,104,22,gain,12,"blue","RIGHT") end
+    if gain then c:label(x+w-198,y+1,104,22,gain,12,statColors.repGained,"RIGHT") end
     c:label(x+w-94,y+1,92,22,m.result,14,tint,"RIGHT")
     c:label(x+w-94,y+23,92,19,statText("honorGained",digits(m.honorGained)).." honor",12,"sub","RIGHT")
     c:hit(x,y,w,46,function() openMatch(m) end,"Open the full scoreboard and equipment")
@@ -1145,8 +1146,8 @@ local function mapDetail()
     c:art(scene,X,60,W,92,"white",-6)
     c:art("Strip",X,60,W,92,"bg",-5,.48)
     c:label(X+16,65,420,27,map,19,"text","LEFT",true)
-    c:label(X+16,93,420,21,(name or "Reputation unavailable")..(tier and "   •   "..tier or ""),13,"gold","LEFT",true)
-    if progress then progressBar(c,X+16,121,356,progress,amount or "Maximum standing") end
+    c:label(X+16,93,420,21,(name or "Reputation unavailable")..(tier and "   •   "..tier or ""),13,name and statColors.repGained or "sub","LEFT",true)
+    if progress then progressBar(c,X+16,121,356,progress,amount or "Maximum standing",repFill) end
     for i,t in ipairs({"Statistics","Match history"}) do
         link(X+(i-1)*133,161,124,t,gear.tab==i,function() choose("tab",i) end)
     end
@@ -1154,7 +1155,7 @@ local function mapDetail()
     local a=A.summary(period,profile).byMap[map] or A.empty
     local gain=repText(a)
     if gain then
-        c:label(X+W-216,106,200,30,gain,16,"blue","RIGHT",true)
+        c:label(X+W-216,106,200,30,gain,16,statColors.repGained,"RIGHT",true)
         c:label(X+W-216,86,200,20,"Reputation gained",12,"sub","RIGHT")
     end
     if gear.tab==2 then
@@ -1540,7 +1541,7 @@ local function overview()
     c:label(X+16,16,W-206,27,displayName(character(),profileKey or P.key),18,"text","LEFT",true)
     c:label(X+16,43,W-206,22,progress,13,"gold","LEFT",true)
     local periodGain=repText(s)
-    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..statText("honorGained",digits(s.h)).." honor   •   "..signed(s.rp).." RP"..(periodGain and "   •   "..periodGain or ""),12,"sub")
+    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..statText("honorGained",digits(s.h)).." honor   •   "..signed(s.rp).." RP"..(periodGain and "   •   "..statText("repGained",periodGain) or ""),12,"sub")
     c:hit(X,12,W-184,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
     local function panel(x,y,w,h,color,layer,alpha)
         c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
@@ -1600,9 +1601,9 @@ local function overview()
         panel(x,346,w,68,"nav",-4)
         if rep then
             local gain=repText(a)
-            c:label(x+11,360,w-(gain and 118 or 22),18,tier,12,"gold")
-            if gain then c:label(x+w-107,360,96,18,gain,12,"blue","RIGHT") end
-            progressBar(c,x+11,380,w-22,rep,amount or "Maximum standing")
+            c:label(x+11,360,w-(gain and 118 or 22),18,tier,12,statColors.repGained)
+            if gain then c:label(x+w-107,360,96,18,gain,12,statColors.repGained,"RIGHT") end
+            progressBar(c,x+11,380,w-22,rep,amount or "Maximum standing",repFill)
         else
             c:label(x,346,w,68,"Reputation unavailable",11,"sub","CENTER")
         end
@@ -1700,7 +1701,7 @@ local function detail()
     c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
     c:badge("Battle",X+14,97,46,resultColor(m.result))
     local gain=repText(m)
-    if gain then c:label(X+519,93,150,26,gain,15,"blue","RIGHT") end
+    if gain then c:label(X+519,93,150,26,gain,15,statColors.repGained,"RIGHT") end
     c:label(X+74,93,440,26,m.map.."   •   "..m.result,18,resultColor(m.result))
     c:label(X+74,119,440,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
     local totals=table.concat({combat(m),statText("damageDone",digits(m.damageDone)).." damage",
