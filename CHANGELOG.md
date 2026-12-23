@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.104
+
+- Edit HUD keeps Battle HUD, Battle Alerts and Threat Tracker visible together in every sample state.
+- Switching tabs preserves the selected map and state. Alerts follow your inline or separate placement setting. Gameplay visibility is unchanged.
+
 ## 0.3.103
 
 - Threat Tracker now stays visible in enabled areas with a zero count when no enemies are detected.
