@@ -18,7 +18,14 @@ for name,w,h,r in [('Card',256,128,12),('Strip',512,64,7),('Tile',64,64,10),('Di
         return 255,255,255,alpha(hypot(max(0,abs(x+.5-w/2)-w/2+r),max(0,abs(y+.5-h/2)-h/2+r))-r)
     tga(name,w,h,mask)
 # Stroke icons on a 24 unit grid. A triple represents a circle.
+# Four-way drag cursor with a dark outline for light backgrounds.
+def move_cursor(x,y):
+    a,b=sorted((abs(x-15.5),abs(y-15.5)))
+    d=min(max(a-1,b-12),max(a+b-14,10-b))
+    return (96,232,193,255) if d<=0 else (11,18,32,alpha(d-1))
+tga('MoveCursor',32,32,move_cursor)
 icons={
+'Linked':[[10,7,13,4,16,3,19,4,21,7,20,11,17,14],[14,17,11,20,8,21,5,20,3,17,4,13,7,10],[8,16,16,8]],
 'Play':[[6,3,21,12,6,21,6,3]],
 'BattleHUD':[[3,10,4,6,7,3,12,2,17,3,20,6,21,10,20,18,15,22,15,13,20,10,12,12,4,10,9,13,9,22,4,18,3,10],[12,2,12,7]],
 'BattleAlerts':[[3,17,5,14,6,8,8,5,12,4,16,5,18,8,19,14,21,17,3,17],[12,2,12,4],[10,20,12,21,14,20],[2,9,2.5,6,4,4],[22,9,21.5,6,20,4]],

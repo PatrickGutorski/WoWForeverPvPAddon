@@ -1207,6 +1207,7 @@ end
 O.announcementWidth=272
 O.announcementHeaderHeight=22
 function O.announcementHeader(c,y,compact)
+    if c.readOnly and not compact then c.inlineTop=y end
     local height=compact and O.announcementHeaderHeight or 28
     local x=compact and 8 or 18
     c:card(compact and 0 or 12,y,compact and O.announcementWidth or innerWidth,height,"raised",-4)

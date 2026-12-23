@@ -2175,12 +2175,16 @@ do
     P.nav[12].action()
     click("Panel")
     click("Enable Battle Alerts")
-    click("Separate")
+    click("Edit Battle Alerts")
+    press("Separate")
+    press("Save")
     assert(not P.announcementPanel:IsShown())
     fixture("ab")
     local function toggleCalls(setting)
         P.nav[12].action()
-        click(setting)
+        click("Edit Battle Alerts")
+        press(setting)
+        press("Save")
     end
     local panel=P.announcementPanel
     toggleUI()

@@ -1837,14 +1837,13 @@ function G.panelSettings(group)
         c:label(X+284,350,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
         c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
     elseif i==2 then
-        choices(240,"In battle",{{"Inline",false},{"Separate",true}},not not cfg.separateAnnouncements,"separateAnnouncements")
-        c:label(X+20,296,440,24,cfg.separateAnnouncements and "Move and resize calls independently in Edit HUD." or "Inline calls appear below objectives and share HUD size.",13,"sub")
-        c:label(X+20,330,440,24,"Outside battlegrounds, calls use a separate panel.",13,"sub")
+        c:label(X+20,239,440,28,"Alert placement",14)
+        c:label(X+20,272,440,24,"Choose Inline or Separate in Edit HUD.",13,"sub")
+        c:label(X+20,300,440,24,"Outside battlegrounds, alerts use a separate panel.",13,"sub")
     else
-        choices(240,"Placement",{{"Attached",false},{"Separate",true}},not not cfg.worldFree,"worldFree")
-        choices(298,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
-        switch(X+20,344,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
-        switch(X+20,392,440,"Hide when empty",cfg.worldHideEmpty,function() cfg.worldHideEmpty=not cfg.worldHideEmpty end)
+        choices(240,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
+        switch(X+20,292,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
+        switch(X+20,346,440,"Hide when empty",cfg.worldHideEmpty,function() cfg.worldHideEmpty=not cfg.worldHideEmpty end)
     end
     local right=X+496
     c:card(right,124,W-496,322)
@@ -1856,8 +1855,11 @@ function G.panelSettings(group)
     end
     c:card(X,462,W,90,"dark")
     c:label(X+20,476,620,28,"Position and size",16)
-    c:label(X+20,508,700,24,"Arrange sample panels in Edit HUD. Settings on this page apply immediately.",13,"sub")
-    c:button(X+W-194,486,174,40,"Edit position",function() L.open(i) end,true).tip="Edit "..group.name
+    local mode=({"Independent",cfg.separateAnnouncements and "Separate" or "Inline with Battle HUD",
+        cfg.worldFree and "Separate" or "Attached to Battle HUD"})[i]
+    local scale=L.scale(i==2 and not cfg.separateAnnouncements and 1 or i,cfg)
+    c:label(X+20,508,700,24,fmt("%s    •    Scale %.0f%%",mode,scale*100),13,"sub")
+    c:button(X+W-194,486,174,40,"Edit HUD",function() L.open(i) end,true).tip="Edit "..group.name
 end
 
 -- Store feedback by sound, since dashboard redraws reuse button frames.
