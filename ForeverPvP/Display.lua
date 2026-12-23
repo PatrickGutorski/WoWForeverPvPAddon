@@ -75,38 +75,59 @@ local function panel(name,w,h)
     bg:SetColorTexture(.043,.071,.125,.99)
     return f
 end
--- Anchor outside the content so locking never shifts rows or their click targets.
-local function addDragBar(f,canMove,xKey,yKey)
-    local bar=CreateFrame("Frame",nil,f)
-    f.dragBar=bar
-    f.dragging=false
-    bar:SetPoint("BOTTOMLEFT",f,"TOPLEFT")
-    bar:SetPoint("BOTTOMRIGHT",f,"TOPRIGHT")
-    bar:SetHeight(14)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    local bg=bar:CreateTexture(nil,"BACKGROUND")
+-- Draw a pushpin inside the header. Keep it separate from pooled row buttons
+-- so a redraw during a drag never reassigns the drag target.
+local function makePin(f,interactive)
+    local pin=CreateFrame(interactive and "Button" or "Frame",nil,f)
+    pin:SetSize(22,22)
+    local bg=pin:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(.08,.14,.22,.97)
-    local dots={}
-    for row=-1,1,2 do
-        for col=-2,2 do
-            local dot=bar:CreateTexture(nil,"ARTWORK")
-            dot:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\WheelDisc.tga")
-            dot:SetSize(3,3)
-            dot:SetPoint("CENTER",col*6,row*2.5)
-            dots[#dots+1]=dot
+    bg:SetColorTexture(.06,.10,.17,.9)
+    local parts={}
+    for i,shape in ipairs({{10,2,6},{6,6,2},{12,2,-1},{2,6,-5}}) do
+        local t=pin:CreateTexture(nil,"ARTWORK")
+        t:SetSize(shape[1],shape[2])
+        t:SetColorTexture(1,1,1,1)
+        parts[i]={texture=t,y=shape[3]}
+    end
+    local lastX,lastY,lastLock
+    function pin:place(key,x,y)
+        if not key then self:Hide(); return end
+        local locked=not not P.cfg[key]
+        if x==lastX and y==lastY and locked==lastLock then
+            self:Show()
+            return
         end
+        lastX,lastY,lastLock=x,y,locked
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT",x,-y)
+        local angle=locked and 0 or -math.pi/4
+        for _,part in ipairs(parts) do
+            local t=part.texture
+            t:ClearAllPoints()
+            t:SetPoint("CENTER",-part.y*math.sin(angle),part.y*math.cos(angle))
+            t:SetRotation(angle,.5,.5)
+            if locked then t:SetVertexColor(.38,.91,.76) else t:SetVertexColor(.85,.91,1) end
+        end
+        self:Show()
     end
-    local function tint(r,g,b)
-        for _,dot in ipairs(dots) do dot:SetVertexColor(r,g,b) end
+    f.pin=pin
+    return pin
+end
+local function addPin(f,key,available,xKey,yKey)
+    local pin=makePin(f,true)
+    pin:RegisterForDrag("LeftButton")
+    pin:RegisterForClicks("LeftButtonUp")
+    local function tooltip()
+        GameTooltip:SetOwner(pin,"ANCHOR_CURSOR")
+        GameTooltip:SetText(P.cfg[key] and "Unpin panel" or "Pin panel • Drag to move")
+        GameTooltip:Show()
     end
-    local function normal() tint(.68,.77,.88) end
-    normal()
-    bar:SetScript("OnEnter",function() tint(.38,.91,.76) end)
-    bar:SetScript("OnLeave",normal)
+    pin:SetScript("OnEnter",tooltip)
+    pin:SetScript("OnLeave",function() if GameTooltip:IsOwned(pin) then GameTooltip:Hide() end end)
+    f.dragging=false
     local function start()
-        if not canMove() or f.dragging then return end
+        if P.cfg[key] or not available() or f.dragging then return end
         if f==P.hud or f==P.world.panel then P.world.clearTargets() end
         f.dragging=true
         f:StartMoving()
@@ -122,20 +143,24 @@ local function addDragBar(f,canMove,xKey,yKey)
         f:ClearAllPoints()
         f:SetPoint("TOP",UIParent,"CENTER",x,y)
     end
-    for _,target in ipairs({f,bar}) do
+    for _,target in ipairs({f,pin}) do
         target:SetScript("OnDragStart",start)
         target:SetScript("OnDragStop",stop)
     end
-    bar:SetScript("OnHide",stop)
-    local enabled
-    function f:updateDragBar()
-        local movable=not not canMove()
-        if enabled==movable then return end
-        enabled=movable
-        self:SetClampRectInsets(0,0,movable and 14 or 0,0)
-        if movable then bar:Show() else stop(); bar:Hide() end
+    pin:SetScript("OnHide",stop)
+    pin:SetScript("OnClick",function()
+        if not available() then return end
+        stop()
+        P.cfg[key]=not P.cfg[key]
+        P.render()
+        if P.window:IsShown() then P.refresh() end
+        if GameTooltip:IsOwned(pin) then tooltip() end
+    end)
+    function f:updatePin(x,y)
+        local enabled=available()
+        if not enabled or P.cfg[key] then stop() end
+        pin:place(enabled and key,x,y)
     end
-    f:updateDragBar()
 end
 local function button(f,x,y,w,title,fn)
     local b=CreateFrame("Button",nil,f,"UIPanelButtonTemplate")
@@ -286,8 +311,8 @@ local function rankProgress(c,x,y,width,r)
 end
 local function rankHeader(c,d)
     c:label(12,3,84,24,"Rank "..val(P.rank),16)
-    local tip=rankProgress(c,98,7,O.hudWidth-141,P)
-    c:hit(10,3,O.hudWidth-53,24,nil,tip)
+    local tip=rankProgress(c,98,7,O.hudWidth-170,P)
+    c:hit(10,3,O.hudWidth-82,24,nil,tip)
     c:art("Strip",0,28,O.hudWidth,26,"card",-5,.48)
     c:icon("Honor",12,33,16,"gold")
     c:label(34,30,66,22,digits(d.honor),13,"gold")
@@ -485,6 +510,7 @@ local function nextView(current)
 end
 local function detachedAnnouncements()
     local f=P.announcementPanel
+    f:updatePin(O.announcementWidth-24,0)
     local m=P.preview or P.d.live
     if P.uiHidden or not P.cfg.separateAnnouncements or not m or (not P.preview and m.result) then
         f:Hide()
@@ -508,8 +534,6 @@ local function detachedAnnouncements()
     if height>0 then f:Show() else f:Hide() end
 end
 local function hud()
-    P.hud:updateDragBar()
-    P.announcementPanel:updateDragBar()
     detachedAnnouncements()
     local f,d=P.hud,P.d
     O.beginCalls()
@@ -534,6 +558,7 @@ local function hud()
     -- Folding only changes the content below the banner.
     local valley=live and scenic(title)=="Frost"
     local titleTop=(not live or bars or valley) and 3 or 9
+    f:updatePin(P.preview and 248 or m and 277 or 306,titleTop+1)
     if m then c:art(scenic(title),0,0,O.hudWidth,bannerHeight,"white",-6)
     else
         local sky=factionSky[d.team]
@@ -543,7 +568,7 @@ local function hud()
     end
     local idle=not (m or P.duel or P.encounter)
     if idle then rankHeader(c,d)
-    else c:label(10,titleTop,P.preview and 254 or 282,24,(P.preview and "Test • " or "")..title,16) end
+    else c:label(10,titleTop,P.preview and 232 or m and 261 or 282,24,(P.preview and "Test • " or "")..title,16) end
     if m then
         local x,top=10,27
         local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())
@@ -1827,23 +1852,13 @@ end
 
 -- Render a separate sample on the settings page. Never enter practice mode
 -- or bind the live HUD's secure call buttons to these objective rows.
-function G.sampleGrip(ui,width)
-    ui:card(0,-14,width,14,"raised")
-    for row=0,1 do
-        for col=-2,2 do
-            ui:art("WheelDisc",width/2+col*6-1.5,-11+row*5,3,3,"sub")
-        end
-    end
-end
-
 function G.inlineHUD(ui,announcements)
     local mode=announcements and 2 or P.cfg.bgView or 2
-    if not P.cfg.lock then G.sampleGrip(ui,O.hudWidth) end
     local m={map="Arathi Basin",bars="1240 / 980",duration=812,honorGained=380}
     O.preview(m)
     if announcements then O.previewAnnouncements(m) end
     ui:art("Basin",0,0,O.hudWidth,bannerHeight,"white",-6)
-    ui:label(10,3,282,24,m.map,16)
+    ui:label(10,3,261,24,m.map,16)
     for i,icon in ipairs({mode==2 and "Minus" or "Plus","Battle"}) do
         local x=306+(i-1)*29
         ui:card(x,4,23,23,"dark")
@@ -1871,6 +1886,7 @@ function G.settingsPreview(tab)
     if not preview then
         preview=CreateFrame("Frame",nil,f.body)
         f.hudSample=preview
+        makePin(preview,false)
         preview.ui=UI.canvas(preview,true)
         preview.ui.readOnly=true
         preview.ui.hit=function() end
@@ -1888,7 +1904,6 @@ function G.settingsPreview(tab)
         status=P.cfg.separateAnnouncements and "Separate panel" or "Below objectives"
         if P.cfg.showAnnouncements~=false and P.cfg.separateAnnouncements then
             width=O.announcementWidth
-            G.sampleGrip(ui,width)
             local m={map="Arathi Basin"}
             O.previewAnnouncements(m)
             height=O.drawAnnouncements(ui,m,0,true)
@@ -1899,7 +1914,6 @@ function G.settingsPreview(tab)
         title="Enemy preview"
         status=P.cfg.worldFree and "Separate" or "Attached to HUD"
         if P.cfg.nearby~=false then
-            if P.cfg.worldFree then G.sampleGrip(ui,width) end
             height=P.world.drawSample(ui)
         end
     end
@@ -1925,6 +1939,9 @@ function G.settingsPreview(tab)
     preview:SetPoint("TOP",(left+space/2-dashboardWidth/2)/scale,-169/scale)
     ui:art("Strip",0,0,width,height,"bg",-7)
     preview:SetSize(width,height)
+    if view.settings.name=="World PvP" then preview.pin:place(P.cfg.worldFree and "worldLock",width-32,7)
+    elseif width==O.announcementWidth then preview.pin:place("callLock",width-24,0)
+    else preview.pin:place("lock",277,4) end
     ui:finish()
     preview:Show()
 end
@@ -1959,7 +1976,7 @@ local function settings()
         options=P.world.settings(tab)
     elseif tab=="Gameplay HUD" then
         options={
-            {"Gear","Lock position","Hide the dotted drag grip.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
+            {"Gear","Lock position","Pin the HUD in place or use its pin icon.",P.cfg.lock and "Locked" or "Unlocked",function() P.cfg.lock=not P.cfg.lock end},
             {"Overview","Gameplay panel","Show or hide your compact PvP summary.",P.cfg.hidden and "Hidden" or "Visible",function() run("hud") end},
             {"Ranks","Battleground reputation","Show reputation above the timer and honor.",P.cfg.showReputation and "On" or "Off",function() P.cfg.showReputation=not P.cfg.showReputation end},
             {"Settings","Panel size","Click to switch between 80%, 100% and 120%.",fmt("%.0f%%",(P.cfg.scale or 1)*100),function()
@@ -1982,7 +1999,7 @@ local function settings()
                     if P.cfg.showAnnouncements then O.previewAnnouncements(m) end
                 end
             end},
-            {"Overview","Announcement placement","Drag the separate panel by its dotted grip.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
+            {"Overview","Announcement placement","Drag the separate panel or click its pin to lock it.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
                 P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
             end},
         }
@@ -2829,9 +2846,9 @@ function P.setup()
     body:SetSize(dashboardWidth,642)
     f.body=body
     P.world.setup(panel)
-    addDragBar(h,function() return not P.cfg.lock end,"x","y")
-    addDragBar(calls,function() return P.cfg.separateAnnouncements end,"callX","callY")
-    addDragBar(P.world.panel,function() return P.cfg.worldFree and not P.world.pinned end,"worldX","worldY")
+    addPin(h,"lock",function() return true end,"x","y")
+    addPin(calls,"callLock",function() return P.cfg.separateAnnouncements end,"callX","callY")
+    addPin(P.world.panel,"worldLock",function() return P.cfg.worldFree and not P.world.pinned end,"worldX","worldY")
     f.profileUI=UI.canvas(f,true)
     c=UI.canvas(body); f.ui=c
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()

@@ -107,7 +107,7 @@ function W.settings(tab)
     end
     option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
     section="Enemy panel"
-    option("Placement","Drag the separate panel by its dotted grip.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
+    option("Placement","Drag the separate panel or click its pin to lock it.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
     option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
         P.cfg.worldRows=({[8]=4,[4]=6,[6]=10,[10]=8})[P.cfg.worldRows or 8]
     end)
@@ -307,7 +307,7 @@ function W.drawSample(ui)
         end
     end
     ui:icon("Battle",14,10,18,"red")
-    ui:label(40,4,w-60,30,"Nearby enemies   •   "..#rows,14)
+    ui:label(40,4,w-76,30,"Nearby enemies   •   "..#rows,14)
     local y,limit=36,math.min(#rows,P.cfg.worldRows or 8)
     for i=1,limit do y=y+row(ui,rows[i],y,w,true,nil,true)+2 end
     if #rows>limit then
@@ -333,7 +333,7 @@ function W.draw()
         f:SetClampedToScreen(not pinned)
         W.pinned=not not pinned
     end
-    f:updateDragBar()
+    f:updatePin(P.objectives.hudWidth-32,7)
     local rows=W.rows()
     local now=time()
     local preview=not pinned and W.preview and now<W.preview and not P.d.live and not P.preview
@@ -362,7 +362,7 @@ function W.draw()
     local ui,w=f.ui,P.objectives.hudWidth
     ui:begin()
     ui:icon("Battle",14,10,18,"red")
-    ui:label(40,4,w-60,30,(preview and "Preview" or "Nearby enemies").."   •   "..#rows,14)
+    ui:label(40,4,w-76,30,(preview and "Preview" or "Nearby enemies").."   •   "..#rows,14)
     local y,slots,used,live=36,{},{},{}
     for _,e in ipairs(rows) do live[e.guid or e]=e end
     if pinned then

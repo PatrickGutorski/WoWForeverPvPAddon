@@ -193,7 +193,7 @@ do
     press("Nearby enemies")
     tab("Enemy panel")
     press("Placement")
-    assert(f.ui.pools.tex[1].y==14)
+    assert(f.pin:IsShown() and f.pin.y==-7)
     for _,limit in ipairs({4,6,10,8}) do
         press("Visible rows")
         assert(sampleHas("+"..(11-limit).." more enemies"))
@@ -259,22 +259,28 @@ do
     P.world.draw()
     assert(not w:IsShown() and not h:IsShown())
     toggleUI()
-    assert(w:IsShown() and not w.dragBar:IsShown() and not h.dragBar:IsShown())
+    assert(w:IsShown() and not w.pin:IsShown() and h.pin:IsShown())
     for _,f in ipairs({h,w}) do
-        f.dragBar.scripts.OnDragStart()
+        f.pin.scripts.OnDragStart()
         f.scripts.OnDragStart(f)
         assert(not f.dragging)
     end
     P.cfg.lock,P.cfg.worldFree=false,true
     P.render()
     for _,f in ipairs({h,w}) do
-        assert(f.dragBar:IsShown() and f.dragBar.h==14)
+        assert(f.pin:IsShown() and f.pin.height==22 and not rawget(f,"dragBar"))
+        f.pin.scripts.OnClick()
+        assert(P.cfg[f==h and "lock" or "worldLock"])
+        f.scripts.OnDragStart()
+        assert(not f.dragging)
+        f.pin.scripts.OnClick()
+        assert(not P.cfg[f==h and "lock" or "worldLock"])
         f.GetScale=const(f==h and .8 or 1.2)
         f.GetCenter,f.GetTop=const(800),const(600)
-        f.dragBar.scripts.OnDragStart()
+        f.pin.scripts.OnDragStart()
         P.render()
         assert(f.dragging)
-        f.dragBar.scripts.OnDragStop()
+        f.pin.scripts.OnDragStop()
         assert(not f.dragging)
         f.GetScale,f.GetCenter,f.GetTop=nil,nil,nil
     end
@@ -282,7 +288,7 @@ do
     assert(P.cfg.worldX==300 and math.abs(P.cfg.worldY-800/3)<.001)
     P.cfg.worldFree=false
     P.render()
-    assert(not w.dragBar:IsShown() and h.dragBar:IsShown())
+    assert(not w.pin:IsShown() and h.pin:IsShown())
     P.cfg.x,P.cfg.y,P.cfg.worldX,P.cfg.worldY=nil,nil,nil,nil
     P.cfg.lock,P.cfg.worldFree=lock,free
     P.world.preview=nil
@@ -2165,14 +2171,19 @@ do
     local w,h=UIParent.GetWidth,UIParent.GetHeight
     UIParent.GetWidth,UIParent.GetHeight=const(1200),const(800)
     panel.GetScale,panel.GetCenter,panel.GetTop=const(1),const(660),const(510)
-    assert(panel.dragBar:IsShown())
-    panel.dragBar.scripts.OnDragStart()
-    panel.dragBar.scripts.OnDragStop()
+    assert(panel.pin:IsShown())
+    panel.pin.scripts.OnClick()
+    panel.scripts.OnDragStart()
+    assert(P.cfg.callLock and not panel.dragging)
+    panel.pin.scripts.OnClick()
+    assert(not P.cfg.callLock)
+    panel.pin.scripts.OnDragStart()
+    panel.pin.scripts.OnDragStop()
     assert(P.cfg.callX==60 and P.cfg.callY==110)
     UIParent.GetWidth,UIParent.GetHeight=w,h
     P.view=2
     toggleCalls("Announcement placement")
-    assert(not panel:IsShown() and not panel.dragBar:IsShown() and announcementCount()==4)
+    assert(not panel:IsShown() and not panel.pin:IsShown() and announcementCount()==4)
     click("Gameplay HUD")
     local previous=P.cfg.bgView
     P.cfg.bgView=2
