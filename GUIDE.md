@@ -78,7 +78,7 @@ Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. 
 
 - **Battle** shows the main panel. Drag the bottom-right corner of a sample to resize it. The slider and percentage update as you drag. You can also drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size on the selected panel only. Save keeps it.
 - **Alerts** uses the HUD scale when inline. Choose **Separate** in the Alerts tab to move and resize the panel independently. Click the inline alert preview to select Alerts.
-- **Threats** has its own scale even when attached. In the Threats tab, choose **Attached** to follow the HUD or **Separate** to move the list independently. A link icon appears on hover when a panel follows the Battle HUD. Drag the Battle HUD, inline Alerts or attached Threats to move them together.
+- **Threats** shares the Battle HUD’s size and position when attached. Choose **Separate** to restore its independent scale and position. A link icon appears on hover when a panel follows the Battle HUD. Drag the Battle HUD, inline Alerts or attached Threats to move them together.
 
 Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. Switching back to **Separate** restores the last independent position. **Reset X/Y** restores the selected panel’s position and keeps its scale. Hidden panels appear dimmed so you can still arrange them.
 

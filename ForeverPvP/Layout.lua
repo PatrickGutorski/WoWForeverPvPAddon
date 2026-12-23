@@ -95,7 +95,7 @@ end
 function L.place(f,i,cfg,hud)
     local p=panels[i]
     f:ClearAllPoints()
-    f:SetScale(L.scale(i,cfg))
+    f:SetScale(L.scale(i==3 and not cfg.worldFree and 1 or i,cfg))
     if i==3 and not cfg.worldFree and hud:IsShown() and (cfg==L.draft or not cfg.hidden) then
         f:SetPoint("TOP",hud,"BOTTOM",0,-4)
     elseif cfg[p.x] and cfg[p.y] then
@@ -164,6 +164,7 @@ local function drawSample(i,visible)
     outline(ui,0,0,width,height,i==L.selected and "mint" or "sub")
     f:SetSize(width,height)
     ui:finish()
+    if free(i) then f.grip:Show() else f.grip:Hide() end
     f:SetAlpha(visible and 1 or .55)
     L.place(f,i,cfg,L.frames[1])
     f:Show()
@@ -389,8 +390,8 @@ local function controls()
     local function change(fn)
         return function() finishInput(true); fn(); L.refresh() end
     end
-    local inline=i==2 and not cfg.separateAnnouncements
-    local bottom=inline and height-54 or height
+    local linked=not free(i)
+    local bottom=linked and height-54 or height
     L.window:SetSize(width,bottom)
     local function choice(x,y,w,title,selected,fn,tip)
         ui:card(x,y,w,30,selected and "active" or "card",-3)
@@ -449,18 +450,20 @@ local function controls()
         ui:label(118,220,256,30,"Independent",13,"sub","RIGHT")
     else
         choice(118,220,125,i==2 and "Inline" or "Attached",not free(i),function() placement(i,false) end,
-            i==2 and "Share Battle HUD position and scale" or "Follow the Battle HUD with an independent scale")
+            "Share Battle HUD position and scale")
         choice(249,220,125,"Separate",free(i),function() placement(i,true) end,
             "Drag this panel independently or resize it from the corner")
     end
-    if not inline then ui:label(16,260,180,24,"SIZE & POSITION",11,"sub") end
-    local y=scaleY
-    if inline then
+    if linked then
         L.scaleSlider:Hide()
         ui:card(16,262,358,48,"nav")
         ui:icon("Linked",28,278,16,"mint")
-        ui:label(54,262,312,48,"Inline alerts share Battle HUD size and position.",12,"sub")
+        local message=i==2 and "Inline alerts share Battle HUD size and position."
+            or "Attached threats share Battle HUD size and position."
+        ui:label(54,262,312,48,message,12,"sub")
     else
+        ui:label(16,260,180,24,"SIZE & POSITION",11,"sub")
+        local y=scaleY
         local percent=math.floor(L.scale(i,cfg)*100+.5)
         ui:label(16,y,103,30,"Panel scale",13,"sub")
         L.scaleSlider.syncing=true
@@ -470,8 +473,7 @@ local function controls()
         ui:card(301,y,70,30,"raised")
         ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
         ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
-    end
-    if free(i) then
+
         local x,y=L.coordinates(L.frames[i])
         ui:label(204,260,170,24,"Shift-click for ±10",11,"sub","RIGHT")
         for n,axis in ipairs({"X","Y"}) do
@@ -491,9 +493,6 @@ local function controls()
             end
         end
         ui:button(288,positionY,86,32,"Reset X/Y",change(function() cfg[p.x],cfg[p.y]=nil,nil end)).tip="Reset position"
-    elseif i==3 then
-        ui:label(22,positionY,200,32,"Follows Battle HUD",13,"sub")
-        ui:button(222,positionY,152,32,"Select Battle HUD",change(function() L.selected=1 end))
     end
 
     local footer=bottom-49
@@ -595,7 +594,7 @@ local function resizeHandle(f,i)
         bar:SetColorTexture(.38,.9,.78,1)
     end
     grip:SetScript("OnDragStart",function()
-        if not L.draft or L.moving then return end
+        if not L.draft or L.moving or not free(i) then return end
         finishInput(true)
         L.selected=i
         L.refresh()
@@ -605,19 +604,16 @@ local function resizeHandle(f,i)
         local w,h=f:GetWidth(),f:GetHeight()
         local left,top=(x-w/2)*scale,y*scale
         local p=panels[i]
-        -- Attached enemies expand symmetrically around the HUD anchor.
-        local span=free(i) and w or w/2
         L.resizing=grip
         grip:SetScript("OnUpdate",function()
             local cx,cy=GetCursorPosition()
-            local delta=((cx-startX)*span+(startY-cy)*h)/(uiScale*(span*span+h*h))
+            local delta=((cx-startX)*w+(startY-cy)*h)/(uiScale*(w*w+h*h))
             local nextScale=panelScale((scale+delta)*100)
             if nextScale==L.scale(i,L.draft) then return end
             L.draft[p.scale]=nextScale
-            if free(i) then
-                L.draft[p.x],L.draft[p.y]=left/nextScale+w/2,top/nextScale
-            end
+            L.draft[p.x],L.draft[p.y]=left/nextScale+w/2,top/nextScale
             L.place(f,i,L.draft,L.frames[1])
+            if i==1 and not free(3) then L.place(L.frames[3],3,L.draft,f) end
             controls()
         end)
     end)
@@ -723,7 +719,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     L.drawHUD,L.drawCalls,L.openTeams=drawHUD,drawCalls,openTeams
     local f=panel("ForeverPvPLayout",width,height)
     L.window=f
-    -- Keep the tabs stationary when inline alerts shorten the editor.
+    -- Keep the tabs stationary when linked panels shorten the editor.
     f:SetScript("OnDragStop",function(self)
         self:StopMovingOrSizing()
         local x,y=L.coordinates(self)
@@ -750,7 +746,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     thumb:SetColorTexture(.31,.82,.73,1)
     slider:SetThumbTexture(thumb)
     slider:SetScript("OnValueChanged",function(self,v)
-        if self.syncing or not L.draft then return end
+        if self.syncing or not L.draft or not free(L.selected) then return end
         finishInput(true)
         L.draft[panels[L.selected].scale]=panelScale(v)
         L.refresh()
