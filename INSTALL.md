@@ -30,7 +30,7 @@ Updates from version 0.3.49 onward can use `/reload` after replacing the files. 
 
 - **Addon not listed:** check the manifest path above. Do not copy the whole GitHub project folder into AddOns or nest one `ForeverPvP` folder inside another. Restart the client after correcting the layout.
 - **Journal icon missing:** enter `/fpvp minimap` to show the icon and restore its default position.
-- **Silent pings:** Check Sound Effects in the game and Ping volume under Settings → Audio.
+- **Silent pings:** Check Sound Effects in the game and Ping volume under Settings → Announcements → Announcement pings.
 - **Wrong client version:** this project targets Forever 1.60.1; compatibility with other WoW clients is not established.
 
 See the [README](README.md) for gameplay controls and feature details.

@@ -368,7 +368,7 @@ function W.draw()
     if extra>0 then ui:label(12,y,w-24,24,"+"..extra.." more enemies",12,"sub"); y=y+24 end
     y=prominentWarning(ui,alert,y,w,now)
     if W.nameplatesOff() then
-        ui:label(14,y,w-28,22,"Enemy nameplates off • See World PvP settings",12,"gold","CENTER")
+        ui:label(14,y,w-28,22,"Nameplates off • Nearby enemies → Tracking",12,"gold","CENTER")
         y=y+22
     end
     f:SetSize(w,y+4)

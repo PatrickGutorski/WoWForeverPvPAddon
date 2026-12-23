@@ -129,7 +129,8 @@ local function click(ui,tip)
     error("Missing "..tip)
 end
 SlashCmdList.FOREVERPVPCONTROL("settings")
-click(P.window.ui,"World PvP")
+P.nav[13].action()
+click(P.window.ui,"Tracking")
 P.window.scripts.OnMouseWheel(P.window,-6)
 P.nav[5].action()
 for _,h in ipairs(P.window.ui.pools.hits) do
@@ -158,6 +159,7 @@ P.nav[14].action()
 assert(hasSetting("Remember filters"))
 P.nav[15].action()
 assert(hasSetting("Activity & export"))
+click(P.window.ui,"Activity & export")
 assert(hasSetting("Match export"))
 P.nav[13].action()
 assert(hasSetting("Stealth sound") and not hasSetting("Track encounters"))
@@ -377,8 +379,7 @@ do
     P.view=2
     P.cfg.separateAnnouncements=true
     check(true,true,false)
-    P.nav[11].action()
-    click(P.window.ui,"Visibility")
+    P.nav[12].action()
     click(P.window.ui,"Battlegrounds • Announcements")
     check(true,false,false)
     P.cfg.separateAnnouncements=false
@@ -394,6 +395,8 @@ do
     assert(inline())
     click(P.window.ui,"Battlegrounds • Announcements")
     assert(not inline())
+    P.nav[13].action()
+    click(P.window.ui,"Panel")
     click(P.window.ui,"Battlegrounds • Nearby enemies")
     add(1)
     check(true,false,true)
@@ -401,8 +404,10 @@ do
     assert(#log==2)
     P.cfg.separateAnnouncements=false
     P.cfg.showAnnouncements,P.cfg.nearby,P.cfg.hidden=false,false,true
+    P.nav[15].action()
     press(P.window.ui,"Show all everywhere")
     assert(P.cfg.showAnnouncements and P.cfg.nearby and not P.cfg.hidden)
+    P.nav[11].action()
     click(P.window.ui,"Battlegrounds • Gameplay HUD")
     add(1)
     check(false,true,true)
@@ -414,6 +419,7 @@ do
     end
     map=1453
     check(true,true,true)
+    P.nav[15].action()
     press(P.window.ui,"Reset area defaults")
     check(true,false,false)
     kind="raid"

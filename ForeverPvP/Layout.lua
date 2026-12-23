@@ -41,12 +41,10 @@ function L.visible(i)
     return L.enabled(i,L.area())
 end
 
--- Layout drafts contain only these account settings. Combat, tracking, audio and
--- other settings always use the saved table, even while a sample is on screen.
+-- Samples read the saved panel preferences, but Save only writes layout keys.
 local gridStep=32
-local keys={"snapGrid","snapPanels","scale","hudScale","callScale","worldScale","hidden","showReputation","x","y",
-    "showAnnouncements","separateAnnouncements","callX","callY",
-    "nearby","worldFree","worldX","worldY","worldRows","onlyKos"}
+local keys={"snapGrid","snapPanels","hudScale","callScale","worldScale","x","y",
+    "callX","callY","worldX","worldY"}
 local panels={
     {name="HUD",scale="hudScale",x="x",y="y"},
     {name="Calls",scale="callScale",x="callX",y="callY",free="separateAnnouncements"},
@@ -114,18 +112,8 @@ local function free(i)
     local key=panels[i].free
     return not key or L.draft[key]
 end
-local function copy(from,to)
+local function copyLayout(from,to)
     for _,key in ipairs(keys) do to[key]=from[key] end
-    -- Copy sparse overrides, including explicit false values, without aliasing saved rows.
-    to.visibility=nil
-    if from.visibility then
-        to.visibility={}
-        for area,row in pairs(from.visibility) do
-            local values={}
-            for i,on in pairs(row) do values[i]=on end
-            to.visibility[area]=values
-        end
-    end
 end
 local function selectPanel(i)
     L.selected=i
@@ -180,7 +168,7 @@ local function scene()
     L.frames[L.selected]:Raise()
 end
 
-local width,height=390,606
+local width,height=390,464
 local function closePicker()
     L.picker:Hide()
     L.picking=nil
@@ -231,10 +219,10 @@ local function editValue(n)
     L.editKey=n
     field:ClearAllPoints()
     if n=="scale" then
-        field:SetPoint("TOPLEFT",301,-261)
+        field:SetPoint("TOPLEFT",301,-197)
         L.originalText=string.format("%.0f",L.scale(L.selected,L.draft)*100)
     else
-        field:SetPoint("TOPLEFT",46+(n-1)*136,-432)
+        field:SetPoint("TOPLEFT",46+(n-1)*136,-274)
         L.originalText=string.format("%.0f",n==1 and x or y)
     end
     field:SetText(L.originalText)
@@ -317,14 +305,6 @@ local function controls()
         ui:label(x+33,147,79,34,panel.name,13,selected and "bg" or "text","CENTER")
         ui:hit(x,147,116,34,change(function() selectPanel(n) end))
     end
-    ui:art("Strip",16,220,358,1,"track")
-    for n,title in ipairs({"Layout","Visibility"}) do
-        local x=16+(n-1)*179
-        local selected=L.showAreas==(n==2)
-        ui:label(x,185,179,34,title,13,selected and "mint" or "sub","CENTER")
-        if selected then ui:art("Strip",x,219,179,2,"mint") end
-        ui:hit(x,185,179,34,function() finishInput(true); L.showAreas=n==2; controls() end)
-    end
     local function switch(x,y,w,h,title,on,fn)
         ui:label(x+6,y,w-49,h,title,w<180 and 12 or 13,on and "text" or "sub")
         local left,top=x+w-39,y+(h-18)/2
@@ -332,102 +312,65 @@ local function controls()
         ui:card(left+(on and 18 or 3),top+3,13,12,on and "bg" or "sub",-2)
         ui:hit(x,y,w,h,change(fn))
     end
-    local y=229
-    local function toggle(title,on,fn)
-        switch(16,y,358,30,title,on,fn)
-        y=y+32
-    end
-    local function choices(title,items,value,fn)
-        ui:label(22,y,103,30,title,13,"sub")
-        local span=246/#items
-        for n,item in ipairs(items) do
-            local x=128+(n-1)*span
-            local active=value==item[1]
-            ui:card(x,y,span-3,30,active and "active" or "raised")
-            ui:label(x,y,span-3,30,item[2],12,active and "mint" or "text","CENTER")
-            ui:hit(x,y,span-3,30,change(function() fn(item[1]) end))
-        end
-        y=y+34
-    end
-    if i==1 then toggle("Gameplay HUD",not cfg.hidden,function() cfg.hidden=not cfg.hidden end)
-    elseif i==2 then toggle("Announcements",cfg.showAnnouncements~=false,function() cfg.showAnnouncements=cfg.showAnnouncements==false end)
-    else toggle("Nearby enemies",cfg.nearby~=false,function() cfg.nearby=cfg.nearby==false end) end
-    if L.showAreas then
+    local y=197
+    if i==2 and not cfg.separateAnnouncements then
         L.scaleSlider:Hide()
-        ui:label(22,263,344,26,"SHOW IN",11,"mint")
-        for n,area in ipairs(L.areas) do
-            local key=area[1]
-            switch(16+((n-1)%2)*180,292+math.floor((n-1)/2)*33,178,30,
-                area[2],L.enabled(i,key,cfg),function() L.toggleArea(cfg,i,key) end)
-        end
+        ui:label(22,y,344,30,"Inline calls share the HUD size and position.",13,"sub")
     else
-        if i==2 and not cfg.separateAnnouncements then
-            L.scaleSlider:Hide()
-            ui:label(22,y,344,30,"Inline calls use the HUD scale.",13,"sub")
-        else
-            local percent=math.floor(L.scale(i,cfg)*100+.5)
-            ui:label(22,y,103,30,"Panel scale",13,"sub")
-            L.scaleSlider.syncing=true
-            L.scaleSlider:SetValue(percent)
-            L.scaleSlider.syncing=false
-            L.scaleSlider:Show()
-            ui:card(301,y,70,30,"raised")
-            ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
-            ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
-        end
-        y=y+34
-        if i==1 then
-            toggle("Reputation",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
-        elseif i==2 then
-            choices("Placement",{{false,"Inline"},{true,"Separate"}},not not cfg.separateAnnouncements,function(v) cfg.separateAnnouncements=v end)
-            ui:label(22,y,344,30,cfg.separateAnnouncements and "Shown independently of the battle view." or "Choose Separate to resize calls independently.",12,"sub")
-        else
-            choices("Placement",{{false,"Attached"},{true,"Separate"}},not not cfg.worldFree,function(v) cfg.worldFree=v end)
-            choices("Visible rows",{{4,"4"},{6,"6"},{8,"8"},{10,"10"}},cfg.worldRows or 8,function(v) cfg.worldRows=v end)
-            toggle("Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
-        end
+        local percent=math.floor(L.scale(i,cfg)*100+.5)
+        ui:label(22,y,103,30,"Panel scale",13,"sub")
+        L.scaleSlider.syncing=true
+        L.scaleSlider:SetValue(percent)
+        L.scaleSlider.syncing=false
+        L.scaleSlider:Show()
+        ui:card(301,y,70,30,"raised")
+        ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
+        ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
     end
-    ui:art("Strip",16,400,358,1,"track")
-    ui:label(22,403,180,25,"POSITION",11,"mint")
+    ui:art("Strip",16,242,358,1,"track")
+    ui:label(22,245,180,25,"POSITION",11,"mint")
     if free(i) then
         local x,y=L.coordinates(L.frames[i])
-        ui:label(204,403,164,25,"Shift-click for ±10",11,"sub","RIGHT")
+        ui:label(204,245,164,25,"Shift-click for ±10",11,"sub","RIGHT")
         for n,axis in ipairs({"X","Y"}) do
             local left=16+(n-1)*136
-            ui:card(left,432,130,32,"card")
-            ui:label(left+30,432,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
-            ui:hit(left+30,432,70,32,function() editValue(n) end,"Edit "..axis)
+            ui:card(left,274,130,32,"card")
+            ui:label(left+30,274,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
+            ui:hit(left+30,274,70,32,function() editValue(n) end,"Edit "..axis)
             for _,d in ipairs({-1,1}) do
                 local bx=left+(d==1 and 100 or 0)
-                ui:card(bx,432,30,32,"raised")
-                ui:icon(d==1 and "Plus" or "Minus",bx+9,442,12,"mint")
-                ui:hit(bx,432,30,32,change(function()
+                ui:card(bx,274,30,32,"raised")
+                ui:icon(d==1 and "Plus" or "Minus",bx+9,284,12,"mint")
+                ui:hit(bx,274,30,32,change(function()
                     local x,y=L.coordinates(L.frames[i])
                     local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
                     cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
                 end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
             end
         end
-        ui:button(288,432,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
+        ui:button(288,274,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
     else
-        ui:label(22,432,226,32,"Position follows the HUD.",12,"sub")
-        ui:button(252,432,122,32,"Select HUD",change(function() L.selected=1 end))
+        ui:label(22,274,226,32,"Follows the HUD.",12,"sub")
+        ui:button(252,274,122,32,"Select HUD",change(function() L.selected=1 end))
     end
-    switch(16,474,80,34,"Grid",L.showGrid,function()
+    switch(16,316,80,34,"Grid",L.showGrid,function()
         L.showGrid=not L.showGrid
         if L.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
     end)
-    switch(96,474,130,34,"Snap to grid",cfg.snapGrid,function()
+    switch(96,316,130,34,"Snap to grid",cfg.snapGrid,function()
         cfg.snapGrid=not cfg.snapGrid
         if cfg.snapGrid then cfg.snapPanels=false; L.showGrid=true; drawGrid(); L.grid:Show() end
     end)
-    switch(226,474,148,34,"Snap to panels",cfg.snapPanels,function()
+    switch(226,316,148,34,"Snap to panels",cfg.snapPanels,function()
         cfg.snapPanels=not cfg.snapPanels
         if cfg.snapPanels then cfg.snapGrid=false end
     end)
-    ui:art("Strip",16,526,358,1,"track")
-    ui:button(16,550,175,38,"Cancel",function() L.close(false) end)
-    ui:button(199,550,175,38,"Save",function() L.close(true) end,true)
+    ui:art("Strip",16,368,358,1,"track")
+    local hint=free(i) and "Drag a panel to move it or its corner to resize."
+        or (i==2 and "Choose Separate in Settings → Announcements." or "Choose Separate in Settings → Nearby enemies.")
+    ui:label(16,378,358,22,hint,12,"sub","CENTER")
+    ui:button(16,408,175,38,"Cancel",function() L.close(false) end)
+    ui:button(199,408,175,38,"Save",function() L.close(true) end,true)
     ui:finish()
 end
 
@@ -519,7 +462,7 @@ local function resizeHandle(f,i)
     grip:SetScript("OnDragStart",function()
         if not L.draft or L.moving then return end
         finishInput(true)
-        L.selected,L.showAreas=i,false
+        L.selected=i
         L.refresh()
         local startX,startY=GetCursorPosition()
         local scale,uiScale=f:GetScale(),UIParent:GetEffectiveScale()
@@ -603,7 +546,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local slider=CreateFrame("Slider",nil,f)
     L.scaleSlider=slider
     slider:SetOrientation("HORIZONTAL")
-    slider:SetPoint("TOPLEFT",128,-261)
+    slider:SetPoint("TOPLEFT",128,-197)
     slider:SetSize(162,30)
     slider:SetFrameLevel(f:GetFrameLevel()+4)
     slider:SetMinMaxValues(minScale,maxScale)
@@ -689,9 +632,12 @@ function L.open(i)
     if L.returnToTeams then P.teams:Hide() end
     if L.returnToCopy then P.copy:Hide() end
     L.live=P.d.live
-    L.showAreas=false
     L.draft={}
-    copy(P.cfg,L.draft)
+    copyLayout(P.cfg,L.draft)
+    for _,key in ipairs({"scale","hidden","showReputation","showAnnouncements","separateAnnouncements",
+        "nearby","worldFree","worldRows","onlyKos"}) do
+        L.draft[key]=P.cfg[key]
+    end
     -- Older layouts preferred panel alignment when both were enabled.
     if L.draft.snapPanels then L.draft.snapGrid=false end
     L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
@@ -723,7 +669,7 @@ function L.close(save,stayClosed)
         L.moving=nil
     end
     if save and not P.read(InCombatLockdown) then
-        copy(L.draft,P.cfg)
+        copyLayout(L.draft,P.cfg)
         P.place()
     end
     L.draft,L.match,L.live=nil,nil,nil

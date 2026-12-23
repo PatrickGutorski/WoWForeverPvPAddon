@@ -139,7 +139,7 @@ end
 -- Every settings group keeps the tabs clear of the artwork.
 do
     local ui=P.window.ui
-    for i,art in ipairs({"Basin","Watch","Pines","Dusk","Frost","Watch"}) do
+    for i,art in ipairs({"Basin","Watch","Pines","Dusk","Frost"}) do
         P.nav[10+i].action()
         local banner
         for _,t in ipairs(ui.pools.tex) do
@@ -157,7 +157,7 @@ end
 toggleUI()
 assert(not P.window:IsShown())
 toggleUI()
-assert(P.window:IsShown() and buttons["HUD layout"].visible)
+assert(P.window:IsShown() and buttons["Gameplay HUD"].visible)
 cmd("")
 b.scripts.OnDragStart(b)
 b.scripts.OnUpdate()
@@ -347,10 +347,9 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     if idx==11 then
         assert(P.cfg.showAnnouncements~=false and buttons["Announcements"].visible)
         for _,enabled in ipairs({false,true}) do
-            cmd("edit")
-            P.pressEditor("Calls")
-            P.pressEditor("Announcements")
-            P.pressEditor("Save")
+            P.nav[12].action()
+            P.setting("Enable Announcements")
+            P.nav[11].action()
             assert(P.cfg.showAnnouncements==enabled)
         end
     end
@@ -1349,9 +1348,7 @@ assert(not factionID and P.hud.h==74)
 checkBanner(74)
 visit(11)
 local function toggleRep()
-    cmd("edit")
-    P.pressEditor("Reputation")
-    P.pressEditor("Save")
+    P.setting("Reputation bar")
 end
 toggleRep()
 assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==98)
@@ -1800,7 +1797,8 @@ do
         end
         error("Missing settings control "..tostring(tip))
     end
-    click("Audio")
+    click("Announcements")
+    click("Announcement pings")
     do
         local oldSound=PlaySoundFile
         local played={}
@@ -1847,7 +1845,7 @@ do
         P.d.live=nil
         PlaySoundFile=oldSound
     end
-    click("HUD layout")
+    click("Gameplay HUD")
     click("Edit HUD")
     local L,press=P.layout,P.pressEditor
     local sample=L.frames[1]
@@ -1921,18 +1919,16 @@ do
     P.render()
     assert(sampleShown("5s") and not P.cfg.showAnnouncements)
     GetTime=oldTime
-    press("Calls")
-    press("Announcements")
-    assert(sampleShown("3 incoming") and not P.cfg.showAnnouncements)
-    press("Separate")
-    press("Save")
+    press("Cancel")
+    P.nav[12].action()
+    click("Panel")
+    click("Enable Announcements")
+    click("Separate")
     assert(not P.announcementPanel:IsShown())
     fixture("ab")
     local function toggleCalls(setting)
-        cmd("edit")
-        press("Calls")
-        press(setting)
-        press("Save")
+        P.nav[12].action()
+        click(setting)
     end
     local panel=P.announcementPanel
     toggleUI()
@@ -2467,7 +2463,7 @@ P.nav[15].action()
 for _,label in ipairs(P.window.ui.pools.text) do
     assert(not label.visible or (label.text~="Callout practice" and label.text~="TEST_EVENT"))
 end
-P.nav[16].action()
+P.setting("Diagnostics")
 assert(buttons["Open report"].visible and not P.layout.draft)
 cmd("edit")
 for _,label in ipairs(P.layout.window.ui.pools.text) do

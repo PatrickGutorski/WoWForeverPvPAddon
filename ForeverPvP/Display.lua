@@ -659,15 +659,13 @@ local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
-G.diagnosticGroup={name="Diagnostics",banner="Watch",icon="Clock",tabs={"Diagnostics"},
-    note="Review performance and game event support for your current character."}
+G.tools={name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export","Diagnostics"}}
 G.settingsGroups={
-    {name="HUD layout",banner="Basin",icon="Settings",tabs={"HUD layout","Visibility"}},
-    {name="Audio",banner="Watch",icon="Call",tabs={"Announcement pings"},note="Choose which battleground updates play a short ping."},
-    {name="World PvP",banner="Pines",icon="Field",tabs={"Tracking","Enemy alerts"}},
+    {name="Gameplay HUD",panel=1,banner="Basin",icon="Overview",tabs={"Gameplay HUD"},note="Choose what appears on your HUD and where it is visible."},
+    {name="Announcements",panel=2,banner="Watch",icon="Call",tabs={"Panel","Announcement pings"}},
+    {name="Nearby enemies",panel=3,banner="Pines",icon="Field",tabs={"Panel","Tracking","Enemy alerts"}},
     {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
-    {name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export"},note="Manage your session and copy match data."},
-    G.diagnosticGroup,
+    G.tools,
 }
 local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1]}
 function G.settingsTab()
@@ -1664,66 +1662,64 @@ function G.pingControls()
     slider:Show()
 end
 
-function G.layoutSettings()
-    local cfg=P.cfg
-    local panels={
-        {"Overview","Gameplay HUD",not cfg.hidden,L.views[cfg.bgView] or "Objectives",
-            cfg.showReputation and "Reputation shown" or "Reputation hidden"},
-        {"Call","Announcements",cfg.showAnnouncements~=false,
-            cfg.separateAnnouncements and "Separate" or "Below objectives","Player calls and game updates"},
-        {"Battle","Nearby enemies",cfg.nearby~=false,cfg.worldFree and "Separate" or "Attached to HUD",
-            (cfg.worldRows or 8).." rows   •   "..(cfg.onlyKos and "Kill on Sight only" or "All enemies")},
-    }
-    for i,p in ipairs(panels) do
-        local y=122+(i-1)*106
-        local tint=p[3] and "mint" or "dim"
-        c:card(X,y,W,96)
-        c:badge(p[1],X+18,y+24,48,tint)
-        c:label(X+84,y+16,240,31,p[2],17)
-        c:label(X+84,y+48,240,26,p[3] and "Enabled" or "Disabled",13,tint)
-        c:art("Strip",X+331,y+18,1,60,"track")
-        c:label(X+356,y+16,396,31,p[4],14)
-        c:label(X+356,y+48,396,26,p[5],13,"sub")
-        c:button(X+W-162,y+30,140,36,"Edit",function() L.open(i) end).tip="Edit "..p[2]
-    end
-    c:card(X,448,W,100,"dark")
-    c:label(X+18,459,W-36,26,fmt("HUD %.0f%%   •   Calls %s   •   Enemies %.0f%%",L.scale(1,cfg)*100,
-        cfg.separateAnnouncements and fmt("%.0f%%",L.scale(2,cfg)*100) or "inline",L.scale(3,cfg)*100),14,"gold")
-    c:label(X+18,487,W-36,22,"Edit HUD hides the dashboard. Drag a sample or use the direction buttons to fine-tune its position.",13,"sub")
-    c:label(X+18,510,W-36,22,"Save applies changes to all characters. Cancel or Escape discards them.",13,"sub")
-end
-
-function G.visibility()
+function G.panelSettings(group)
+    local cfg,i=P.cfg,group.panel
     local current=L.area()
-    local function update()
-        P.render()
-        P.refresh()
+    local function action(fn)
+        return function() fn(); P.render(); P.refresh() end
     end
-    local names={"Gameplay HUD","Announcements","Nearby enemies"}
-    for i,name in ipairs(names) do
-        c:label(X+260+(i-1)*228,122,222,34,name,14,"sub","CENTER")
+    local function switch(x,y,w,title,on,fn,tip)
+        c:label(x,y,w-96,42,title,14,"text")
+        c:label(x+w-92,y,42,42,on and "On" or "Off",13,on and "mint" or "sub","RIGHT")
+        c:card(x+w-38,y+12,38,19,on and "mint" or "track",-3)
+        c:card(x+w-(on and 16 or 35),y+15,13,13,on and "bg" or "sub",-2)
+        c:hit(x,y,w,42,action(fn),tip or title)
     end
-    for n,area in ipairs(L.areas) do
-        local y,key=160+(n-1)*54,area[1]
-        c:card(X,y,W,50)
-        c:label(X+18,y,232,50,area[2],14,current==key and "mint" or "text")
-        for i=1,3 do
-            local on=L.enabled(i,key)
-            c:button(X+264+(i-1)*228,y+8,214,34,on and "On" or "Off",function()
-                L.toggleArea(P.cfg,i,key)
-                update()
-            end,on).tip=area[2].." • "..names[i]
+    local function choices(y,title,values,selected,key)
+        c:label(X+20,y,144,36,title,14)
+        local span=300/#values
+        for n,v in ipairs(values) do
+            c:button(X+164+(n-1)*span,y,span-5,36,v[1],action(function()
+                cfg[key]=v[2]
+            end),selected==v[2]).tip=v[1]
         end
     end
-    c:button(X,446,218,36,"Show all everywhere",function()
-        P.cfg.hidden,P.cfg.showAnnouncements,P.cfg.nearby=false,true,true
-        P.cfg.visibility={}
-        for _,area in ipairs(L.areas) do P.cfg.visibility[area[1]]={true,true,true} end
-        update()
+    local enabled=({not cfg.hidden,cfg.showAnnouncements~=false,cfg.nearby~=false})[i]
+    c:card(X,124,480,322)
+    c:label(X+20,139,440,24,"PANEL",12,"mint")
+    switch(X+20,170,440,"Enable "..group.name,enabled,function()
+        if i==1 then cfg.hidden=enabled
+        elseif i==2 then cfg.showAnnouncements=not enabled
+        else cfg.nearby=not enabled end
     end)
-    c:button(X+232,446,218,36,"Reset area defaults",function() P.cfg.visibility=nil; update() end)
-    c:label(X+4,500,W-8,24,"Area settings apply immediately. Panels switched off in Edit HUD stay off until enabled.",13,"sub")
-    c:label(X+4,526,W-8,24,"Outside battlegrounds, announcements use a separate panel. Nearby enemies appear when detected.",13,"sub")
+    c:art("Strip",X+20,223,440,1,"track")
+    if i==1 then
+        switch(X+20,237,440,"Reputation bar",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
+        c:label(X+20,287,440,24,"Show reputation progress when a faction is available.",13,"sub")
+        c:label(X+20,350,260,24,"Last battleground view",14)
+        c:label(X+284,350,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
+        c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
+    elseif i==2 then
+        choices(240,"In battle",{{"Inline",false},{"Separate",true}},not not cfg.separateAnnouncements,"separateAnnouncements")
+        c:label(X+20,296,440,24,cfg.separateAnnouncements and "Move and resize calls independently in Edit HUD." or "Inline calls appear below objectives and share HUD size.",13,"sub")
+        c:label(X+20,330,440,24,"Outside battlegrounds, calls use a separate panel.",13,"sub")
+    else
+        choices(240,"Placement",{{"Attached",false},{"Separate",true}},not not cfg.worldFree,"worldFree")
+        choices(298,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
+        switch(X+20,355,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
+    end
+    local right=X+496
+    c:card(right,124,W-496,322)
+    c:label(right+20,139,400,24,enabled and "SHOW IN" or "SHOW IN WHEN ENABLED",12,"mint")
+    for n,area in ipairs(L.areas) do
+        local id=area[1]
+        switch(right+20,170+(n-1)*52,W-536,area[2]..(current==id and "   •   Current" or ""),
+            L.enabled(i,id),function() L.toggleArea(cfg,i,id) end,area[2].." • "..group.name)
+    end
+    c:card(X,462,W,90,"dark")
+    c:label(X+20,476,620,28,"Position and size",16)
+    c:label(X+20,508,700,24,"Arrange sample panels in Edit HUD. Settings on this page apply immediately.",13,"sub")
+    c:button(X+W-194,486,174,40,"Edit position",function() L.open(i) end,true).tip="Edit "..group.name
 end
 
 local function settings()
@@ -1747,14 +1743,10 @@ local function settings()
             button.tip=title
         end
     end
-    if tab=="Visibility" then return G.visibility() end
-    if tab=="HUD layout" then return G.layoutSettings() end
+    if group.panel and tab==group.tabs[1] then return G.panelSettings(group) end
     local options={}
-    if group.name=="World PvP" then
+    if group.panel==3 then
         options=P.world.settings(tab)
-        if tab=="Tracking" then
-            options[#options+1]={"Overview","Nearby enemies","Change visibility, filters, rows and placement in Edit HUD.","Edit panel",function() L.open(3) end}
-        end
     elseif tab=="Diagnostics" then
         options={
             {"Clock","Performance report",fmt("%d of 60 summaries saved  •  %d unavailable game events",
@@ -1762,6 +1754,12 @@ local function settings()
         }
     elseif tab=="Activity & export" then
         options={
+            {"Overview","Show all panels","Enable all three panels in every area.","Show all everywhere",function()
+                P.cfg.hidden,P.cfg.showAnnouncements,P.cfg.nearby=false,true,true
+                P.cfg.visibility={}
+                for _,area in ipairs(L.areas) do P.cfg.visibility[area[1]]={true,true,true} end
+            end},
+            {"Settings","Restore area rules","Reset visibility by area for all panels. Keep panel switches unchanged.","Reset area defaults",function() P.cfg.visibility=nil end},
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
         }
@@ -2412,9 +2410,9 @@ function P.refresh()
         navigation(i,98+(row-1)*36,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
     heading(376,"SETTINGS")
-    c:button(14,596,navWidth-8,38,"Edit HUD",function() L.open() end,true).tip="Edit HUD"
+    c:button(14,588,navWidth-8,38,"Edit HUD",function() L.open(page==11 and view.settings.panel or 1) end,true).tip="Edit HUD"
     for i,group in ipairs(G.settingsGroups) do
-        navigation(10+i,376+(i-1)*36,group.name,group.icon,page==11 and view.settings==group,function()
+        navigation(10+i,376+(i-1)*40,group.name,group.icon,page==11 and view.settings==group,function()
             view.settings=group
             show(11)
         end,group.name)
@@ -2560,7 +2558,7 @@ function P.setup()
     calls:Hide()
     P.place()
     h:SetScript("OnMouseUp",function(_,b)
-        if b=="RightButton" then show(11) end
+        if b=="RightButton" then view.settings=G.settingsGroups[1]; show(11) end
     end)
     local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
@@ -2661,7 +2659,7 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
     elseif cmd=="minimap" then P.resetMinimap()
-    elseif cmd=="debug" then view.settings=G.diagnosticGroup; show(11)
+    elseif cmd=="debug" then G.tools.selected="Diagnostics"; view.settings=G.tools; show(11)
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
