@@ -183,8 +183,51 @@ local function closePicker()
     L.picking=nil
 end
 
+local function clamp(f,sx,sy)
+    local scale,w,h=f:GetScale(),f:GetWidth(),f:GetHeight()
+    local right=math.max(0,(UIParent:GetWidth()/scale-w)/2)
+    local top=UIParent:GetHeight()/(2*scale)
+    return math.max(-right,math.min(right,sx)),math.min(top,math.max(h-top,sy))
+end
+
+-- A single edit box covers the clicked value. Keep the other axis at full precision.
+local function finishInput(apply)
+    local axis=L.axis
+    if not axis then return end
+    local field=L.input
+    L.axis=nil
+    local text=field:GetText()
+    field:ClearFocus()
+    field:Hide()
+    if not apply or not L.draft or text==L.originalText then return end
+    local value=text:match("^%s*[+-]?%d+%.?%d*%s*$") and tonumber(text)
+    if not value then return end
+    local f,p=L.frames[L.selected],panels[L.selected]
+    local x,y=L.coordinates(f)
+    if axis==1 then x=value else y=value end
+    L.draft[p.x],L.draft[p.y]=clamp(f,x,y)
+    L.place(f,L.selected,L.draft)
+    return true
+end
+
+local function editAxis(n)
+    if finishInput(true) then L.refresh() end
+    closePicker()
+    local x,y=L.coordinates(L.frames[L.selected])
+    local field=L.input
+    L.axis=n
+    field:ClearAllPoints()
+    field:SetPoint("TOPLEFT",46+(n-1)*136,-432)
+    L.originalText=string.format("%.0f",n==1 and x or y)
+    field:SetText(L.originalText)
+    field:Show()
+    field:SetFocus()
+    field:HighlightText()
+end
+
 -- The two-column state list fits within the editor even at minimum UI scale.
 local function openPicker(key)
+    if finishInput(true) then L.refresh() end
     local f=L.picker
     if key==L.picking then closePicker(); return end
     L.picking=key
@@ -226,7 +269,7 @@ local function controls()
     local p=panels[i]
     ui:begin()
     local function change(fn)
-        return function() fn(); L.refresh() end
+        return function() finishInput(true); fn(); L.refresh() end
     end
     ui:icon("Settings",18,15,18,"mint")
     ui:label(45,6,190,36,"Edit HUD",18)
@@ -263,7 +306,7 @@ local function controls()
         local selected=L.showAreas==(n==2)
         ui:label(x,185,179,34,title,13,selected and "mint" or "sub","CENTER")
         if selected then ui:art("Strip",x,219,179,2,"mint") end
-        ui:hit(x,185,179,34,function() L.showAreas=n==2; controls() end)
+        ui:hit(x,185,179,34,function() finishInput(true); L.showAreas=n==2; controls() end)
     end
     local function switch(x,y,w,h,title,on,fn)
         ui:label(x+6,y,w-49,h,title,w<180 and 12 or 13,on and "text" or "sub")
@@ -324,11 +367,13 @@ local function controls()
                 local left=16+(n-1)*136
                 ui:card(left,432,130,32,"card")
                 ui:label(left+30,432,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
+                ui:hit(left+30,432,70,32,function() editAxis(n) end,"Edit "..axis)
                 for _,d in ipairs({-1,1}) do
                     local bx=left+(d==1 and 100 or 0)
                     ui:card(bx,432,30,32,"raised")
                     ui:icon(d==1 and "Plus" or "Minus",bx+9,442,12,"mint")
                     ui:hit(bx,432,30,32,change(function()
+                        local x,y=L.coordinates(L.frames[i])
                         local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
                         cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
                     end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
@@ -347,9 +392,12 @@ local function controls()
     end)
     switch(96,498,130,34,"Snap to grid",cfg.snapGrid,function()
         cfg.snapGrid=not cfg.snapGrid
-        if cfg.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
+        if cfg.snapGrid then cfg.snapPanels=false; L.showGrid=true; drawGrid(); L.grid:Show() end
     end)
-    switch(226,498,148,34,"Snap to panels",cfg.snapPanels,function() cfg.snapPanels=not cfg.snapPanels end)
+    switch(226,498,148,34,"Snap to panels",cfg.snapPanels,function()
+        cfg.snapPanels=not cfg.snapPanels
+        if cfg.snapPanels then cfg.snapGrid=false end
+    end)
     ui:button(16,550,175,38,"Cancel",function() L.close(false) end)
     ui:button(199,550,175,38,"Save",function() L.close(true) end,true)
     ui:finish()
@@ -396,10 +444,7 @@ local function destination(f)
         local step=gridStep/scale
         sx=math.floor(x/step+.5)*step
         sy=math.floor(y/step+.5)*step
-    end
-    -- Only one independent companion is visible in each scene. Attached
-    -- enemies already follow the HUD and must never attract their parent.
-    if cfg.snapPanels then
+    elseif cfg.snapPanels then
         local limit=10/scale
         for i,other in ipairs(L.frames) do
             if other~=f and other:IsShown() and free(i) then
@@ -412,9 +457,7 @@ local function destination(f)
             end
         end
     end
-    local right=math.max(0,(UIParent:GetWidth()/scale-w)/2)
-    local top=UIParent:GetHeight()/(2*scale)
-    return math.max(-right,math.min(right,sx)),math.min(top,math.max(h-top,sy))
+    return clamp(f,sx,sy)
 end
 
 local function guide(f)
@@ -430,6 +473,7 @@ local function mover(f,i)
     f.ui.hit=function() end
     f:SetFrameStrata("DIALOG")
     f:SetScript("OnMouseDown",function()
+        if finishInput(true) then L.refresh() end
         closePicker()
         if L.selected==i then return end
         if i==2 then selectPanel(i) else L.selected=i end
@@ -474,7 +518,24 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local f=panel("ForeverPvPLayout",width,height)
     L.window=f
     f:SetFrameStrata("FULLSCREEN_DIALOG")
-    f:SetPoint("LEFT",24,0)
+    local input=CreateFrame("EditBox",nil,f)
+    L.input=input
+    input:SetAutoFocus(false)
+    input:SetSize(70,32)
+    input:SetFrameLevel(f:GetFrameLevel()+5)
+    input:SetFontObject(GameFontHighlight)
+    input:SetJustifyH("CENTER")
+    input:SetMaxLetters(12)
+    local backdrop=input:CreateTexture(nil,"BACKGROUND")
+    backdrop:SetAllPoints()
+    backdrop:SetColorTexture(.09,.24,.28,1)
+    input:SetScript("OnEnterPressed",function() finishInput(true); L.refresh() end)
+    input:SetScript("OnEscapePressed",function() finishInput(false) end)
+    input:SetScript("OnTabPressed",function() editAxis(3-L.axis) end)
+    input:SetScript("OnEditFocusLost",function()
+        if L.axis then finishInput(true); L.refresh() end
+    end)
+    input:Hide()
     f.ui=P.UI.canvas(f)
     f:Hide()
     f:SetScript("OnHide",function() if L.draft then L.close(false) end end)
@@ -486,7 +547,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     L.picker:EnableMouse(true)
     L.picker.ui=P.UI.canvas(L.picker,true)
     L.picker:Hide()
-    f:SetScript("OnMouseDown",closePicker)
+    f:SetScript("OnMouseDown",function() closePicker(); if finishInput(true) then L.refresh() end end)
     -- Dismiss an open list when clicking elsewhere in the game.
     if pcall(L.picker.RegisterEvent,L.picker,"GLOBAL_MOUSE_DOWN") then
         L.picker:SetScript("OnEvent",function(self)
@@ -522,6 +583,8 @@ function L.open(i)
     L.showAreas=false
     L.draft={}
     copy(P.cfg,L.draft)
+    -- Older layouts preferred panel alignment when both were enabled.
+    if L.draft.snapPanels then L.draft.snapGrid=false end
     L.map,L.state=1,"Default view"
     selectPanel(i or 1)
     P.window:Hide()
@@ -532,6 +595,8 @@ function L.open(i)
     P.hud:Hide()
     P.announcementPanel:Hide()
     P.world.panel:Hide()
+    L.window:ClearAllPoints()
+    L.window:SetPoint("CENTER",UIParent,"CENTER",0,0)
     L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/height,(UIParent:GetWidth()-16)/width))
     if L.showGrid or L.draft.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
     L.window:Show()
@@ -540,6 +605,7 @@ end
 
 function L.close(save,stayClosed)
     if not L.draft then return end
+    finishInput(save)
     if L.moving then
         L.frames[L.moving]:SetScript("OnUpdate",nil)
         L.frames[L.moving]:StopMovingOrSizing()

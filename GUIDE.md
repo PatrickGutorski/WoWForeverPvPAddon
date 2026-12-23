@@ -76,15 +76,15 @@ Nearby enemies appear when detected. Instance contacts stay out of World PvP enc
 
 ### Edit HUD
 
-Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. Drag the editor by its title if it covers a panel. Click a sample or choose a tab to change its settings.
+Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Click a sample or choose a tab to change its settings.
 
 - **HUD** controls visibility, the default battleground view and the reputation bar. **Panel scale** sets all three panels to 80%, 100% or 120%.
 - **Calls** shows announcements below objectives or in a separate panel.
 - **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 
-Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
+Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use **Grid** for alignment and the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
 
-**Snap to grid** aligns the panel’s top center to the nearest grid intersection. **Snap to panels** aligns edges and centers within 10 UI units of a nearby separate panel. Enable both to prefer panel alignment and use the grid on the remaining axis. A mint outline shows where the panel will land. The minus and plus buttons bypass snapping for fine adjustments.
+**Snap to grid** aligns the panel’s top center to the nearest grid intersection. **Snap to panels** aligns edges and centers within 10 UI units of a nearby separate panel. Turning on one snapping mode turns the other off. Both can be off. A mint outline shows where the panel will land. Typed coordinates and the minus and plus buttons bypass snapping for fine adjustments.
 
 **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
 

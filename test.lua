@@ -22,7 +22,7 @@ function widget:Hide() self.visible=false end
 function widget:IsShown() return self.visible==true end
 function widget:SetPoint(point,x,y,dx,dy)
     self.x=x; self.y=y
-    if point=="TOP" and y=="CENTER" then self.cx,self.top=dx,dy
+    if (point=="TOP" or point=="CENTER") and y=="CENTER" then self.cx,self.top=dx,dy
     else self.cx,self.top=nil,nil end
 end
 function widget:GetFrameLevel() return 1 end
