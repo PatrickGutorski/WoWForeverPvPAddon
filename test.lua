@@ -213,10 +213,21 @@ do
     assert(not f:IsShown())
     press("Nearby enemies")
     tab("Enemy panel")
+    assert(buttons.Disabled.visible and not w.panel:IsShown())
+    local position=buttons["Enemy panel position"]
+    for _,hit in ipairs(P.window.ui.pools.hits) do
+        assert(not (hit.visible and hit.x==position.x-58 and hit.y==position.y+10))
+    end
     press("Placement")
+    assert(w.panel:IsShown() and w.panel.placing and w.panel.dragBar:IsShown())
     assert(f.ui.pools.tex[1].y==14)
     w.panel.dragBar.pin.scripts.OnClick()
     assert(cfg.worldLock and not w.panel.dragBar:IsShown() and buttons.Pinned.visible)
+    assert(w.panel:IsShown())
+    press("Placement")
+    assert(not w.panel:IsShown() and buttons.Disabled.visible and cfg.worldLock)
+    press("Placement")
+    assert(w.panel:IsShown() and not w.panel.dragBar:IsShown() and cfg.worldLock)
     press("Enemy panel position")
     assert(not cfg.worldLock and w.panel.dragBar:IsShown() and buttons.Unpinned.visible)
     for _,limit in ipairs({4,6,10,8}) do
@@ -225,6 +236,7 @@ do
         assert((f.height-f.y)*f.scale<=622 and cfg.scale==1.2)
     end
     tab("Enemy alerts")
+    assert(not w.panel:IsShown())
     assert(sampleHas("Vanish   •   Shadowfang"))
     press("Prominent warning")
     assert(not sampleHas("Vanish   •   Shadowfang"))

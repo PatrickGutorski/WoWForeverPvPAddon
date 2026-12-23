@@ -108,7 +108,10 @@ function W.settings(tab)
     option("Show players","Stealth warnings also appear in KoS mode.",P.cfg.onlyKos and "Kill on Sight only" or "All enemies",function() P.cfg.onlyKos=not P.cfg.onlyKos end)
     section="Enemy panel"
     option("Placement","Drag the separate panel by its dotted grip.",P.cfg.worldFree and "Separate" or "Attached",function() P.cfg.worldFree=not P.cfg.worldFree end)
-    option("Enemy panel position","Unpin to show the separate panel’s drag bar.",P.cfg.worldLock and "Pinned" or "Unpinned",function() P.cfg.worldLock=not P.cfg.worldLock end)
+    option("Enemy panel position",
+        P.cfg.worldFree and "Unpin to show the separate panel’s drag bar." or "Choose Separate to enable pinning.",
+        P.cfg.worldFree and (P.cfg.worldLock and "Pinned" or "Unpinned") or "Disabled",
+        P.cfg.worldFree and function() P.cfg.worldLock=not P.cfg.worldLock end)
     option("Visible rows","KoS players appear first.",tostring(P.cfg.worldRows or 8),function()
         P.cfg.worldRows=({[8]=4,[4]=6,[6]=10,[10]=8})[P.cfg.worldRows or 8]
     end)
@@ -334,12 +337,23 @@ function W.draw()
         f:SetClampedToScreen(not pinned)
         W.pinned=not not pinned
     end
+    local placing=P.window.placingEnemies==true and P.window:IsShown() and P.cfg.worldFree
+    if f.placing~=placing then
+        f.placing=placing
+        f:SetFrameStrata(placing and "FULLSCREEN_DIALOG" or "HIGH")
+    end
     f:updateDragBar()
     local rows=W.rows()
     local now=time()
     local preview=not pinned and W.preview and now<W.preview and not P.d.live and not P.preview
     local alert=W.alert
-    if preview then
+    if placing and not pinned and (#rows==0 or P.cfg.nearby==false) then
+        -- Placement stays visible without starting the timed preview or binding sample targets.
+        preview=true
+        rows=P.cfg.nearby==false and {} or sampleRows(now,now)
+        alert=rows[1]
+        W.menu:Hide()
+    elseif preview then
         rows=sampleRows(now,W.preview-15)
         alert=rows[1]
         W.menu:Hide()

@@ -2668,7 +2668,13 @@ function P.refresh()
     P.last=time()
     P.metrics.pages=P.metrics.pages+1
     local f=P.window
-    f.placingCalls=page==11 and G.settingsTab()=="Announcements" and not gear
+    local placementTab=page==11 and not gear and G.settingsTab()
+    f.placingCalls=placementTab=="Announcements"
+    local placingEnemies=placementTab=="Enemy panel"
+    if placingEnemies or f.placingEnemies then
+        f.placingEnemies=placingEnemies
+        P.world.draw()
+    end
     detachedAnnouncements()
     local debugging=page==11 and G.settingsTab()=="HUD debug" and P.preview~=nil
     if f.debugging~=debugging then
@@ -2861,6 +2867,10 @@ function P.setup()
     f.periodMenu=false
     f.characterMenu=false
     f:SetScript("OnHide",function()
+        if f.placingEnemies then
+            f.placingEnemies=false
+            P.world.draw()
+        end
         f.placingCalls=false
         detachedAnnouncements()
         if f.slotMenu then f.slotMenu:Hide() end
