@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.102
+
+- Threat Tracker now fits each enemy on one row. Names fade after contact, stealth warnings show an icon and countdown, and Kill on Sight reasons appear on hover.
+- Threat Tracker and Battle Alerts now have white titles. A teal background marks your target, and enemy levels turn red only when more than two levels above yours.
+- Combat and honor stats use consistent colors across the HUD, dashboard, history and scoreboards. Both hourly gain rates stay gray on the HUD.
+
 ## 0.3.101
 
 - Fixed missing battleground ranks. Player rows now show the scoreboard rank as a gold number without an icon.
