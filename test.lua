@@ -567,7 +567,13 @@ do
         assert(badge.rgb==(({Win="60e8c1",Loss="ff8995"})[result] or "a9bcd4"))
         local tile,wholeRow
         for _,t in ipairs(f.ui.pools.tex) do
-            if t.visible and t.x==badge.x and t.width==badge.width and t.height==42 and t.y==-463 then tile=true end
+            if t.visible and t.x==badge.x and t.width==badge.width and t.height==42 and t.y==-463 then
+                assert(badge.y-badge.height-(t.y-t.height)==3)
+                for _,icon in ipairs(f.ui.pools.tex) do
+                    if icon.visible and icon.texturePath:find("Battle.tga",1,true) and icon.x>t.x and icon.x<t.x+t.width
+                        and math.abs(icon.y-icon.height/2-(t.y-12))<.01 then tile=true end
+                end
+            end
         end
         for _,hit in ipairs(f.ui.pools.hits) do
             if hit.visible and hit.x==badge.x-10 and hit.y==-457 and hit.width==944 and hit.height==54 then wholeRow=true end
@@ -1142,6 +1148,15 @@ local function openLatest()
 end
 openLatest()
 do
+    local header,sidebar
+    for _,label in ipairs(P.window.ui.pools.text) do
+        if label.visible and label.align=="CENTER" and label.font==11 and
+            (label.text=="Win" or label.text=="Loss" or label.text=="Partial" or label.text=="Unknown") then
+            if label.y==-120 and label.height==16 then header=true end
+            if label.height==24 then sidebar=true end
+        end
+    end
+    assert(header and sidebar)
     local icon=hoverFirstItem()
     assert(GameTooltip.link==link)
     local shift,inserted=false,nil

@@ -884,18 +884,30 @@ end
 local function repText(record)
     if P.cfg.showReputation and record.repGained then return "+"..digits(record.repGained).." rep" end
 end
+-- Keep equal insets around the swords and result. Short sidebar rows
+-- place them side by side, while taller cards stack them.
+local function resultBadge(x,y,h,result)
+    result=result or "Unknown"
+    local tint=resultColor(result)
+    local compact=h<40
+    local width=((result=="Win" or result=="Loss") and 46 or 66)+(compact and 10 or 0)
+    c:art("Tile",x,y,width,h,"bg",-2,.85)
+    c:art("Tile",x,y,width,h,tint,-1,.16)
+    if compact then
+        c:icon("Battle",x+5,y+(h-14)/2,14,tint)
+        c:label(x+20,y,width-23,h,result,11,tint,"CENTER")
+    else
+        local pad=3
+        c:icon("Battle",x+(width-18)/2,y+pad,18,tint)
+        c:label(x,y+h-pad-16,width,16,result,11,tint,"CENTER")
+    end
+    return width
+end
 local function battle(m,y,history)
     local height=history and 55 or 54
-    local tint=resultColor(m.result)
-    local result=m.result or "Unknown"
-    local badgeWidth=(result=="Win" or result=="Loss") and 46 or 66
     c:art(scenic(m.map),X,y,212,height,"white",-4,.45)
     c:art("MapFade",X+136,y,76,height,"card",-3)
-    -- Keep the result inside the badge, including partial and unknown matches.
-    c:art("Tile",X+10,y+6,badgeWidth,42,"bg",-2,.85)
-    c:art("Tile",X+10,y+6,badgeWidth,42,tint,-1,.16)
-    c:icon("Battle",X+10+(badgeWidth-18)/2,y+10,18,tint)
-    c:label(X+10,y+29,badgeWidth,16,result,11,tint,"CENTER")
+    local badgeWidth=resultBadge(X+10,y+6,height-12,m.result)
     local left=22+badgeWidth
     c:label(X+left,y+5,302-left,22,m.map,14,"text","LEFT",true)
     c:label(X+left,y+27,302-left,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
@@ -1752,11 +1764,11 @@ local function detail()
     c:card(X,82,W,96)
     c:art(scenic(m.map),X+W-320,82,320,96,"white",-4,.5)
     c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
-    c:badge("Battle",X+14,97,46,resultColor(m.result))
+    local left=28+resultBadge(X+14,96,43,m.result)
     local gain=repText(m)
-    if gain then c:label(X+519,93,150,26,gain,15,statColors.repGained,"RIGHT") end
-    c:label(X+74,93,440,26,m.map.."   •   "..m.result,18,resultColor(m.result))
-    c:label(X+74,119,440,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
+    if gain then c:label(X+370,93,138,26,gain,15,statColors.repGained,"RIGHT") end
+    c:label(X+left,93,368-left,26,m.map,18,"text")
+    c:label(X+left,119,514-left,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
     local totals=table.concat({combat(m),statText("damageDone",digits(m.damageDone)).." damage",
         statText("healingDone",digits(m.healingDone)).." healing",
         statText("honorGained",digits(m.honorGained)).." honor",signed(m.rp).." RP"},"   •   ")
@@ -2305,7 +2317,11 @@ function G.sidebar(f)
         local data=character().matches
         for i=#data,math.max(1,#data-11),-1 do
             local m=data[i]
-            menuRow(railX,y,204,m.map.."   •   "..m.result,m==(selected or data[#data]),function()
+            local active=m==(selected or data[#data])
+            if active then G.selection(railX,y,204,30) end
+            local inset=14+resultBadge(railX+6,y+3,24,m.result)
+            c:label(railX+inset,y,200-inset,30,m.map,12,active and "mint" or "sub")
+            c:hit(railX,y,204,30,function()
                 selected=m
                 offset=0
                 P.refresh()
