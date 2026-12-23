@@ -168,7 +168,7 @@ do
     end
     local old=P.cfg
     cfg=setmetatable({scale=1.2,showAnnouncements=true,separateAnnouncements=false,
-        nearby=true,worldHealth=true,worldRows=8,onlyKos=false,stealth=true,infer=true,
+        nearby=true,worldRows=8,onlyKos=false,stealth=true,infer=true,
         prominent=true,worldFree=false,playerVoice=true},{__index=old})
     P.cfg=cfg
     local speak=P.speakPlayer
@@ -201,11 +201,9 @@ do
     local w=P.world
     local pending,alert,preview=w.pending,w.alert,w.preview
     P.nav[13].action()
-    assert(sampleHas("72%") and sampleHas("Bloodrage"))
+    assert(sampleHas("Nearby enemies") and sampleHas("Bloodrage"))
     assert(sampleHas("Vanish") and sampleHas("15s"))
-    press("Health bars")
-    assert(not sampleHas("72%"))
-    press("Health bars")
+    assert(not sampleHas("72%") and not buttons["Health bars"])
     press("Show players")
     assert(not sampleHas("Bloodrage") and sampleHas("Shadowfang") and sampleHas("Nightleaf"))
     press("Show players")

@@ -94,7 +94,6 @@ function W.settings(tab)
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
     switch("nearby","Nearby enemies","Show the nearby enemy panel.")
-    switch("worldHealth","Health bars","Show health percentages when available.")
     switch("worldClick","Click to target","Target enemies by name. Targets lock in combat.")
     if W.nameplatesOff() then
         local locked=P.read(InCombatLockdown)
@@ -231,27 +230,36 @@ local function bind(slots)
     end
 end
 
+local function enemyHeader(ui,w,count,preview)
+    ui:card(0,0,w,28,"raised")
+    ui:icon("Battle",12,7,14,"mint")
+    ui:label(34,0,w-100,28,preview and "Nearby enemies • Preview" or "Nearby enemies",12,"sub")
+    ui:label(w-60,0,42,28,count,13,"text","RIGHT")
+    return 32
+end
+
 local function row(ui,e,y,w,preview,fixed,active,assignedName)
     local fresh=active and time()==e.at
-    local hp=fresh and P.cfg.worldHealth~=false and e.hp
     local warning=active and e.warning
     local reason=e.reason
-    local h=fixed or 28+(hp and 18 or 0)+(reason and 18 or 0)+(warning and 18 or 0)
+    local h=fixed or 28+(reason and 18 or 0)+(warning and 18 or 0)
     local selected=preview and e.selected or e.guid and e.guid==W.units.target
-    ui:card(6,y,w-12,h,selected and "17464c" or reason and "421f2c" or warning and "32254a" or "dark")
-    if selected then ui:art("Strip",6,y,3,h,"mint") end
+    if selected then ui:card(6,y,w-12,h,"active") end
+    local accent=selected and "mint" or warning and "violet" or reason and "red"
+    if accent then ui:art("Strip",6,y+3,2,h-6,accent) end
+    ui:art("Strip",12,y+h,w-24,1,"track",-2,.7)
     local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class]
     if coords then
-        local icon=ui:art("Strip",14,y+5,18,18,"white")
+        local icon=ui:art("Strip",14,y+5,16,16,"white")
         icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
         icon:SetTexCoord(unpack(coords))
-    else ui:icon("Battle",14,y+5,18,"sub") end
+    else ui:icon("Battle",14,y+5,16,"sub") end
     if reason then ui:icon("Graveyard",w-82,y+6,16,"red") end
-    ui:label(40,y,170,25,assignedName or e.name,14,(fresh or warning) and color(e) or "dim")
+    ui:label(40,y,170,25,assignedName or e.name,13,(fresh or warning) and color(e) or "dim")
     if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
     elseif fresh and e.targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
     local diff=(e.level or 0)-(P.read(UnitLevel,"player") or 0)
-    ui:label(w-60,y,42,25,level(e),13,diff>2 and "red" or diff< -3 and "dim" or "gold","RIGHT")
+    ui:label(w-60,y,42,25,level(e),12,diff>2 and "red" or diff< -3 and "dim" or "gold","RIGHT")
     local dy=25
     if warning and dy+18>h then
         ui:art("Strip",w-8,y,3,h,"violet")
@@ -263,14 +271,8 @@ local function row(ui,e,y,w,preview,fixed,active,assignedName)
             icon:SetTexture(texture)
             icon:SetTexCoord(.07,.93,.07,.93)
         end
-        ui:label(40,y+dy,w-100,18,warning,13,"violet")
-        ui:label(w-56,y+dy,38,18,(15-time()+e.warned).."s",12,"violet","RIGHT")
-        dy=dy+18
-    end
-    if hp and dy+18<=h then
-        local tint=hp>60 and "197653" or hp>30 and "a17119" or "a73245"
-        ui:bar(40,y+dy,w-58,16,hp/100,tint)
-        ui:label(40,y+dy,w-58,16,hp.."%",12,"white","CENTER",true)
+        ui:label(40,y+dy,w-100,18,warning,12,"violet")
+        ui:label(w-56,y+dy,38,18,(15-time()+e.warned).."s",11,"violet","RIGHT")
         dy=dy+18
     end
     if reason and dy+18<=h then ui:label(40,y+dy,w-56,18,reason,12,"red") end
@@ -282,16 +284,16 @@ local function row(ui,e,y,w,preview,fixed,active,assignedName)
 end
 
 local function sampleRows(now,warned)
-    return {{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=warned,at=now,hp=72,selected=true},
-            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now,hp=100},
-            {name="Bloodrage",class="WARRIOR",level=60,at=now,hp=24,targeting=true}}
+    return {{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=warned,at=now,selected=true},
+            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now},
+            {name="Bloodrage",class="WARRIOR",level=60,at=now,targeting=true}}
 end
 
 local function prominentWarning(ui,alert,y,w,now)
     if alert and alert.warning and now-alert.warned<3 and P.cfg.prominent~=false then
-        ui:card(6,y,w-12,32,"422f60")
-        ui:label(14,y,w-28,32,alert.warning.."   •   "..alert.name,15,"violet","CENTER")
-        return y+36
+        ui:card(6,y+3,w-12,26,"raised")
+        ui:label(14,y+3,w-28,26,alert.warning.."   •   "..alert.name,13,"violet","CENTER")
+        return y+32
     end
     return y
 end
@@ -310,9 +312,7 @@ function W.drawSample(ui)
             rows[#rows+1]={name=name,class="WARRIOR",level=60,at=now-2}
         end
     end
-    ui:icon("Battle",14,10,18,"red")
-    ui:label(40,4,w-60,30,"Nearby enemies   •   "..#rows,14)
-    local y,limit=36,math.min(#rows,P.cfg.worldRows or 8)
+    local y,limit=enemyHeader(ui,w,#rows),math.min(#rows,P.cfg.worldRows or 8)
     for i=1,limit do y=y+row(ui,rows[i],y,w,true,nil,true)+2 end
     if #rows>limit then
         ui:label(12,y,w-24,24,"+"..(#rows-limit).." more enemies",12,"sub")
@@ -376,9 +376,8 @@ function W.draw()
     end
     local ui,w=f.ui,P.objectives.hudWidth
     ui:begin()
-    ui:icon("Battle",14,10,18,"red")
-    ui:label(40,4,w-60,30,(preview and "Preview" or "Nearby enemies").."   •   "..#rows,14)
-    local y,slots,used,live=36,{},{},{}
+    local y=enemyHeader(ui,w,#rows,preview)
+    local slots,used,live={},{},{}
     for _,e in ipairs(rows) do live[e.guid or e]=e end
     if pinned then
         for _,slot in ipairs(bindings) do

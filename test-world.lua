@@ -251,9 +251,9 @@ players.target=players.nameplate1
 UnitIsUnit=function(u) return u=="nameplate1target" or u=="targettarget" end
 local names={["Player-1"]="Shadow Fang",["Player-2"]="Frostbite",["Player-20"]="Rival",["Player-21"]="Blade"}
 UnitNameUnmodified=function(u) return names[players[u]] end
-local health=72
-UnitHealth=function() return health end
-UnitHealthMax=function() return 100 end
+local healthReads=0
+UnitHealth=function() healthReads=healthReads+1; return 72 end
+UnitHealthMax=function() healthReads=healthReads+1; return 100 end
 GetGuildInfo=function() return "Watch" end
 local locked=false
 InCombatLockdown=function() return locked end
@@ -276,28 +276,22 @@ scan()
 assert(W.near["Player-1"].guild=="Watch" and W.near["Player-20"] and groupScans==1)
 W.draw()
 W.draw()
-assert(scans==1 and label("72%") and label("Targets you"))
-local percent=label("72%")
-local track
-for _,t in ipairs(W.panel.ui.pools.tex) do
-    if t.visible and t.x==percent.x and t.y==percent.y and t.width==percent.width and t.height==percent.height then track=t end
-end
-assert(track and percent.hasBarShadow,"HP text must occupy the bar itself")
+assert(scans==1 and healthReads==0 and label("Targets you"))
+assert(label("Nearby enemies").font==12 and label("Shadow Fang").font==13)
+assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
 assert(not next(P.d.encounters))
 now=now+1
-health=secret
 scan()
 W.draw()
 assert(groupScans==1 and not label("72%"))
-health=26
 locked=true
 W.mark(P.d,W.near["Player-20"],"Rival")
 plates[2]={namePlateUnitToken="nameplate2"}
 scan()
 W.draw()
 assert(W.pinned and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
-assert(label("Frostbite") and label("26%") and not W.targets[3]:IsShown())
+assert(label("Frostbite") and not W.targets[3]:IsShown())
 raid=true
 now=now+2
 scan()
@@ -309,10 +303,10 @@ emit("PLAYER_REGEN_ENABLED")
 scan()
 W.draw()
 assert(not W.pinned and b:GetAttribute("macrotext1")=="/targetexact Frostbite")
-P.cfg.worldClick,P.cfg.worldHealth=false,false
+P.cfg.worldClick=false
 W.draw()
-assert(not b:IsShown() and not label("26%"))
-P.cfg.worldClick,P.cfg.worldHealth=true,true
+assert(not b:IsShown() and healthReads==0)
+P.cfg.worldClick=true
 local cvar="0"
 C_CVar={GetCVar=function() return cvar end,SetCVar=function(k,v) assert(k=="nameplateShowEnemies"); cvar=v end}
 assert(W.nameplatesOff())

@@ -200,13 +200,6 @@ local function observe(u)
     e.dead=read(UnitIsDeadOrGhost,u)
     e.targeting=read(UnitIsUnit,u.."target","player")
     if not e.guild then e.guild=read(GetGuildInfo,u) end
-    e.hp=nil
-    if P.cfg.worldHealth~=false and not e.dead then
-        local current,maximum=read(UnitHealth,u),read(UnitHealthMax,u)
-        if current and maximum and maximum>0 and current>=0 and current<=maximum then
-            e.hp=math.floor(100*current/maximum+.5)
-        end
-    end
     if e.possible or e.dead or fresh then e.warning,e.possible,e.aura=nil,nil,nil end
     e.lost=nil
     if u:match("^nameplate") and (e.class=="ROGUE" or e.class=="DRUID") then
