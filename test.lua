@@ -1161,7 +1161,8 @@ local requests=0
 function RequestBattlefieldScoreData() requests=requests+1 end
 row.damageDone,row.healingDone,row.honorGained=0,0,0
 local mine={guid="ID",faction=1,damageDone=0,healingDone=0,deaths=0}
-mine.classToken,mine.roleAssigned,mine.honorLevel="PRIEST",128,P.rank
+-- Scoreboard ranks must not depend on the separate personal rank tracker.
+mine.classToken,mine.roleAssigned,mine.honorLevel="PRIEST",128,P.rank==14 and 13 or 14
 local enemy={classToken="MAGE",honorLevel=11,roleAssigned=secret,guid="OTHER",name="Player",faction=0,damageDone=999999}
 GetNumBattlefieldScores=const(2)
 C_PvP.GetScoreInfo=function(i) return i==1 and enemy or mine end
@@ -1218,6 +1219,18 @@ do
     assert(f.width==1040 and has("Overview"))
     assert(f:IsShown() and has("Priest (1)") and has("Mage (1)") and has("YOU"))
     assert(has("11") and has("Rank") and has("1 / 10") and not has("Performance") and not has("Dmg"))
+    local function checkRowRank(nameX,rankX,rank)
+        local y
+        for _,label in ipairs(f.ui.pools.text) do
+            if label.visible and label.x==nameX and label.text=="Player" then y=label.y end
+        end
+        for _,label in ipairs(f.ui.pools.text) do
+            if label.visible and label.x==rankX and label.y==y and label.text==tostring(rank) then return end
+        end
+        error("Missing rank on player row: "..rank)
+    end
+    checkRowRank(33,329,mine.honorLevel)
+    checkRowRank(698,994,11)
     hit(f.ui,"Filter by Mage")()
     assert(not has("YOU") and has("Mage (1)") and has("No Mage players reported"))
     hit(f.ui,"Clear class filter")()
@@ -1347,7 +1360,10 @@ assert(requests==2)
 mine.damageDone,mine.healingDone,mine.honorGained=3245,421,19
 mine.killingBlows,mine.honorableKills,mine.deaths=2,10,1
 mine.stats={{pvpStatValue=0},{pvpStatValue=3}}
+mine.honorLevel=nil
+enemy.honorLevel=12
 event("UPDATE_BATTLEFIELD_SCORE")
+assert(P.teamRows[1].rank==12)
 assert(requests==2 and active.damageDone==3245 and active.healingDone==421 and active.honorGained==19)
 assert(active.killingBlows==2 and active.honorableKills==10 and active.deaths==1)
 assert(active.stats[2]==3 and not shown("Damage") and not shown("Objective 2"))

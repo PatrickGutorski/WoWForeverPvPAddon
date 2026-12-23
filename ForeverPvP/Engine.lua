@@ -363,7 +363,6 @@ local function personal(m,final,updated)
     snapshot(direct,player)
     local rows,counts={},{}
     local roster=not final and {}
-    local ownLevel=field(direct,"honorLevel")
     local name=read(UnitName,"player")
     local full=name and name.."-"..(read(GetNormalizedRealmName) or GetRealmName())
     local count=read(GetNumBattlefieldScores)
@@ -378,12 +377,12 @@ local function personal(m,final,updated)
             if guid and id then own=id==guid
             else own=n and (n==full or n==name) end
             if roster and (side==0 or side==1) then
-                local level=field(row,"honorLevel")
-                if own then ownLevel=level or ownLevel end
-                local rank=(own and P.rank) or field(row,"honorRank") or field(row,"pvpRank")
-                if type(rank)~="number" or rank<1 or rank>14 then rank=nil end
+                -- Forever's battleground scoreboard uses honorLevel as the PvP rank.
+                local rank=field(row,"honorLevel") or field(row,"honorRank") or field(row,"pvpRank")
+                if own and not rank then rank=field(direct,"honorLevel") or P.rank end
+                if type(rank)~="number" or rank<1 or rank>14 or rank%1~=0 then rank=nil end
                 roster[#roster+1]={side=side,guid=id,name=n or (own and name) or "—",own=own,
-                    rank=rank,level=level,class=field(row,"classToken")}
+                    rank=rank,class=field(row,"classToken")}
             end
             if own or final then
                 local r={}
@@ -405,15 +404,7 @@ local function personal(m,final,updated)
             end
         end
     end
-    if roster then
-        -- Some clients report honor level separately from PvP rank.
-        if P.rank and P.rank>0 and ownLevel==P.rank then
-            for _,p in ipairs(roster) do
-                if not p.rank and type(p.level)=="number" and p.level>=1 and p.level<=14 then p.rank=p.level end
-            end
-        end
-        P.teamMatch,P.teamRows=m,roster
-    end
+    if roster then P.teamMatch,P.teamRows=m,roster end
     if name then P.d.displayName=fullName(name,player.name) or P.d.displayName end
     if next(counts) then m.alliance,m.horde=counts[1],counts[0] end
     if #rows>0 then m.rows=rows end

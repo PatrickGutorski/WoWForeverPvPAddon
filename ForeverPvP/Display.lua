@@ -454,8 +454,8 @@ local function composition()
                 c:label(x+23,y,endX-x-31-(p.own and 45 or 0),rowHeight,p.name,13,p.own and "gold" or "text")
                 if p.own then c:label(endX-50,y,42,rowHeight,"YOU",10,"gold","RIGHT") end
                 if t.ranked then
-                    if p.rank then c:icon("Ranks",x+width-48,y+4,14,"gold") end
-                    c:label(x+width-32,y,22,rowHeight,val(p.rank),13,p.rank and "gold" or "sub","RIGHT")
+                    if p.rank then c:icon("Ranks",x+width-52,y+4,14,"gold") end
+                    c:label(x+width-36,y,26,rowHeight,val(p.rank),14,p.rank and "gold" or "sub","RIGHT")
                 end
                 c:hit(x,y,width,rowHeight,nil,p.name.."|n"..title.." • "..(p.rank and "Rank "..p.rank or "Rank unavailable"))
             end
