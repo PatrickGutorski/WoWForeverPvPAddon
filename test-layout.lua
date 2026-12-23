@@ -81,8 +81,10 @@ for _,icon in ipairs({"BattleHUD","BattleAlerts","ThreatTracker"}) do
         assert(found,"Missing panel icon "..icon)
     end
 end
-press("Show grid")
+press("Grid")
 assert(L.grid:IsShown())
+press("Off")
+assert(not L.grid:IsShown())
 assert(not has(L.window,"Reputation") and not has(L.window,"Visibility"))
 for _,size in ipairs({1.2,.8,1}) do
     L.scaleSlider.scripts.OnValueChanged(L.scaleSlider,size*100)
@@ -294,13 +296,13 @@ P.nav[12].action()
 open("Edit Battle Alerts")
 press("Separate")
 press("Grid")
-press("Panels")
+press("Off")
 do
     local ys={}
     for _,label in ipairs(L.window.ui.pools.text) do
         if label.visible then ys[label.text]=label.y end
     end
-    assert(ys["Snap to"]>ys.Alerts and ys["Show grid"]>ys.Battle)
+    assert(ys["Snap to"]>ys.Alerts and ys.Grid>ys.Battle and not ys["Show grid"] and not ys.Panels)
     local d=L.draft
     d.worldFree=true
     d.x,d.y=-200,200
@@ -379,16 +381,14 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
         calls.scripts.OnDragStop()
         assert(not L.guide:IsShown() and not calls.scripts.OnUpdate)
     end
-    assert(L.draft.snapPanels and not L.draft.snapGrid)
-    drop(188,214)
-    assert(math.abs(L.draft.callX-183)<.001 and math.abs(L.draft.callY-217)<.001)
-    L.draft.hudScale=scale*.75
-    L.refresh()
-    drop(174,162)
-    assert(math.abs(L.draft.callX-171.25)<.001 and math.abs(L.draft.callY-162.75)<.001)
-    L.draft.hudScale=nil
+    assert(not L.draft.snapGrid and not L.grid:IsShown())
+    calls.scripts.OnDragStart()
+    calls.cx,calls.top=188,214
+    assert(not L.guide:IsShown())
+    calls.scripts.OnDragStop()
+    assert(math.abs(L.draft.callX-188)<.001 and math.abs(L.draft.callY-214)<.001)
     press("Grid")
-    assert(L.draft.snapGrid and not L.draft.snapPanels)
+    assert(L.draft.snapGrid and L.grid:IsShown())
     drop(301,-71)
     local left=(L.draft.callX-calls.width/2)*scale
     assert(math.abs(left-32*math.floor((301-calls.width/2)*scale/32+.5))<.001)
@@ -397,7 +397,7 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
     drop(-600/scale+calls.width/2,400/scale)
     assert(math.abs((L.draft.callX-calls.width/2)*scale+576)<.001)
     assert(math.abs(L.draft.callY*scale-384)<.001)
-    press("Panels")
+    press("Off")
 end
 press("Cancel")
 assert(not cfg.snapGrid and not cfg.snapPanels and not cfg.showGrid)
@@ -407,22 +407,17 @@ for _,tab in ipairs({"Alerts","Threats","Battle"}) do
     press(tab)
     assert(L.grid:IsShown() and L.draft.snapGrid and not L.draft.snapPanels)
 end
-press("Show grid")
 press("Save")
+cfg.showGrid=false
 cmd("edit")
-assert(not L.grid:IsShown() and L.draft.snapGrid)
-press("Show grid")
-press("Panels")
-press("Save")
-cmd("edit")
-assert(L.grid:IsShown() and L.draft.snapPanels and not L.draft.snapGrid)
+assert(L.grid:IsShown() and L.draft.snapGrid)
 press("Off")
-assert(L.grid:IsShown() and not L.draft.snapGrid and not L.draft.snapPanels)
-press("Show grid")
-press("Save")
-cfg.snapGrid,cfg.snapPanels=true,true
+assert(not L.grid:IsShown() and not L.draft.snapGrid)
+press("Cancel")
+assert(cfg.snapGrid)
+cfg.snapGrid,cfg.snapPanels,cfg.showGrid=true,true,true
 cmd("edit")
-assert(L.window.cx==0 and L.window.top==220 and L.draft.snapPanels and not L.draft.snapGrid)
+assert(L.window.cx==0 and L.window.top==220 and not L.grid:IsShown() and not L.draft.snapGrid)
 press("Edit X")
 L.input:SetText("-123")
 L.input.scripts.OnTabPressed()
@@ -440,7 +435,7 @@ assert(L.draft.x==-123 and not L.input:IsShown())
 press("Edit Y")
 L.input:SetText("101")
 press("Save")
-assert(cfg.x==-123 and cfg.y==101 and not cfg.snapGrid)
+assert(cfg.x==-123 and cfg.y==101 and not cfg.snapGrid and cfg.showGrid==nil and cfg.snapPanels==nil)
 cmd("edit")
 press("Reset position")
 press("Off")

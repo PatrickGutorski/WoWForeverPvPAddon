@@ -44,7 +44,7 @@ end
 
 -- Samples read the saved panel preferences, but Save only writes layout keys.
 local gridStep=32
-local keys={"showGrid","snapGrid","snapPanels","hudScale","callScale","worldScale","x","y",
+local keys={"snapGrid","hudScale","callScale","worldScale","x","y",
     "callX","callY","worldX","worldY","separateAnnouncements","worldFree",
     "callAttached","callDock","worldDock"}
 local panels={
@@ -190,7 +190,7 @@ local function drawGrid()
     ui:finish()
 end
 local function updateGrid(cfg)
-    if cfg.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
+    if cfg.snapGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
 end
 local function outline(ui,x,y,w,h,tint)
     ui:art("Strip",x,y,w,1,tint,3)
@@ -462,21 +462,14 @@ local function controls()
 
     local tools=112
     ui:art("Strip",0,tools,width,54,"card",-4)
-    ui:label(16,tools+12,55,30,"Snap to",12,"sub")
-    local active=cfg.snapGrid and 2 or cfg.snapPanels and 3 or 1
-    for n,title in ipairs({"Off","Grid","Panels"}) do
-        choice(72+(n-1)*59,tools+12,56,title,active==n,function()
-            cfg.snapGrid,cfg.snapPanels=n==2,n==3
-            if cfg.snapGrid then cfg.showGrid=true; updateGrid(cfg) end
-        end,n==3 and "Align edges without attaching. Shift-drag to ignore snapping." or nil)
+    ui:label(16,tools+12,90,30,"Snap to",13,"text")
+    for n,title in ipairs({"Off","Grid"}) do
+        local grid=n==2
+        choice(110+(n-1)*132,tools+12,128,title,grid==cfg.snapGrid,function()
+            cfg.snapGrid=grid
+            updateGrid(cfg)
+        end)
     end
-    ui:label(255,tools+12,76,30,"Show grid",12,cfg.showGrid and "text" or "sub","RIGHT")
-    ui:card(340,tools+18,34,18,cfg.showGrid and "mint" or "track",-3)
-    ui:card(cfg.showGrid and 358 or 343,tools+21,13,12,cfg.showGrid and "bg" or "sub",-2)
-    ui:hit(255,tools+12,119,30,change(function()
-        cfg.showGrid=not cfg.showGrid
-        updateGrid(cfg)
-    end))
 
     ui:art("Strip",0,166,width,42,"nav",-4)
     for n,panel in ipairs(panels) do
@@ -595,6 +588,7 @@ local function controls()
     ui:label(16,footer,100,36,"Reset layout",12,"sub")
     ui:hit(16,footer,100,36,change(function()
         copyLayout({},cfg)
+        cfg.snapGrid=false
         cfg.hudScale,cfg.callScale,cfg.worldScale=1,1,1
         updateGrid(cfg)
     end),"Reset placement, positions, scales, grid and snapping for all panels. Save to apply.")
@@ -615,22 +609,6 @@ end
 function L.refresh()
     scene()
     controls()
-end
-
--- Compare edges in the moving panel’s coordinate system.
-local function align(center,size,other,span,limit,fallback)
-    local best=fallback
-    local function consider(target)
-        local distance=math.abs(target-center)
-        if distance<=limit then best,limit=target,distance end
-    end
-    consider(other)
-    for _,sign in ipairs({-1,1}) do
-        local edge=other+sign*span/2
-        consider(edge-size/2)
-        consider(edge+size/2)
-    end
-    return best
 end
 
 -- Keep the corner on a grid line even when the nearest line is off screen.
@@ -715,11 +693,10 @@ local function destination(f)
         if d then return sx,sy,d end
         return x,y
     end
-    if not L.bounds and (L.solo or not (cfg.snapGrid or cfg.snapPanels)) then return x,y end
+    if not L.bounds and (L.solo or not cfg.snapGrid) then return x,y end
     local scale=f:GetScale()
     local w,h=f:GetWidth(),f:GetHeight()
     local sx,sy=x,y
-    local edge
     if cfg.snapGrid and not L.solo then
         -- Saved positions use top center. Snap the visible top left in UIParent units.
         local halfW,halfH=UIParent:GetWidth()/2,UIParent:GetHeight()/2
@@ -729,38 +706,13 @@ local function destination(f)
         if b and b.ymin<=b.ymax then ymin,ymax=b.ymin*scale,b.ymax*scale end
         sx=gridLine((x-w/2)*scale,xmin,xmax)/scale+w/2
         sy=gridLine(y*scale,ymin,ymax)/scale
-    elseif cfg.snapPanels and not L.solo then
-        local limit=10/scale
-        for i,other in ipairs(L.frames) do
-            if other:IsShown() and not follows(i,L.moving,cfg) then
-                local ox,oy=L.coordinates(other)
-                local ratio=other:GetScale()/scale
-                ox,oy=ox*ratio,oy*ratio
-                local ow,oh=other:GetWidth()*ratio,other:GetHeight()*ratio
-                local dx,dy=x-ox,y-h/2-oy+oh/2
-                local ex,ey=math.abs(dx)-(w+ow)/2,math.abs(dy)-(h+oh)/2
-                -- Only align centers along a shared edge. Never snap panels on top of each other.
-                if math.abs(ex)<=limit and ey<=limit then
-                    sx=ox+(dx<0 and -1 or 1)*(w+ow)/2
-                    sy=align(y-h/2,h,oy-oh/2,oh,limit,y-h/2)+h/2
-                    edge=dx<0 and "Right" or "Left"
-                    limit=math.abs(ex)
-                elseif math.abs(ey)<=limit and ex<=limit then
-                    sy=dy>0 and oy+h or oy-oh
-                    sx=align(x,w,ox,ow,limit,x)
-                    edge=dy>0 and "Bottom" or "Top"
-                    limit=math.abs(ey)
-                end
-            end
-        end
     end
     local b=L.bounds
     if b then
         if b.xmin<=b.xmax then sx=math.max(b.xmin,math.min(b.xmax,sx)) end
         if b.ymin<=b.ymax then sy=math.max(b.ymin,math.min(b.ymax,sy)) end
     end
-    sx,sy=clamp(f,sx,sy)
-    return sx,sy,nil,edge
+    return clamp(f,sx,sy)
 end
 
 local function dashed(ui,w,h)
@@ -776,14 +728,14 @@ local function dashed(ui,w,h)
     end
 end
 local function guide(f)
-    local x,y,d,snap=destination(f)
+    local x,y,d=destination(f)
     local frame=L.guide
     frame:ClearAllPoints()
     frame:SetPoint("TOP",UIParent,"CENTER",x,y)
     local caption=d and (d.side.."  •  Gap "..d.gap.."  •  Offset "..d.offset)
         or attached(L.moving,L.draft) and "Release to detach" or ""
-    if frame.caption~=caption or frame.snap~=snap then
-        frame.caption,frame.snap=caption,snap
+    if frame.caption~=caption then
+        frame.caption=caption
         local ui=frame.ui
         local w,h=f:GetWidth(),f:GetHeight()
         ui:begin()
@@ -792,9 +744,9 @@ local function guide(f)
             ui:card(w/2-104,5,208,24,"dark")
             ui:label(w/2-104,5,208,24,caption,12,"mint","CENTER")
         end
-        if d or snap then
-            local edge=snap or opposite[d.side]
-            local gap=d and d.gap or 0
+        if d then
+            local edge=opposite[d.side]
+            local gap=d.gap
             if vertical(edge) then ui:art("Strip",edge=="Left" and -gap or w+gap,0,2,h,"mint")
             else ui:art("Strip",0,edge=="Top" and -gap or h+gap,w,2,"mint") end
         end
@@ -901,7 +853,7 @@ local function dragHandle(handle,index)
         L.moving=i
         L.bounds=footprint(i,f)
         f:StartMoving()
-        if attached(i,L.draft) or (not L.solo and (L.draft.snapGrid or L.draft.snapPanels)) then
+        if attached(i,L.draft) or (not L.solo and L.draft.snapGrid) then
             local frame=L.guide
             frame.caption=nil
             frame:SetScale(f:GetScale())
@@ -1065,8 +1017,8 @@ function L.open(i)
         "nearby","worldRows","onlyKos"}) do
         L.draft[key]=P.cfg[key]
     end
-    -- Older layouts preferred panel alignment when both were enabled.
-    if L.draft.snapPanels then L.draft.snapGrid=false end
+    -- The retired Panels mode takes precedence in older mixed saves.
+    L.draft.snapGrid=P.cfg.snapGrid==true and not P.cfg.snapPanels
     L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
     L.advanced=nil
     L.selected=i or 1
@@ -1081,7 +1033,6 @@ function L.open(i)
     L.window:ClearAllPoints()
     L.window:SetPoint("TOP",UIParent,"CENTER",0,height/2)
     L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/520,(UIParent:GetWidth()-16)/width))
-    if L.draft.showGrid==nil then L.draft.showGrid=not not L.draft.snapGrid end
     updateGrid(L.draft)
     L.window:Show()
     L.refresh()
@@ -1097,6 +1048,7 @@ function L.close(save,stayClosed)
     end
     if save and not P.read(InCombatLockdown) then
         copyLayout(L.draft,P.cfg)
+        P.cfg.showGrid,P.cfg.snapPanels=nil,nil
         P.place()
     end
     L.draft,L.match,L.live,L.alertSample=nil,nil,nil,nil
