@@ -115,12 +115,6 @@ end
 local function copyLayout(from,to)
     for _,key in ipairs(keys) do to[key]=from[key] end
 end
-local function selectPanel(i)
-    L.selected=i
-    if i==3 then L.state="Outside battle"
-    elseif i==2 then L.state="Objectives"
-    elseif L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
-end
 local function drawGrid()
     local ui=L.grid.ui
     ui:begin()
@@ -140,8 +134,12 @@ local function drawSample(i,visible)
     ui:begin()
     local width=i==2 and O.announcementWidth or O.hudWidth
     local height
-    if i==1 then height=L.drawHUD(ui,L.match,L.view,cfg)
-    elseif i==2 then height=L.drawCalls(ui,L.match)
+    if i==1 then
+        height=L.drawHUD(ui,L.match,L.view,cfg)
+        if L.alertSample and not cfg.separateAnnouncements then
+            height=O.drawAnnouncements(ui,L.alertSample,height+4)
+        end
+    elseif i==2 then height=L.drawCalls(ui,L.alertSample or L.match)
     else height=P.world.drawSample(ui,cfg) end
     local accent=i==L.selected and "mint" or "sub"
     ui:art("Strip",0,0,width,1,accent,3)
@@ -162,12 +160,16 @@ local function scene()
     else
         L.match,L.view=sample(maps[L.map],state,cfg)
     end
+    -- Objectives and Battle Alerts already supply their own inline reports.
+    -- Give every other state an independent sample, including outside battle.
+    L.alertSample=nil
+    if state~="Battle Alerts" and (state~="Objectives" or cfg.showAnnouncements==false) then
+        L.alertSample=sample(maps[L.map],"Battle Alerts",cfg)
+    end
     drawSample(1,not cfg.hidden)
-    if L.match and cfg.separateAnnouncements and not L.match.result then
-        drawSample(2,cfg.showAnnouncements~=false or L.match.debugAnnouncements)
+    if cfg.separateAnnouncements then drawSample(2,cfg.showAnnouncements~=false)
     else L.frames[2]:Hide() end
-    if not L.match then drawSample(3,cfg.nearby~=false)
-    else L.frames[3]:Hide() end
+    drawSample(3,cfg.nearby~=false)
     L.frames[L.selected]:Raise()
 end
 
@@ -242,7 +244,7 @@ local function openPicker(key)
     if key==L.picking then closePicker(); return end
     L.picking=key
     local map=key=="Map"
-    local values=map and maps or L.selected==2 and {"Objectives","Battle Alerts"} or states
+    local values=map and maps or states
     local cols=map and 1 or 2
     local rows=math.ceil(#values/cols)
     local w=map and 188 or 358
@@ -302,28 +304,23 @@ local function controls()
     local scene=L.match and O.scene(L.match.map) or "Watch"
     ui:art(scene,0,91,width,88,"white",-7)
     ui:art("Strip",0,91,width,88,"bg",-6,.70)
-    ui:label(16,95,190,25,i==3 and "SAMPLE" or "SAMPLE MAP",11,"mint")
-    if i~=3 then ui:label(212,95,162,25,"SAMPLE STATE",11,"mint") end
+    ui:label(16,95,190,25,"SAMPLE MAP",11,"mint")
+    ui:label(212,95,162,25,"SAMPLE STATE",11,"mint")
     local function picker(key,x,w,value)
         ui:card(x,124,w,36,"raised")
         ui:label(x+10,124,w-36,36,value,13)
         ui:icon("Right",x+w-22,136,12,"mint"):SetTexCoord(0,1,1,1,0,0,1,0)
         ui:hit(x,124,w,36,function() openPicker(key) end,key)
     end
-    if i==3 then
-        ui:card(16,124,358,36,"card")
-        ui:label(27,124,336,36,"Open world   •   Threats",13)
-    else
-        picker("Map",16,188,maps[L.map][2])
-        picker("State",212,162,L.state)
-    end
+    picker("Map",16,188,maps[L.map][2])
+    picker("State",212,162,L.state)
     for n,panel in ipairs(panels) do
         local x=16+(n-1)*121
         local selected=n==i
         ui:card(x,191,116,34,selected and "mint" or "raised")
         ui:icon(P.UI.panelIcons[n],x+13,201,14,selected and "bg" or "sub")
         ui:label(x+33,191,79,34,panel.name,13,selected and "bg" or "text","CENTER")
-        ui:hit(x,191,116,34,change(function() selectPanel(n) end))
+        ui:hit(x,191,116,34,change(function() L.selected=n end))
     end
     ui:label(22,237,180,25,"SIZE & POSITION",11,"mint")
     local y=scaleY
@@ -379,7 +376,7 @@ function L.update()
         L.close(false,true)
     elseif L.match and L.match.debugAnnouncements and not L.moving and not L.resizing then
         drawSample(1,not L.draft.hidden)
-        if L.draft.separateAnnouncements then drawSample(2,true) end
+        if L.draft.separateAnnouncements then drawSample(2,L.draft.showAnnouncements~=false) end
     end
 end
 
@@ -501,7 +498,7 @@ local function mover(f,i)
         if finishInput(true) then L.refresh() end
         closePicker()
         if L.selected==i then return end
-        if i==2 then selectPanel(i) else L.selected=i end
+        L.selected=i
         L.refresh()
     end)
     f:SetScript("OnDragStart",function()
@@ -641,7 +638,7 @@ function L.open(i)
     -- Older layouts preferred panel alignment when both were enabled.
     if L.draft.snapPanels then L.draft.snapGrid=false end
     L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
-    selectPanel(i or 1)
+    L.selected=i or 1
     P.window:Hide()
     P.world.menu:Hide()
     P.world.clearTargets()
@@ -673,7 +670,7 @@ function L.close(save,stayClosed)
         copyLayout(L.draft,P.cfg)
         P.place()
     end
-    L.draft,L.match,L.live=nil,nil,nil
+    L.draft,L.match,L.live,L.alertSample=nil,nil,nil,nil
     if P.copy then P.copy:Hide() end
     closePicker()
     L.window:Hide()

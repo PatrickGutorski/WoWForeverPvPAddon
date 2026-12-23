@@ -65,7 +65,7 @@ for _,size in ipairs({1.2,.8,1}) do
         assert(hud:IsShown() and L.state==L.views[mode] and has(hud,"35.0%"))
         assert(has(hud,"1240 / 980")==(mode==1))
         assert(has(hud,"Alliance")==(mode~=1))
-        assert(has(hud,"Stables")==(mode==2))
+        assert(has(hud,"Gold Mine")==(mode==2))
         assert(not hud.ui.pools.hits and not P.objectives.callsActive())
         assert(P.d.live==live and P.preview==practice and #P.d.matches==count and P.view==activeView)
     end
@@ -105,10 +105,18 @@ calls.scripts.OnDragStart()
 assert(L.moving==2)
 calls.scripts.OnDragStop()
 assert(L.draft.callX==200 and L.draft.callY==200 and not cfg.callX)
-press("Threats")
+for _,state in ipairs({"Objectives","Win","Outside battle"}) do
+    press("State")
+    press(state)
+    for _,tab in ipairs({"Threats","Battle","Alerts","Threats"}) do
+        press(tab)
+        assert(L.state==state and hud:IsShown() and calls:IsShown() and enemies:IsShown())
+        assert(has(calls,"Battle Alerts") and has(enemies,"Threat Tracker"))
+    end
+end
 local w=P.world
 local pending,alert=w.pending,w.alert
-assert(not calls:IsShown() and has(enemies,"Threat Tracker","ffffff") and has(enemies,"Bloodrage"))
+assert(hud:IsShown() and calls:IsShown() and enemies:IsShown() and has(enemies,"Threat Tracker","ffffff") and has(enemies,"Bloodrage"))
 assert(not has(enemies,"Vanish") and has(enemies,"15s","b8a6ff") and has(enemies,"Vanish   •   Shadowfang"))
 assert(has(enemies,"?11s","b8a6ff") and has(enemies,"Targets you","ff8995"))
 assert(not has(enemies,"Corpse camping") and not has(enemies,"Ganking"))

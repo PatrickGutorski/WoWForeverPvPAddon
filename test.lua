@@ -2109,7 +2109,7 @@ do
             press(states[i])
             assert(not L.picker:IsShown() and L.state==states[i] and P.cfg.bgView==remembered)
             assert(not P.window:IsShown() and not P.hud:IsShown() and sample:IsShown() and not P.preview)
-            assert((sampleShown("Battle Alerts") or false)==(i==7 or i==8),map)
+            assert(sampleShown("Battle Alerts") and L.frames[3]:IsShown() and not L.frames[2]:IsShown(),map)
             if i==8 then
                 local bottom,header
                 for _,l in ipairs(sample.ui.pools.text) do
@@ -2138,7 +2138,11 @@ do
             end
             if i==6 then
                 assert(sampleShown("Alliance") and sampleShown("Horde") and not sampleShown("Estimate"))
-                assert(not sampleShown(L.match.nodes[1].name) and not sampleShown("Bunkers") and not sampleShown("Battle Alerts"))
+                -- A base name may occur below the score in an inline alert.
+                for _,l in ipairs(sample.ui.pools.text) do
+                    if l.visible and l.text=="Battle Alerts" then break end
+                    if l.visible then assert(l.text~=L.match.nodes[1].name and l.text~="Bunkers") end
+                end
             end
             if i>=11 then
                 assert(sampleShown("Healing") and sampleShown("Damage") and sampleShown("Deaths") and sampleShown("Final blows"))
@@ -2252,7 +2256,7 @@ do
     cmd("edit")
     L.state="Waiting"
     L.refresh()
-    assert(L.frames[2]:IsShown() and L.frames[2].height==22 and not panel:IsShown())
+    assert(L.frames[2]:IsShown() and L.frames[2].height>22 and L.frames[3]:IsShown() and not panel:IsShown())
     press("Cancel")
     toggleCalls("Inline")
     assert(not panel:IsShown())
