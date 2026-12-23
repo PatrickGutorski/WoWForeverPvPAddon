@@ -74,7 +74,9 @@ Threat Tracker stays visible in enabled areas with a zero count when no enemies 
 
 ### Edit HUD
 
-Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Choose a preview map and state in the banner, then select Battle, Alerts or Threats. All three previews stay visible as you switch panels. Battle Alerts appear inside the Battle HUD or separately according to your settings. Click a sample or choose a tab, then adjust the selected panel under **Size & Position**.
+Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. Drag the editor title to move it aside. Choose a preview map and state in the header, then click a sample or choose the Battle, Alerts or Threats tab. The samples stay visible as you switch tabs.
+
+**Quick layouts** arrange all three panels at once. **Flank** puts Alerts to the right of Battle and Threats below Battle. **Stack** puts Alerts below Battle and Threats below Alerts. **Split** puts Alerts on the left and Threats on the right. Each starts with a gap of 4 and zero offset. The group shifts to fit the screen when possible. Your grid setting, scales and independent positions for Alerts and Threats are preserved. You can fine-tune the draft before saving.
 
 - **Battle** shows the main panel. Drag the bottom-right corner of a sample to resize it. The slider and percentage update as you drag. You can also drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size, including any panels attached to it. Save keeps it.
 - **Alerts** can appear **Inline** inside Battle, **Attached** along an edge or **Separate** with its own position and scale. Inline alerts move with the Battle HUD.
@@ -82,13 +84,13 @@ Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. 
 
 Choose **Attached** and pick the panel to follow under **Attach to**. Drag the parent to move the group. Drag a linked panel along the edge to slide it or around a corner to change sides. The dashed preview shows the drop location. Pull away until you see **Release to detach** or Shift-drag to detach immediately. Choose **Attached** again to restore the previous link. Attached panels inherit their parent’s scale and follow changes in height. A hidden parent keeps its saved links.
 
-Expand **Position options** to choose an edge and align to the start, center or end. **Offset** moves along the edge and **Gap** changes the space between panels. Shift-click adjusts either value by ten. Occupied edges and circular links are unavailable.
+Choose a dot under **Anchor point** to set the edge and alignment together. For example, the upper dot on the right attaches the panel to the right edge with the tops aligned. Locks mark unavailable edges. **Gap** controls the distance between panels from 0 to 64. **Offset** slides along the edge and resets to zero when you choose a dot. Click either number to type a value or Shift-click the minus or plus button to adjust by ten.
 
 Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. Switching back to **Separate** restores the last independent position. **Reset X/Y** restores the selected panel’s position and keeps its scale. Hidden panels appear dimmed so you can still arrange them.
 
-**Snap to** applies across Battle, Alerts and Threats. **Off** hides the grid and lets you drag freely. **Grid** shows the grid and aligns the panel’s top-left corner to the nearest grid intersection that keeps it on screen. Shift-drag to bypass snapping. Saved attachments work in both modes. A mint outline shows where the panel will land. Typed coordinates and the minus and plus buttons bypass snapping for fine adjustments.
+Turn on **Snap to grid** in the header to show the grid and align a panel’s top-left corner to the nearest grid intersection that keeps it on screen. A mint outline shows where it will land. Turn the switch off to hide the grid and drag freely. Shift-drag to bypass snapping. Saved attachments work in both modes. Typed coordinates and the minus and plus buttons bypass snapping for fine adjustments.
 
-**Reset layout** previews default placement, positions, scales, grid and snapping for all three panels. **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
+Choose **Reset all** and confirm to preview default placement, positions, scales and grid settings for all three panels. **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
 
 ### Battleground views
 
