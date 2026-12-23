@@ -208,10 +208,13 @@ local function matchStats(c,y,m,value)
 
     local half=(width-6)/2
     local function total(x,icon,label,key,color)
-        c:card(x,y+54,half,45,"dark")
-        c:icon(icon,x+12,y+68,17,color)
-        c:label(x+40,y+57,half-46,16,label,11,"sub")
-        c:label(x+40,y+73,half-46,23,digits(value(m[key],key)),16,"text")
+        local top,center=y+54,x+half/2
+        local amount=value(m[key],key)
+        c:card(x,top,half,45,"card")
+        c:art("Strip",x,top,half,45,color,-4,.055)
+        c:label(x+4,top+2,half-8,23,digits(amount),18,amount and color or "dim","CENTER")
+        c:icon(icon,center-32,top+28,12,color)
+        c:label(center-15,top+25,half/2+11,18,label,11,"sub")
     end
     total(10,"Battle","Damage","damageDone","gold")
     total(10+half+6,"Plus","Healing","healingDone","mint")
