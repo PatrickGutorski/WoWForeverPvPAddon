@@ -460,6 +460,12 @@ function O.forecast(m,a,b)
         if (a==s.firstA and left>0) or (b==s.firstB and right>0) then return end
         ta=a>s.firstA and (2000-a)*span/(a-s.firstA) or math.huge
         tb=b>s.firstB and (2000-b)*span/(b-s.firstB) or math.huge
+        -- Approximate a four-base split assuming equal income per base, without flag deposits.
+        local alliance=(m.team or P.team)==1
+        local own,other=alliance and a or b,alliance and b or a
+        for held=1,4 do
+            if (2000-own)*(4-held)<(2000-other)*held then needed=held; break end
+        end
         reason="Recent resource pace only. Future flag deliveries and base changes are unpredictable."
     else return end
     if math.min(ta,tb)==math.huge then return end
@@ -1042,6 +1048,45 @@ local function factionScore(c,x,y,side,value,progress)
     c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
     c:bar(x,y+24,width,3,progress,colors[side])
 end
+local function announce(m,button,message)
+    if button~="LeftButton" or not message or m.ended or m.result then return end
+    if m==P.preview then print("Practice • "..message); return end
+    if P.preview or m~=P.d.live then return end
+    local send=(C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if send then
+        local ok,result=pcall(send,message,"INSTANCE_CHAT")
+        if ok and result~=false then return end
+    end
+    deliver(m,{message=message})
+end
+local function objectiveHit(c,m,n,x,y,width,tip,height)
+    if c.readOnly then return end
+    local state=n.state
+    if not n.ends or n.ends<=time() or m.ended or m.result then
+        return c:hit(x,y,width,height or buttonSize,nil,tip)
+    end
+    c:hit(x,y,width,height or buttonSize,function(button)
+        if n.state~=state or not n.ends then return end
+        local remaining=n.ends-time()
+        if remaining<=0 then return end
+        local side=state=="Contested" and n.side and (" by "..n.side) or ""
+        announce(m,button,n.name.." "..state:lower()..side.." - "..clock(remaining).." remaining")
+    end,"Announce")
+end
+local function fortReport(m,button)
+    announce(m,button,"Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers")
+end
+local function currentScores(m)
+    if not m.bars then return end
+    local a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
+    return tonumber(a),tonumber(b)
+end
+local function flagReport(m,button)
+    local a,b=currentScores(m)
+    if not a or not b or a>=3 or b>=3 then return end
+    local need=3-((m.team or P.team)==1 and a or b)
+    announce(m,button,"Alliance "..a.." - Horde "..b..". We need "..need..(need==1 and " capture" or " captures").." to win.")
+end
 local function scoreHeader(c,m,scene,y,a,b)
     local left,right=A,H
     if scene=="Frost" then left,right=valleySides(m) end
@@ -1052,7 +1097,7 @@ local function scoreHeader(c,m,scene,y,a,b)
         if scene=="Frost" then
             local count,progress=remainingForts(m,side)
             factionScore(c,x,y,side,count=="—" and count or count.."/4",progress)
-            c:hit(x,y,columnWidth,28,nil,side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
+            c:hit(x,y,columnWidth,28,function(btn) fortReport(m,btn) end,"Announce|n"..side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
             for j=1,4 do
                 local index=homeRows[side][j]
                 local node=m.nodes[index]
@@ -1060,10 +1105,13 @@ local function scoreHeader(c,m,scene,y,a,b)
                 local destroyed=node.state=="Destroyed"
                 local color=(destroyed or node.state=="Unknown") and "dim" or tint
                 objectiveIcon(c,destroyed and "Close" or symbol(scene,index),pos,y+35,color,node.state=="Contested")
-                c:hit(pos,y+31,22,23,nil,node.name.." • "..node.state..(node.side and " • "..node.side or ""))
+                objectiveHit(c,m,node,pos,y+31,22,node.name.." • "..node.state..(node.side and " • "..node.side or ""),23)
             end
         elseif scene=="Pines" then
             factionScore(c,x,y,side,points and points.."/3",points and points/3 or 0)
+            if a and b and a<3 and b<3 then
+                c:hit(x,y,columnWidth,28,function(btn) flagReport(m,btn) end,"Announce|nFlag score and captures needed")
+            end
             for i=1,3 do
                 local pos=x+(i-1)*26
                 local captured=points and i<=points
@@ -1079,7 +1127,7 @@ local function scoreHeader(c,m,scene,y,a,b)
                 if node.state==side or contested then
                     local pos=x+k*26
                     objectiveIcon(c,symbol(scene,i),pos,y+35,tint,contested)
-                    c:hit(pos,y+31,22,23,nil,node.name.." • "..side..(contested and " assaulting" or " controls"))
+                    objectiveHit(c,m,node,pos,y+31,22,node.name.." • "..side..(contested and " assaulting" or " controls"),23)
                     k=k+1
                 end
             end
@@ -1090,27 +1138,6 @@ local function scoreHeader(c,m,scene,y,a,b)
 end
 local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
-end
-local function objectiveHit(c,m,n,x,y,width,tip)
-    if c.readOnly then return end
-    if n.state~="Contested" or not n.ends or n.ends<=time() or m.ended or m.result then
-        return c:hit(x,y,width,buttonSize,nil,tip)
-    end
-    c:hit(x,y,width,buttonSize,function(button)
-        if button~="LeftButton" or m.ended or m.result or n.state~="Contested" or not n.ends then return end
-        local remaining=n.ends-time()
-        if remaining<=0 then return end
-        local side=n.side and (" by "..n.side) or ""
-        local message=n.name.." contested"..side.." - "..clock(remaining).." remaining"
-        if m==P.preview then print("Practice • "..message); return end
-        if P.preview or m~=P.d.live then return end
-        local send=(C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-        if send then
-            local ok,result=pcall(send,message,"INSTANCE_CHAT")
-            if ok and result~=false then return end
-        end
-        deliver(m,{message=message})
-    end,"Announce")
 end
 local function nodeRow(c,m,n,y,icon,resource)
     local side=n.side or n.state
@@ -1146,7 +1173,7 @@ function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
     c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
-    c:hit(10,27,125,19,nil,"Fortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
+    c:hit(10,27,125,19,function(btn) fortReport(m,btn) end,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
 local function avRow(c,m,index,x,y,w)
@@ -1268,11 +1295,7 @@ function O.draw(c,m,y,scoreOnly)
     local scene=prepare(m)
     if not scene then return y end
     local resource=scene=="Basin" or scene=="Isles"
-    local a,b
-    if m.bars then
-        a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
-        a,b=tonumber(a),tonumber(b)
-    end
+    local a,b=currentScores(m)
     y=scoreHeader(c,m,scene,y,a,b)
     if scoreOnly then return y end
     c:art("Strip",12,y+3,innerWidth,1,"track",-2,.85)
@@ -1290,17 +1313,33 @@ function O.draw(c,m,y,scoreOnly)
         c:icon("Clock",18,y+7,15,tint)
         c:label(40,y+3,80,23,"Estimate",12,"sub")
         c:label(125,y+3,223,23,text,13,tint,"RIGHT")
-        c:hit(12,y+3,innerWidth,23,nil,reason or "A forecast needs both scores and enough information about the battle.")
+        local share
+        if result and not c.readOnly then
+            share=function(button)
+                local outcome,eta,_,target=O.forecast(m,currentScores(m))
+                if not outcome then return end
+                local message="Estimated "..clock(eta).." left ("..outcome..")."
+                if target then
+                    message=message..(scene=="Isles" and " Aim for about " or " We need ")..target
+                        ..(target==1 and " base" or " bases").." to win."
+                end
+                announce(m,button,message)
+            end
+        end
+        c:hit(12,y+3,innerWidth,23,share,share and "Announce|n"..reason or reason or "A forecast needs both scores and enough information about the battle.")
         y=y+28
         if needed then
             local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
-            local action=own>=needed and "Hold " or "Aim for "
+            local action=scene=="Isles" and "Aim for about " or own>=needed and "Hold " or "Aim for "
             c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
-            c:hit(12,y,innerWidth,22,nil,"Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target.")
+            local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
+                or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
+            c:hit(12,y,innerWidth,22,share,"Announce|n"..tip)
             y=y+24
         end
     elseif scene=="Pines" and a and b and math.max(a,b)==2 then
         c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
+        c:hit(12,y,innerWidth,20,function(btn) flagReport(m,btn) end,"Announce|nFlag score and captures needed")
         y=y+24
     end
     return inlineAnnouncements(c,m,y)
@@ -1349,6 +1388,8 @@ function O.preview(m)
     elseif scene=="Isles" then
         set(n[1],H); set(n[2],A); set(n[3],A); set(n[4],"Contested",H,60); set(n[5],"Carried",A)
         m.bars="1100 / 980"
+        local now=time()
+        m.sample={at=now-30,last=now,a=1100,b=980,firstA=1040,firstB=950,left=2,right=1}
     elseif scene=="Pines" then
         set(n[1],"Home"); set(n[2],"Dropped",nil,10)
     elseif scene=="Frost" then

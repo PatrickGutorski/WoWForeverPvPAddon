@@ -2590,6 +2590,34 @@ P.d.live=nil
 P.render()
 for _,button in ipairs(launchers) do assert(not button.visible) end
 assert(#messages==0)
+do
+    local function share(tip)
+        for _,h in ipairs(P.hud.ui.pools.hits) do
+            if h.visible and type(h.tip)=="string" and (h.tip==tip or tip~="Announce" and h.tip:find(tip,1,true)==1) then
+                h.action("RightButton")
+                assert(#messages==0)
+                h.action("LeftButton")
+                assert(#messages==1)
+                return table.remove(messages)
+            end
+        end
+        error("Missing "..tip)
+    end
+    practice("ab")
+    assert(share("Announce|nCurrent bases")=="Estimated 07:36 left (Win). We need 3 bases to win.")
+    assert(share("Announce|nMinimum"):find("3 bases"))
+    practice("di")
+    assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
+    assert(share("Announce"):find("Ruins contested"))
+    practice("wsg")
+    P.d.live.bars="2 / 1"
+    P.render()
+    assert(share("Announce|nFlag score"):find("1 capture to win"))
+    assert(share("Announce"):find("Horde flag dropped"))
+    practice("av")
+    assert(share("Announce|nAlliance"):find("Fortifications remaining"))
+    assert(share("Announce"):find("contested"))
+end
 -- Replay an event storm using the deferred timer mock.
 practice("ab")
 local renders,scans,rosters=0,0,0
