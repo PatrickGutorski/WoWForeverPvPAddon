@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.103
+
+- Threat Tracker now stays visible in enabled areas with a zero count when no enemies are detected.
+- To restore the previous behavior, turn on **Settings → Threat Tracker → Panel → Hide when empty**. Your area settings stay unchanged.
+
 ## 0.3.102
 
 - Threat Tracker now fits each enemy on one row. Names fade after contact, stealth warnings show an icon and countdown, and Kill on Sight reasons appear on hover.
