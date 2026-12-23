@@ -660,7 +660,7 @@ local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
-G.tools={name="Tools",banner="Frost",icon="Ledger",tabs={"Activity & export","Diagnostics"}}
+G.tools={name="Tools",banner="Frost",icon="Ledger",tabs={"Tools"},note="Export matches, start a new session or review diagnostics."}
 G.settingsGroups={
     {name="Battle HUD",panel=1,banner="Basin",icon=UI.panelIcons[1],tabs={"Battle HUD"},note="Choose what appears on your HUD and where it is visible."},
     {name="Battle Alerts",panel=2,banner="Watch",icon=UI.panelIcons[2],tabs={"Panel","Ping sounds"}},
@@ -1749,21 +1749,12 @@ local function settings()
     local options={}
     if group.panel==3 then
         options=P.world.settings(tab)
-    elseif tab=="Diagnostics" then
+    elseif group==G.tools then
         options={
-            {"Clock","Performance report",fmt("%d of 60 summaries saved  •  %d unavailable game events",
-                #P.d.performance,#P.unavailable),"Open report",G.diagnostics},
-        }
-    elseif tab=="Activity & export" then
-        options={
-            {"Overview","Show all panels","Enable all three panels in every area.","Show all everywhere",function()
-                P.cfg.hidden,P.cfg.showAnnouncements,P.cfg.nearby=false,true,true
-                P.cfg.visibility={}
-                for _,area in ipairs(L.areas) do P.cfg.visibility[area[1]]={true,true,true} end
-            end},
-            {"Settings","Restore area rules","Reset visibility by area for all panels. Keep panel switches unchanged.","Reset area defaults",function() P.cfg.visibility=nil end},
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
             {"Clock","Start a new session","Reset the session counters. Your saved matches are safe.","Start",function() run("session") end},
+            {"Ledger","Diagnostics",fmt("%d of 60 summaries saved  •  %d unavailable game events",
+                #P.d.performance,#P.unavailable),"Open report",G.diagnostics},
         }
     elseif tab=="Ping sounds" then
         G.pingControls()
@@ -2661,7 +2652,7 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
     elseif cmd=="minimap" then P.resetMinimap()
-    elseif cmd=="debug" then G.tools.selected="Diagnostics"; view.settings=G.tools; show(11)
+    elseif cmd=="debug" then view.settings=G.tools; show(11)
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)

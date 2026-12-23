@@ -158,9 +158,11 @@ assert(hasSetting("Stealth warnings") and hasSetting("Stealth sound"))
 P.nav[14].action()
 assert(hasSetting("Remember filters"))
 P.nav[15].action()
-assert(hasSetting("Activity & export"))
-click(P.window.ui,"Activity & export")
-assert(hasSetting("Match export"))
+assert(hasSetting("Match export") and hasSetting("Start a new session") and hasSetting("Diagnostics"))
+assert(not hasSetting("Activity & export") and not hasSetting("Show all panels") and not hasSetting("Restore area rules"))
+for _,hit in ipairs(P.window.ui.pools.hits) do
+    assert(not hit.visible or hit.tip~="Diagnostics")
+end
 P.nav[13].action()
 assert(hasSetting("Stealth sound") and not hasSetting("Track encounters"))
 assert(not W.search:IsShown())
@@ -404,10 +406,13 @@ do
     emit("PARTY_KILL",P.guid,"Player-1")
     assert(#log==2)
     P.cfg.separateAnnouncements=false
-    P.cfg.showAnnouncements,P.cfg.nearby,P.cfg.hidden=false,false,true
-    P.nav[15].action()
-    press(P.window.ui,"Show all everywhere")
-    assert(P.cfg.showAnnouncements and P.cfg.nearby and not P.cfg.hidden)
+    -- Enable every area using the individual panel pages.
+    for i,name in ipairs({"Battle HUD","Battle Alerts","Threat Tracker"}) do
+        P.nav[10+i].action()
+        for _,area in ipairs(L.areas) do
+            if not L.enabled(i,area[1]) then click(P.window.ui,area[2].." • "..name) end
+        end
+    end
     P.nav[11].action()
     click(P.window.ui,"Battlegrounds • Battle HUD")
     add(1)
@@ -420,8 +425,7 @@ do
     end
     map=1453
     check(true,true,true)
-    P.nav[15].action()
-    press(P.window.ui,"Reset area defaults")
+    P.cfg.visibility=nil
     check(true,false,false)
     kind="raid"
     check(false,false,false)

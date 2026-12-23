@@ -54,7 +54,7 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 ## Controls
 
-Click the crossed swords on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Each group remembers its last tab until you reload the UI. **Tools → Activity & export** contains match export and session reset. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
+Click the crossed swords on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Each group remembers its last tab until you reload the UI. **Tools** puts match export, session reset and diagnostics on one page. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
 ### Panel visibility
 
@@ -68,7 +68,7 @@ Under **Settings**, choose **Battle HUD**, **Battle Alerts → Panel** or **Thre
 | Dungeons | Off | Off | Off |
 | Raids | Off | Off | Off |
 
-Under **Settings → Tools → Activity & export**, **Show all everywhere** enables all three panels and every area. **Reset area defaults** restores the table above. The minimap shortcut still hides the entire addon temporarily.
+To show a panel everywhere, enable it and turn on all five areas on its settings page. The minimap shortcut still hides the entire addon temporarily.
 
 Threat Tracker shows nearby enemies when detected. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD still displays samples.
 
@@ -140,7 +140,7 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 | /fpvp session | Start a new session without clearing records |
 | /fpvp gear | Open the gear catalog |
 | /fpvp export | Select match CSV for copying |
-| /fpvp debug | Open Settings → Tools → Diagnostics |
+| /fpvp debug | Open Settings → Tools for diagnostics |
 
 In **Maps → Match history**, choose All battlegrounds or a map, then click a match to see its roster. Open the time range dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.
 
@@ -155,7 +155,7 @@ The client controls access to scores, player names, widgets, currencies and syst
 1. Check the loading message and all four maps in Edit HUD. Try changing scale and moving panels. Check both Save and Cancel.
 2. Queue, accept, check expansion, and compare the objective feed with the default UI.
 3. At match end stay on the scoreboard for six seconds. Compare winner, duration, personal numbers, currency changes and rank against Blizzard's panels.
-4. Leave, then /reload and confirm one entry in Maps → Match history. Review **Settings → Tools → Diagnostics → Open report** for unsupported events.
+4. Leave, then /reload and confirm one entry in Maps → Match history. Review **Settings → Tools → Open report** for unsupported events.
 
 Run luajit test.lua from the project root for the simulated checks. They don't validate the live API.
 
@@ -178,7 +178,7 @@ The HUD continues to update the clock, objectives and honor live. Combat statist
 
 ### Troubleshooting slowdowns
 
-Open **Settings → Tools → Diagnostics → Open report** after a warning and copy the newest rows. The addon keeps up to 60 one-minute summaries per character, saved with the normal addon data. The newest minute may be incomplete. The report contains timestamps, counts and any unavailable game event names.
+Open **Settings → Tools → Open report** after a warning and copy the newest rows. The addon keeps up to 60 one-minute summaries per character, saved with the normal addon data. The newest minute may be incomplete. The report contains timestamps, counts and any unavailable game event names.
 
 The first columns count received events, including live widget and map notifications and scoreboard updates. Compare these with the number of batches processed, map scans, roster reads, HUD draws and score requests. The regular one-second refresh also contributes to the totals. A high event count with few scans means batching is working. Related updates within 200 ms share a batch.
 

@@ -2514,14 +2514,14 @@ P.nav[15].action()
 for _,label in ipairs(P.window.ui.pools.text) do
     assert(not label.visible or (label.text~="Callout practice" and label.text~="TEST_EVENT"))
 end
-P.setting("Diagnostics")
+assert(buttons["Export CSV"].visible and buttons["Start"].visible)
 assert(buttons["Open report"].visible and not P.layout.draft)
 cmd("edit")
 for _,label in ipairs(P.layout.window.ui.pools.text) do
     assert(not label.visible or label.text~="Diagnostics")
 end
 cmd("edit")
-P.nav[15].action()
+P.nav[11].action()
 cmd("debug")
 assert(P.window:IsShown() and buttons["Open report"].visible)
 local report=buttons["Open report"]
