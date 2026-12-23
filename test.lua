@@ -420,11 +420,21 @@ local function openHistory()
             end
         end
     end
-    error("Missing Maps history")
+    error("Missing Battlegrounds history")
 end
-for idx,title in pairs({[1]="Overview",[2]="Maps",[6]="World PvP",[8]="Gear",[11]="Settings"}) do
+for idx,title in pairs({[1]="Overview",[2]="Battlegrounds",[6]="World PvP",[8]="Gear",[11]="Settings"}) do
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
+    if idx==2 then
+        local flag,label=false,false
+        for _,t in ipairs(P.window.ui.pools.tex) do
+            if t.visible and t.x<54 and t.texturePath:find("Season.tga",1,true) then flag=true end
+        end
+        for _,l in ipairs(P.window.ui.pools.text) do
+            if l.visible and l.x==54 and l.text==title then label=true end
+        end
+        assert(flag and label)
+    end
     if idx==11 then
         assert(P.cfg.showAnnouncements~=false and buttons["Battle Alerts"].visible)
         for _,enabled in ipairs({false,true}) do
@@ -681,7 +691,7 @@ do
                     press("Match history")
                     assert(not onCard("Rewards") and not onCard("Friendly"))
                     press("Statistics")
-                    press(page==1 and "Back to Overview" or "Back to Maps")
+                    press(page==1 and "Back to Overview" or "Back to Battlegrounds")
                 end
             end
             nav(8)

@@ -794,7 +794,7 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Maps","History","Scoreboard",[6]="World PvP",[8]="Gear",[9]="PvP Quests",[11]="Settings"}
+local pages={"Overview","Battlegrounds","History","Scoreboard",[6]="World PvP",[8]="Gear",[9]="PvP Quests",[11]="Settings"}
 local hints={
     "",
     "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
@@ -1355,7 +1355,7 @@ local function sources(book)
             y=y+32
         end
     end
-    if section("maps","Battlegrounds","Maps") then
+    if section("maps","Battlegrounds","Season") then
         for _,scene in ipairs(markOrder) do
             local active=gear.scope=="maps" and gear.scene==scene
             c:art(scene,railX,y,204,34,"white",-6,active and .8 or .48):SetTexCoord(0,1,.17,.83)
@@ -1542,7 +1542,7 @@ local function overview()
     summaryStat(3,"Honor","Honor / hour",digits(s.hour),statColors.honorGained,2,"Scoreboard honor per hour in battle.")
     summaryStat(4,"Ranks","RP / hour",digits(s.rpHour),"mint",2,"Completed battles with known rank gains.")
     summaryStat(5,"Clock","Battles / hour",s.sec>0 and fmt("%.1f",s.timed*3600/s.sec) or "—","blue",2,"Timed battles per hour of play, excluding queues.")
-    header(X,182,W,"Battlegrounds","Maps  ›",function() show(2) end)
+    header(X,182,W,"Battlegrounds","View all  ›",function() show(2) end)
     local names={}
     for _,name in ipairs(A.maps(s)) do names[scenic(name)]=name end
     for i,scene in ipairs(markOrder) do
@@ -1674,7 +1674,7 @@ end
 local function detail()
     local m=selected or character().matches[#character().matches]
     if not m then list(0,82,55,1,nil,"Finish your first battle to see both teams here."); return end
-    c:label(X,16,W,36,"Maps   ›   Match history   ›   "..m.map,16,"sub")
+    c:label(X,16,W,36,"Battlegrounds   ›   Match history   ›   "..m.map,16,"sub")
     c:card(X,82,W,96)
     c:art(scenic(m.map),X+W-320,82,320,96,"white",-4,.5)
     c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
@@ -1687,7 +1687,7 @@ local function detail()
     c:label(X+15,145,W-30,24,totals,12)
     c:hit(X+14,145,W-28,25,nil,"KB means killing blows, HK includes shared honorable kills, D means deaths and RP means rank points.")
     local fromStats=historyReturn and not historyReturn.state and historyReturn.page~=3
-    c:button(X+W-146,96,130,32,fromStats and ("Back to "..pages[historyReturn.page]) or "Back to history",function()
+    c:button(X+W-200,96,184,32,fromStats and ("Back to "..pages[historyReturn.page]) or "Back to history",function()
         local back=historyReturn
         if not back then show(3); return end
         mapFilter=back.map
@@ -2253,7 +2253,7 @@ function G.sidebar(f)
     c:icon("Right",railX+181,y+9,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
     f.periodButton=c:hit(railX,y,204,32,togglePeriod)
     y=y+44
-    heading("Battlegrounds","Maps")
+    heading("Battlegrounds","Season")
     menuRow(railX,y,204,"All battlegrounds",not gear and not mapFilter,function()
         mapFilter=nil
         if gear then show(gear.tab==2 and 3 or 2) else offset=0; P.refresh() end
@@ -2413,7 +2413,7 @@ end
 G.filterKeys={"classIndex","spec","slot","afford","unlocked"}
 function G.render(f)
     if gear.detail then
-        c:button(X+W-151,14,151,32,"Back to "..pages[page],function()
+        c:button(X+W-184,14,184,32,"Back to "..pages[page],function()
             if f.classMenu then f.classMenu:Hide() end
             offset,gear=gear.back,nil
             P.refresh()
@@ -2532,7 +2532,7 @@ function P.refresh()
     end
     heading(y,"PvP")
     for _,i in ipairs({1,2,6,8,9}) do
-        local icon=i==6 and "Battle" or i==9 and "Ledger" or pages[i]
+        local icon=i==2 and "Season" or i==6 and "Battle" or i==9 and "Ledger" or pages[i]
         local active=page==i or i==2 and (page==3 or page==4)
         navigation(i,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
