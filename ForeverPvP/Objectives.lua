@@ -1133,8 +1133,8 @@ local function chatTimer(c,n,right,y,height,text)
     local x,top=right-timerWidth,y+math.floor((height-19)/2)
     local report=timerReports[n]
     local checked=report and report.checkedUntil and report.checkedUntil>GetTime()
-    c:icon(checked and "Check" or "Chat",x+4,top+3,13,checked and "mint" or "gold")
-    c:label(x+18,top,timerWidth-18,19,text,11,"gold","RIGHT")
+    c:icon(checked and "Check" or "Chat",x+4,top+3,13,checked and "mint" or "timerGold")
+    c:label(x+18,top,timerWidth-18,19,text,11,"timerGold","RIGHT")
 end
 local function fortReport(m)
     return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"
@@ -1228,7 +1228,7 @@ local function nodeRow(c,m,n,y,icon,resource)
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
         or n.name.." • "..status)
     if showChat then chatTimer(c,n,right,y,21,status)
-    else c:label(split,y,right-split,21,status,11,n.ends and "gold" or tint,"RIGHT") end
+    else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
     c:bar(left,y+barTop,right-left,2,fill,tint)
     callButton(c,m,n,right+buttonGap,y,buttonSize)
     return y+rowStep
@@ -1260,7 +1260,7 @@ local function avRow(c,m,index,x,y,w)
         end
     end
     if timer and showChat then chatTimer(c,n,x+width,y,buttonSize,timer)
-    elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"gold","RIGHT") end
+    elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"timerGold","RIGHT") end
     if contested and n.ends then
         c:bar(x,y+buttonSize-2,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end

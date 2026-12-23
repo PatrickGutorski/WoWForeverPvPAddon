@@ -7,7 +7,7 @@ local read=P.read
 local items=C_Item or {}
 local palette={
     bg="0b1220",nav="101929",card="152238",raised="1c2d45",hover="263e59",track="2a405a",
-    text="f2f6ff",sub="a9bcd4",dim="839bb9",mint="60e8c1",gold="ffd080",red="ff8995",
+    text="f2f6ff",sub="a9bcd4",dim="839bb9",mint="60e8c1",gold="ffd080",timerGold="e6c58e",red="ff8995",
     blue="83bfff",violet="b8a6ff",active="163e44",dark="101c2e",white="ffffff"
 }
 -- Use scoreboard field names for both standalone values and inline WoW color codes.
