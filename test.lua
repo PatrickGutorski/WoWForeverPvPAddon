@@ -1859,10 +1859,10 @@ do
     local states={"Waiting","Estimated","Countdown","Starting","Small","Score","Objectives","Announcements","AFK","Inactive","Win","Loss","Partial","Unknown"}
     for j,map in ipairs({"Arathi Basin","Alterac Valley","Warsong Gulch","Darkspear Islands"}) do
         for i,label in ipairs({"Waiting","Est. 01:00","00:45","00:08",false,false,false,"Announcements","AFK est. 00:45","PvP! 00:20","Win","Loss","Partial","Unknown"}) do
-            local default=L.draft.bgView
+            local remembered=P.cfg.bgView
             press("State")
             press(states[i])
-            assert(not L.picker:IsShown() and L.state==states[i] and L.draft.bgView==default)
+            assert(not L.picker:IsShown() and L.state==states[i] and P.cfg.bgView==remembered)
             assert(not P.window:IsShown() and not P.hud:IsShown() and sample:IsShown() and not P.preview)
             assert((sampleShown("Announcements") or false)==(i==7 or i==8),map)
             if i==8 then
@@ -1957,11 +1957,13 @@ do
     local previous=P.cfg.bgView
     P.cfg.bgView=2
     for _,mode in ipairs({1,4,2}) do
-        local match=P.d.live
+        local match,view=P.d.live,P.view
         cmd("edit")
+        assert(L.state=="Objectives")
+        press("State")
         press(L.views[mode])
         press("Save")
-        assert(P.cfg.bgView==mode and P.view==mode and P.d.live==match)
+        assert(P.cfg.bgView==2 and P.view==view and P.d.live==match)
     end
     P.cfg.bgView=previous
     P.d.live=nil
@@ -2034,7 +2036,7 @@ assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"
 assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage"))
 assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
 switch("LeftButton"); assert(P.view==1 and P.hud.h==74 and not shown("Stables"))
-switch("RightButton"); assert(P.view==4 and P.hud.h>74 and P.hud.h<fullHeight)
+switch("RightButton"); assert(P.view==4 and P.cfg.bgView==4 and P.hud.h>74 and P.hud.h<fullHeight)
 assert(shown("1240") and shown("980") and not shown("Stables") and not shown("Estimate") and not shown("Announcements"))
 switch("LeftButton"); assert(P.view==2 and P.hud.h==fullHeight)
 switch("RightButton"); assert(P.view==1)

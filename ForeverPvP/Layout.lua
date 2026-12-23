@@ -44,7 +44,7 @@ end
 -- Layout drafts contain only these account settings. Combat, tracking, audio and
 -- other settings always use the saved table, even while a sample is on screen.
 local gridStep=32
-local keys={"snapGrid","snapPanels","scale","hidden","bgView","showReputation","x","y",
+local keys={"snapGrid","snapPanels","scale","hidden","showReputation","x","y",
     "showAnnouncements","separateAnnouncements","callX","callY",
     "nearby","worldFree","worldX","worldY","worldRows","onlyKos"}
 local panels={
@@ -58,7 +58,7 @@ local maps={
     {"wsg","Warsong Gulch","Flag returned","2 / 1"},
     {"di","Darkspear Islands","Battle has begun"},
 }
-local states={"Default view","Small","Score","Objectives","Announcements","Waiting","Estimated",
+local states={"Small","Score","Objectives","Announcements","Waiting","Estimated",
     "Countdown","Starting","AFK","Inactive","Win","Loss","Partial","Unknown","Outside battle"}
 -- Saved IDs predate Score. View 3 is the match summary.
 L.views={[1]="Small",[4]="Score",[2]="Objectives"}
@@ -127,7 +127,7 @@ local function selectPanel(i)
     L.selected=i
     if i==3 then L.state="Outside battle"
     elseif i==2 then L.state="Objectives"
-    elseif L.state=="Outside battle" then L.state="Default view" end
+    elseif L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
 end
 local function drawGrid()
     local ui=L.grid.ui
@@ -162,7 +162,6 @@ end
 local function scene()
     local cfg=L.draft
     local state=L.state
-    if state=="Default view" then state=L.views[cfg.bgView] or "Objectives" end
     if state=="Outside battle" then
         L.match,L.view=nil,1
     else
@@ -254,7 +253,7 @@ local function openPicker(key)
         ui:hit(x,y,span,29,function()
             if map then
                 L.map=n
-                if L.state=="Outside battle" then L.state="Default view" end
+                if L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
             else L.state=name end
             L.refresh()
         end)
@@ -346,9 +345,6 @@ local function controls()
     else
         choices("Panel scale",{{.8,"80%"},{1,"100%"},{1.2,"120%"}},cfg.scale or 1,function(v) cfg.scale=v end)
         if i==1 then
-            choices("Battle default",{{1,"Small"},{4,"Score"},{2,"Objectives"}},cfg.bgView or 2,function(v)
-                cfg.bgView,L.state=v,"Default view"
-            end)
             toggle("Reputation",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
         elseif i==2 then
             choices("Placement",{{false,"Inline"},{true,"Separate"}},not not cfg.separateAnnouncements,function(v) cfg.separateAnnouncements=v end)
@@ -585,7 +581,7 @@ function L.open(i)
     copy(P.cfg,L.draft)
     -- Older layouts preferred panel alignment when both were enabled.
     if L.draft.snapPanels then L.draft.snapGrid=false end
-    L.map,L.state=1,"Default view"
+    L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
     selectPanel(i or 1)
     P.window:Hide()
     P.world.menu:Hide()
@@ -613,7 +609,6 @@ function L.close(save,stayClosed)
         L.moving=nil
     end
     if save and not P.read(InCombatLockdown) then
-        if L.draft.bgView~=P.cfg.bgView and P.d.live and not P.d.live.result then P.view=L.draft.bgView end
         copy(L.draft,P.cfg)
         P.place()
     end

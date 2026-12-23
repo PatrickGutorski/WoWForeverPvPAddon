@@ -78,7 +78,7 @@ Nearby enemies appear when detected. Instance contacts stay out of World PvP enc
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Click a sample or choose a tab to change its settings.
 
-- **HUD** controls visibility, the default battleground view and the reputation bar. **Panel scale** sets all three panels to 80%, 100% or 120%.
+- **HUD** controls visibility and the reputation bar. **Panel scale** sets all three panels to 80%, 100% or 120%.
 - **Calls** shows announcements below objectives or in a separate panel.
 - **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 
@@ -90,13 +90,13 @@ Panels stay fixed during play. Drag their samples in Edit HUD to reposition them
 
 ### Battleground views
 
-Right-click the HUD background for settings. In a battleground, the view button cycles through **Small**, **Score** and **Objectives** with either mouse button. This saves the default account-wide. You can also change it under **Edit HUD → HUD → Battle default**. Outside battlegrounds the HUD stays compact and grows to fit active queues. The rank bar shows current and required points on the left and the percentage on the right. Hover for points remaining. The HUD uses your active faction’s artwork. The dashboard follows the selected character.
+Right-click the HUD background for settings. In a battleground, the view button cycles through **Small**, **Score** and **Objectives** with either mouse button. Your next battleground opens in the last view you selected, shared across characters. Outside battlegrounds the HUD stays compact and grows to fit active queues. The rank bar shows current and required points on the left and the percentage on the right. Hover for points remaining. The HUD uses your active faction’s artwork. The dashboard follows the selected character.
 
 - **Small** keeps the banner, clock, honor and optional reputation bar.
 - **Score** adds faction scores, progress bars and score icons. It hides objective rows, forecasts and inline announcements.
 - **Objectives** adds objective status, timers and predictions when available.
 
-Use the map and state dropdowns at the top of **Edit HUD → HUD** to try all four maps, countdowns, warnings, results and the outside-battle layout. The Announcements sample loops even when announcements are off. For example, select **Alterac Valley** and **Score** to preview a compact scoreboard. Only **Battle default** changes the saved starting view. The Calls tab offers Objectives and Announcements samples. Enemies always uses the open world. The editor cannot send calls, play sample audio or add match records.
+Use the map and state dropdowns at the top of **Edit HUD → HUD** to try all four maps, countdowns, warnings, results and the outside-battle layout. The Announcements sample loops even when announcements are off. For example, select **Alterac Valley** and **Score** to preview a compact scoreboard. Previewing a state leaves your last battleground view unchanged. The Calls tab offers Objectives and Announcements samples. Enemies always uses the open world. The editor cannot send calls, play sample audio or add match records.
 
 After a match the expanded result shows final blows, honorable kills, deaths, damage and healing for 35 seconds. The match and history update for delayed rank points during that window, even after leaving the instance. Without an explicit payout, rank points are estimated from changes since entry.
 

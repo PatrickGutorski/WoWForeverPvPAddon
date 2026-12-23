@@ -43,9 +43,10 @@ for _,size in ipairs({1.2,.8,1}) do
     press(string.format("%.0f%%",size*100))
     assert(hud.scale==size and P.hud.scale==1)
     for _,mode in ipairs({1,4,2}) do
+        press("State")
         press(L.views[mode])
         P.render()
-        assert(hud:IsShown() and L.draft.bgView==mode and has(hud,"35.0%"))
+        assert(hud:IsShown() and L.state==L.views[mode] and has(hud,"35.0%"))
         assert(has(hud,"1240 / 980")==(mode==1))
         assert(has(hud,"Alliance")==(mode~=1))
         assert(has(hud,"Stables")==(mode==2))
