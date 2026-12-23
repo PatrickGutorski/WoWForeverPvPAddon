@@ -339,9 +339,14 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
     press("Grid")
     assert(L.draft.snapGrid and not L.draft.snapPanels)
     drop(301,-71)
-    assert(math.abs(L.draft.callX*scale/32-math.floor(301*scale/32+.5))<.001)
-    press("Panels")
+    local left=(L.draft.callX-calls.width/2)*scale
+    assert(math.abs(left-32*math.floor((301-calls.width/2)*scale/32+.5))<.001)
     assert(math.abs(L.draft.callY*scale/32-math.floor(-71*scale/32+.5))<.001)
+    assert(math.abs(L.guide.cx-L.draft.callX)<.001 and math.abs(L.guide.top-L.draft.callY)<.001)
+    drop(-600/scale+calls.width/2,400/scale)
+    assert(math.abs((L.draft.callX-calls.width/2)*scale+576)<.001)
+    assert(math.abs(L.draft.callY*scale-384)<.001)
+    press("Panels")
 end
 press("Cancel")
 assert(not cfg.snapGrid and not cfg.snapPanels and not cfg.showGrid)

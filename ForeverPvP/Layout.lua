@@ -537,6 +537,13 @@ local function align(center,size,other,span,limit,fallback)
     return best
 end
 
+-- Keep the corner on a grid line even when the nearest line is off screen.
+local function gridLine(value,low,high)
+    local first,last=math.ceil(low/gridStep),math.floor(high/gridStep)
+    if first>last then return value end
+    return math.max(first,math.min(last,math.floor(value/gridStep+.5)))*gridStep
+end
+
 local function destination(f)
     local x,y=L.coordinates(f)
     local cfg=L.draft
@@ -545,9 +552,10 @@ local function destination(f)
     local w,h=f:GetWidth(),f:GetHeight()
     local sx,sy=x,y
     if cfg.snapGrid then
-        local step=gridStep/scale
-        sx=math.floor(x/step+.5)*step
-        sy=math.floor(y/step+.5)*step
+        -- Saved positions use top center. Snap the visible top left in UIParent units.
+        local halfW,halfH=UIParent:GetWidth()/2,UIParent:GetHeight()/2
+        sx=gridLine((x-w/2)*scale,-halfW,halfW-w*scale)/scale+w/2
+        sy=gridLine(y*scale,h*scale-halfH,halfH)/scale
     elseif cfg.snapPanels and not L.solo then
         local limit=10/scale
         for i,other in ipairs(L.frames) do
