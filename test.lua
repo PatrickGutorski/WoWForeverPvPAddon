@@ -554,7 +554,13 @@ do
     assert(f.profileUI.pools.tex[1].texturePath:find("HordeSky.tga",1,true))
     assert(P.hud.ui.pools.tex[1].texturePath:find("Pines.tga",1,true))
     assert(P.d==live and not menu:IsShown() and buttons["Offline • saved"].visible and buttons["7,654"].visible)
-    assert(buttons["Next reward   •   Battle standard"].visible and buttons["500 RP to Rank 7   •   ~1h 00m in battle"].visible)
+    assert(buttons["Next reward"].visible and buttons["Battle standard"].visible)
+    assert(buttons["500 RP to Rank 7"].visible and buttons["~1h 00m in battle"].visible)
+    local separators=0
+    for _,t in ipairs(f.ui.pools.tex) do
+        if t.visible and t.width==1 and (t.y==-21 or t.y==-48 or t.y==-71) then separators=separators+1 end
+    end
+    assert(separators==5)
     for _,label in ipairs(f.ui.pools.text) do
         assert(not (label.visible and label.text==other.displayName))
     end
@@ -628,6 +634,11 @@ do
             end
             P.refresh()
             P.UI.bar=bar
+            local dividers=0
+            for _,t in ipairs(P.window.ui.pools.tex) do
+                if t.visible and t.width==1 and t.y==-71 then dividers=dividers+1 end
+            end
+            assert(dividers==4)
             assert(repFill=="674b99" and buttons["Standing 6"].rgb=="d6baff")
             assert(onCard("+150 rep") and buttons["+150 rep"].rgb=="d6baff")
             openHistory()

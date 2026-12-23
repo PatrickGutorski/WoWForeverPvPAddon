@@ -1528,15 +1528,16 @@ local function overview()
     local r=profile or P
     local nextRank=r.rank and r.rank+1
     local title,progress="Rank rewards","Rank progress unavailable"
+    local reward,estimate
     if nextRank and ranks[nextRank] then
-        title="Next reward   •   "..ranks[nextRank]
+        title,reward="Next reward",ranks[nextRank]
         progress="Unlocks at Rank "..nextRank
         if r.threshold and r.step then
             local remaining=math.max(0,r.threshold-r.step)
             progress=digits(remaining).." RP to Rank "..nextRank
             if s.rpHour and s.rpHour>0 then
                 local minutes=math.ceil(60*remaining/s.rpHour)
-                progress=progress..fmt("   •   ~%dh %02dm in battle",math.floor(minutes/60),minutes%60)
+                estimate=fmt("~%dh %02dm in battle",math.floor(minutes/60),minutes%60)
             end
         end
     elseif r.rank==14 then
@@ -1551,13 +1552,29 @@ local function overview()
     c:art("MapFade",artX,12,96,86,"nav",-5):SetTexCoord(1,0,0,1)
     c:art("MapFade",artX+artWidth-54,12,54,86,"nav",-5)
     c:icon("Ranks",X+16,24,18,"gold")
-    c:label(X+43,18,artX-X-43,26,title,18,"text","LEFT",true)
-    c:label(X+16,45,artX-X-16,21,progress,13,"gold")
+    -- Fit each divider to the rendered text, including large period totals.
+    local function line(x,y,height,size,fields)
+        local right=artX+64
+        for i,field in ipairs(fields) do
+            local width=math.max(1,right-x)
+            local label=c:label(x,y,width,height,field[1],size,field[2],"LEFT",true)
+            if i<#fields then
+                local gap=10
+                width=math.min(width,math.ceil(label:GetStringWidth())+2)
+                label:SetSize(width,height)
+                panel(x+width+gap,y+3,1,height-6,"506887",-3)
+                x=x+width+gap*2+1
+            end
+        end
+    end
+    line(X+43,18,26,18,{{title,"text"},reward and {reward,"gold"}})
+    line(X+16,45,21,13,{{progress,"gold"},estimate and {estimate,"sub"}})
     local periodGain=repText(s)
-    local totals={digits(battles).." battles",fmt("%.1f h timed",s.sec/3600),
-        statText("honorGained",digits(s.h)).." honor",signed(s.rp).." RP"}
-    if periodGain then totals[#totals+1]=statText("repGained",periodGain) end
-    c:label(X+16,68,artX-X+64,22,table.concat(totals,"   •   "),12,"sub","LEFT",true)
+    line(X+16,68,22,12,{
+        {digits(battles).." battles","sub"},{fmt("%.1f h timed",s.sec/3600),"sub"},
+        {digits(s.h).." honor",statColors.honorGained},{signed(s.rp).." RP","sub"},
+        periodGain and {periodGain,statColors.repGained}
+    })
     c:hit(X,12,W-176,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
     panel(X,109,W,64,"card",-5)
     local function summaryStat(i,icon,title,value,tint,target,tip)
