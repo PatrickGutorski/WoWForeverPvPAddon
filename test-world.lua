@@ -119,7 +119,7 @@ now=now+16
 W.draw()
 assert(P.layout.frames[3]:IsShown())
 P.layout.close(false)
-assert(not W.panel:IsShown())
+assert(W.panel:IsShown() and #W.rows()==0)
 local function click(ui,tip)
     for _,h in ipairs(ui.pools.hits) do
         if h.visible and h.tip==tip then h.action(); return end
@@ -406,6 +406,14 @@ do
         assert(W.panel:IsShown()==enemies,L.area().." enemies")
     end
     emit("PLAYER_ENTERING_WORLD")
+    map=1453
+    W.near={}
+    check(true,false,false)
+    L.toggleArea(P.cfg,3,"city")
+    check(true,false,true)
+    assert(label("No enemies detected"))
+    L.toggleArea(P.cfg,3,"city")
+    map=123
     add(1)
     check(true,false,true)
     for id=1453,1458 do map=id; check(true,false,false) end

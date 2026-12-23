@@ -323,7 +323,7 @@ function W.draw()
     local rows=W.rows()
     local now=time()
     local alert=W.alert
-    if not pinned and (#rows==0 or P.cfg.nearby==false or not P.layout.visible(3)) then
+    if not pinned and (P.cfg.nearby==false or not P.layout.visible(3) or (#rows==0 and P.cfg.worldHideEmpty)) then
         W.clearTargets()
         f:Hide()
         if P.d.live then W.menu:Hide() end
@@ -338,6 +338,11 @@ function W.draw()
     local ui,w=f.ui,P.objectives.hudWidth
     ui:begin()
     local y=enemyHeader(ui,w,#rows)
+    if #rows==0 and not pinned then
+        local message=P.cfg.onlyKos and "No matching enemies detected" or "No enemies detected"
+        ui:label(14,y,w-28,24,message,12,"sub")
+        y=y+24
+    end
     local slots,used,live={},{},{}
     for _,e in ipairs(rows) do live[e.guid or e]=e end
     if pinned then

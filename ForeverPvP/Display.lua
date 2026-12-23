@@ -1843,7 +1843,8 @@ function G.panelSettings(group)
     else
         choices(240,"Placement",{{"Attached",false},{"Separate",true}},not not cfg.worldFree,"worldFree")
         choices(298,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
-        switch(X+20,355,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
+        switch(X+20,344,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
+        switch(X+20,392,440,"Hide when empty",cfg.worldHideEmpty,function() cfg.worldHideEmpty=not cfg.worldHideEmpty end)
     end
     local right=X+496
     c:card(right,124,W-496,322)
