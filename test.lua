@@ -735,7 +735,7 @@ do
                 if n==1 then assert(onCard(side==1 and "Item #272694" or "Item #272449")) end
                 if n==2 then assert(onCard("5,250")) end
                 if n==3 then assert(onCard("4,500") and onCard("10")) end
-                if n==8 then assert(onCard("5,700") and onCard("7,500") and onCard("Seal   1,200 honor")) end
+                if n==8 then assert(onCard("5,700") and onCard("7,500") and onCard("Seal   |cffffd0801,200|r honor")) end
                 if n==13 then assert(onCard("11,650") and onCard("12,000")) end
                 if n==14 then
                     assert(onCard("22,500") and onCard("20"))
@@ -960,7 +960,7 @@ do
         rank(1)
         assert(onCard("1g 23s 45c"))
         rank(8)
-        assert(onCard("4,800") and onCard("Seal   300 honor"))
+        assert(onCard("4,800") and onCard("Seal   |cffffd080300|r honor"))
         nav(2)
         GetMerchantNumItems,GetMerchantItemID,C_MerchantFrame,GetMerchantItemCostInfo,GetMerchantItemCostItem=nil,nil,nil,nil,nil
     end
@@ -1002,7 +1002,9 @@ end
 checkTooltip(P.minimap)
 C_PvP.GetPostMatchItemRewards=function() return {{link="item:777",quantity=2}} end
 GetNumBattlefieldScores=const(20)
-C_PvP.GetScoreInfo=function(i) return {name="Test"..i,damageDone=i*50} end
+C_PvP.GetScoreInfo=function(i)
+    return {name="Test"..i,killingBlows=2,honorableKills=18,deaths=3,damageDone=i*50,healingDone=44,honorGained=110}
+end
 bg=true; now=now+10; event("PLAYER_ENTERING_WORLD")
 now=now+90; event("PVP_MATCH_COMPLETE",0,90)
 local last=P.d.matches[3]
@@ -1056,6 +1058,17 @@ local function firstPlayer()
     end
 end
 assert(firstPlayer()=="Test1" and last.rows[1].name=="Test1")
+do
+    local expected={Test1="f2f6ff",["2"]="b8a6ff",["18"]="60e8c1",["3"]="ff8995",
+        ["50"]="83bfff",["44"]="60e8c1",["110"]="ffd080"}
+    for _,l in ipairs(P.window.ui.pools.text) do
+        if l.visible and l.y==buttons.Test1.y and expected[l.text] then
+            assert(l.rgb==expected[l.text],l.text)
+            expected[l.text]=nil
+        end
+    end
+    assert(not next(expected))
+end
 for i=1,20 do P.window.scripts.OnMouseWheel(P.window,-1) end
 hoverFirstItem(true)
 assert(GameTooltip.link=="item:777")

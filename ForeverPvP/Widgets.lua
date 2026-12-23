@@ -10,6 +10,11 @@ local palette={
     text="f2f6ff",sub="a9bcd4",dim="839bb9",mint="60e8c1",gold="ffd080",red="ff8995",
     blue="83bfff",violet="b8a6ff",active="163e44",dark="101c2e",white="ffffff"
 }
+-- Use scoreboard field names for both standalone values and inline WoW color codes.
+UI.statColors={
+    killingBlows=palette.violet, honorableKills=palette.mint, deaths=palette.red,
+    damageDone=palette.blue, healingDone=palette.mint, honorGained=palette.gold
+}
 local colors={}
 local function rgb(key)
     local hex=palette[key] or key
@@ -152,12 +157,12 @@ function UI:badge(name,x,y,size,color)
     self:art("Tile",x,y,size,size,color,-2,.14)
     self:icon(name,x+size*.2,y+size*.2,size*.60,color)
 end
-function UI:metric(x,y,w,h,icon,title,value,foot,color)
+function UI:metric(x,y,w,h,icon,title,value,foot,color,valueColor)
     self:card(x,y,w,h)
     local top=y+(foot and 10 or 7)
     self:icon(icon,x+10,top+3,16,color)
     self:label(x+31,top,w-37,21,title,12,"sub")
-    self:label(x+10,top+21,w-20,30,value,22)
+    self:label(x+10,top+21,w-20,30,value,22,valueColor)
     if foot then self:label(x+10,y+h-25,w-20,18,foot,12,color) end
 end
 local function itemData(key)

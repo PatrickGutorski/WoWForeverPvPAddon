@@ -88,7 +88,15 @@ local function button(f,x,y,w,title,fn)
 end
 local A=P.analytics
 local function record(s) return fmt("%dW   %dL    %s",s.w,s.l,s.rate) end
-local function combat(m) return "KB "..val(m.killingBlows).."    HK "..val(m.honorableKills).."    D "..val(m.deaths or m.observedDeaths) end
+local statColors=P.UI.statColors
+local function statText(key,value)
+    if value==nil or value=="—" then return "—" end
+    return "|cff"..statColors[key]..value.."|r"
+end
+local function combat(m)
+    return "KB "..statText("killingBlows",m.killingBlows).."    HK "..statText("honorableKills",m.honorableKills)
+        .."    D "..statText("deaths",m.deaths or m.observedDeaths)
+end
 local function advice(map)
     local l=map:lower()
     if l:find("warsong") then return "Bring their flag home while yours is safe","Flags" end
@@ -120,13 +128,14 @@ local function matchStats(c,y,m,value)
         c:label(x,y+3,third,24,count,18,color,"CENTER")
         c:label(x,y+27,third,18,label,11,"sub","CENTER")
     end
-    stat(0,"Final blows",value(m.killingBlows,"killingBlows"),"violet")
-    stat(1,"Honor kills",value(m.honorableKills,"honorableKills"),"mint")
-    stat(2,"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),"red")
+    stat(0,"Final blows",value(m.killingBlows,"killingBlows"),statColors.killingBlows)
+    stat(1,"Honor kills",value(m.honorableKills,"honorableKills"),statColors.honorableKills)
+    stat(2,"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),statColors.deaths)
     c:hit(10+third,y,third,48,nil,"Honorable kills include shared credit.")
 
     local half=(width-6)/2
-    local function total(x,icon,label,key,color)
+    local function total(x,icon,label,key)
+        local color=statColors[key]
         local top,center=y+54,x+half/2
         local amount=value(m[key],key)
         c:card(x,top,half,45,"card")
@@ -135,8 +144,8 @@ local function matchStats(c,y,m,value)
         c:icon(icon,center-32,top+28,12,color)
         c:label(center-15,top+25,half/2+11,18,label,11,"sub")
     end
-    total(10,"Battle","Damage","damageDone","blue")
-    total(10+half+6,"Plus","Healing","healingDone","mint")
+    total(10,"Battle","Damage","damageDone")
+    total(10+half+6,"Plus","Healing","healingDone")
     return y+99
 end
 local bannerHeight,stripHeight=74,20
@@ -151,7 +160,7 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
         c:label(x+21,y,width-101,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
-        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
+        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,icon=="Honor" and tint or "sub","RIGHT")
         c:hit(x,y,width,stripHeight,nil,title..hint)
     end
     c:art("Strip",0,y,O.hudWidth,stripHeight,(battle or y==stripY) and "bg" or "card",-4,.87)
@@ -164,9 +173,9 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
         elseif timer:find("^AFK") then
             c:hit(12,y,divider-18,stripHeight,nil,"Estimated time to auto-AFK based on observed activity. The server may remove you earlier.")
         end
-        metric(divider+12,O.hudWidth-12,"Honor","Honor",honor,"gold")
+        metric(divider+12,O.hudWidth-12,"Honor","Honor",honor,statColors.honorGained)
     else
-        metric(12,divider-12,"Honor","Honor",honor,"gold")
+        metric(12,divider-12,"Honor","Honor",honor,statColors.honorGained)
         metric(divider+12,O.hudWidth-12,"Ranks","Rank points",rp,"mint")
     end
 end
@@ -238,8 +247,8 @@ local function rankHeader(c,d)
     local tip=rankProgress(c,114,7,O.hudWidth-157,P)
     c:hit(10,3,O.hudWidth-53,24,nil,tip)
     c:art("Strip",0,28,O.hudWidth,26,"card",-5,.48)
-    c:icon("Honor",12,33,16,"gold")
-    c:label(34,30,66,22,digits(d.honor),13,"gold")
+    c:icon("Honor",12,33,16,statColors.honorGained)
+    c:label(34,30,66,22,digits(d.honor),13,statColors.honorGained)
     c:hit(12,30,88,22,nil,"Current honor")
     c:art("Strip",102,33,1,16,"track")
     local step=50
@@ -641,7 +650,7 @@ local function drawHUD(c,m,mode,cfg)
             timer=nil
         end
     else
-        if not idle then c:label(10,27,210,19,"Rank "..val(P.rank).."     "..digits(d.honor).." honor",12,"mint") end
+        if not idle then c:label(10,27,210,19,"Rank "..val(P.rank).."     "..statText("honorGained",digits(d.honor)).." honor",12,"mint") end
         gainStrip(c,stripY,P.earned,P.earnedRP,time()-P.start,false)
     end
     local function tool(x,icon,fn,tip)
@@ -864,7 +873,7 @@ local function battle(m,x,y,w)
     c:label(x+48,y+1,w-142,22,m.map,14)
     c:label(x+48,y+23,w-142,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
     c:label(x+w-94,y+1,92,22,m.result,14,tint,"RIGHT")
-    c:label(x+w-94,y+23,92,19,digits(m.honorGained).." honor",12,"sub","RIGHT")
+    c:label(x+w-94,y+23,92,19,statText("honorGained",digits(m.honorGained)).." honor",12,"sub","RIGHT")
     c:hit(x,y,w,46,function() openMatch(m) end,"Open the full scoreboard and equipment")
 end
 local ranks={"Tabard","PvP trinket","Cloak","Necklace","Combat potions","Tabard","Battle standard","Epic wrists and belt","Epic boots","Epic gloves","Mounts","Epic legs and shoulders","Epic chest and helm","Epic weapons"}
@@ -906,7 +915,8 @@ local function entry(y,icon,title,sub,right,tint)
 end
 local function metric(i,y,count,icon,title,value,tint,target,tip)
     local x,w=grid(i,count)
-    c:metric(x,y,w,64,icon,title,value,nil,tint)
+    local valueColor=statColors[tint]
+    c:metric(x,y,w,64,icon,title,value,nil,valueColor or tint,valueColor)
     c:hit(x,y,w,64,target and function() show(target) end,tip)
 end
 local function rate(games,wins)
@@ -1000,7 +1010,7 @@ local function currency(x,center,price,balances)
     local hasCost=price.honor>0 or price.marks>0
     local y=center-((short or money) and 19 or 11)
     if price.honor>0 then
-        c:label(x-24,y,86,22,digits(price.honor),13,lowHonor and "red" or "gold","RIGHT")
+        c:label(x-24,y,86,22,digits(price.honor),13,lowHonor and "red" or statColors.honorGained,"RIGHT")
     end
     if price.marks>0 then
         c:item(x+90,y,22,price.mark,nil,false,true)
@@ -1103,9 +1113,9 @@ local function rows(entries,top,all)
             if upgrade then
                 local line=iconTop+32
                 c:item(textX,line,18,e.base.id)
-                c:label(textX+21,line,162,18,"Rare   "..digits(price.base.honor).." honor",11,"blue")
+                c:label(textX+21,line,162,18,"Rare   "..statText("honorGained",digits(price.base.honor)).." honor",11,"blue")
                 c:item(textX+190,line,18,e.seal[1])
-                c:label(textX+211,line,130,18,"Seal   "..digits(price.seal.honor).." honor",11,"violet")
+                c:label(textX+211,line,130,18,"Seal   "..statText("honorGained",digits(price.seal.honor)).." honor",11,"violet")
             end
             star(X+W-30,center-12,e.id,saved[e.id])
             y=y+height
@@ -1133,7 +1143,7 @@ local function mapDetail()
         metric(0,211,3,"Battle","Lifetime games",digits(games),"blue")
         metric(1,211,3,"Ranks","Lifetime win rate",rate(games,wins),"mint")
         metric(2,211,3,"Clock","Average queue",clock(a.q>0 and a.wait/a.q),"sub")
-        metric(0,287,3,"Honor","Honor / hour",digits(a.hour),"gold")
+        metric(0,287,3,"Honor","Honor / hour",digits(a.hour),"honorGained")
         metric(1,287,3,"Ranks","Rank points / hour",digits(a.rpHour),"mint")
         metric(2,287,3,"History","Wins and losses",w.."W   "..l.."L","blue")
         header(X,371,W,"Personal bests")
@@ -1145,7 +1155,7 @@ local function mapDetail()
             local x,w=grid(i-1,5)
             c:card(x,404,w,62)
             c:label(x+10,408,w-20,21,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
-            c:label(x+10,430,w-20,30,digits(best[k]),17,"gold")
+            c:label(x+10,430,w-20,30,digits(best[k]),17,best[k] and statColors[k] or "dim")
         end
     end
 end
@@ -1407,7 +1417,7 @@ function G.favoriteSummary(x,items)
             c:hit(pos+26,51,w-26,24,nil,mapNames[scene].." marks")
         end
         c:label(pos+(scene and 26 or 0),51,w-(scene and 26 or 0),24,label,12,"sub","CENTER")
-        c:label(pos,78,w,25,digits(n),14,"text","CENTER")
+        c:label(pos,78,w,25,digits(n),14,label=="Honor" and statColors.honorGained or "text","CENTER")
         c:label(pos,105,w,25,digits(gap),14,gap and (gap>0 and "gold" or "mint") or "dim","CENTER")
     end
     column(84,98,"Honor",total.honor,missing(total.honor,d.honor))
@@ -1507,7 +1517,7 @@ local function overview()
     c:art("Strip",X,12,W,86,"bg",-5,.54)
     c:label(X+16,16,W-206,27,displayName(character(),profileKey or P.key),18,"text","LEFT",true)
     c:label(X+16,43,W-206,22,progress,13,"gold","LEFT",true)
-    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..digits(s.h).." honor   •   "..signed(s.rp).." RP",12,"sub")
+    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..statText("honorGained",digits(s.h)).." honor   •   "..signed(s.rp).." RP",12,"sub")
     c:hit(X,12,W-184,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
     local function panel(x,y,w,h,color,layer,alpha)
         c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
@@ -1518,13 +1528,13 @@ local function overview()
         if i>0 then panel(x-5,120,1,42,"track",-3) end
         c:icon(icon,x+10,121,13,tint)
         c:label(x+29,117,w-30,20,title,11,"sub")
-        c:label(x+10,137,w-15,29,value,20,i==2 and "mint" or "text")
+        c:label(x+10,137,w-15,29,value,20,(i==2 or icon=="Honor") and tint or "text")
         c:hit(x,109,w,64,function() show(target) end,tip)
     end
     summaryStat(0,"History","Wins / losses",won.." / "..lost,"gold",3,"Completed battles • "..winRate.." wins")
     summaryStat(1,"Battle","Lifetime games",digits(games),"blue",3,"Battlegrounds played from WoW Statistics.")
     summaryStat(2,"Ranks","Lifetime win rate",rate(games,wins),"mint",2,"Lifetime wins from WoW Statistics.")
-    summaryStat(3,"Honor","Honor / hour",digits(s.hour),"gold",2,"Scoreboard honor per hour in battle.")
+    summaryStat(3,"Honor","Honor / hour",digits(s.hour),statColors.honorGained,2,"Scoreboard honor per hour in battle.")
     summaryStat(4,"Ranks","RP / hour",digits(s.rpHour),"mint",2,"Completed battles with known rank gains.")
     summaryStat(5,"Clock","Battles / hour",s.sec>0 and fmt("%.1f",s.timed*3600/s.sec) or "—","blue",2,"Timed battles per hour of play, excluding queues.")
     header(X,182,W,"Battlegrounds","Maps  ›",function() show(2) end)
@@ -1557,8 +1567,8 @@ local function overview()
         end
         panel(x+11,315,w-22,1,"track",-3)
         if a.hour or a.rpHour then
-            c:icon("Honor",x+13,324,13,"gold")
-            c:label(x+32,319,83,23,a.hour and digits(a.hour).."/h" or "—",12,"gold")
+            c:icon("Honor",x+13,324,13,statColors.honorGained)
+            c:label(x+32,319,83,23,a.hour and digits(a.hour).."/h" or "—",12,statColors.honorGained)
             c:icon("Ranks",x+119,324,13,"mint")
             c:label(x+138,319,w-143,23,a.rpHour and digits(a.rpHour).." RP/h" or "—",12,"mint")
         else
@@ -1586,7 +1596,7 @@ local function overview()
         battle(m,X+12,y+4,438)
         c:label(X+475,y,215,54,combat(m),12,"sub")
         c:label(X+697,y,120,54,signed(m.rp).." RP",13,"mint","RIGHT")
-        c:label(X+825,y,100,54,m.duration and m.duration>0 and m.honorGained and digits(math.floor(m.honorGained*3600/m.duration)).."/h" or "—",12,"gold","RIGHT")
+        c:label(X+825,y,100,54,m.duration and m.duration>0 and m.honorGained and digits(math.floor(m.honorGained*3600/m.duration)).."/h" or "—",12,statColors.honorGained,"RIGHT")
         c:hit(X+455,y,W-455,54,function() openMatch(m) end,"Open scoreboard • Honor per hour excludes queue time")
     end
 end
@@ -1595,15 +1605,15 @@ local function mapView()
     link(X,14,124,"Statistics",true,function() end)
     link(X+133,14,124,"Match history",false,function() mapFilter=nil; show(3) end)
     metric(0,82,3,"Clock","Average queue",clock(s.q>0 and s.wait/s.q or nil),"blue",nil,"Average of known queue times.")
-    metric(1,82,3,"Battle","Final blows per death",s.d>0 and fmt("%.2f",s.k/s.d) or "—","mint",nil,"Calculated from complete scoreboards.")
-    metric(2,82,3,"Honor","Scoreboard honor",s.sec>0 and digits(s.h) or "—","gold",nil,"Timed matches only.")
+    metric(1,82,3,"Battle","Final blows per death",s.d>0 and fmt("%.2f",s.k/s.d) or "—","killingBlows",nil,"Calculated from complete scoreboards.")
+    metric(2,82,3,"Honor","Scoreboard honor",s.sec>0 and digits(s.h) or "—","honorGained",nil,"Timed matches only.")
     header(X,150,W,"Personal bests")
     for i,k in ipairs(A.records) do
         local m=s.best[k]
         local x,w=grid(i-1,5)
         c:card(x,179,w,54)
         c:label(x+10,182,w-20,20,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
-        c:label(x+10,202,w-20,25,m and digits(m[k]) or "—",16,"gold")
+        c:label(x+10,202,w-20,25,m and digits(m[k]) or "—",16,m and statColors[k] or "dim")
         if m then c:hit(x,179,w,54,function() openMatch(m) end,m.map.." • "..stamp(m.ended).."   Open battle") end
     end
     header(X,241,W,"Battleground comparison   •   "..periods[period])
@@ -1620,7 +1630,7 @@ local function mapView()
         c:art("MapFade",X+141,y,55,58,"card",-3)
         local values={map,a.n,a.rate,clock(a.q>0 and a.wait/a.q or nil),digits(a.hour),digits(a.rpHour)}
         for j,col in ipairs(columns) do
-            c:label(X+col[2],y,col[3],58,values[j],13,j>=5 and "mint" or "text",j==1 and "LEFT" or "RIGHT")
+            c:label(X+col[2],y,col[3],58,values[j],13,j==5 and statColors.honorGained or j==6 and "mint" or "text",j==1 and "LEFT" or "RIGHT")
         end
         c:hit(X,y,W,58,function()
             if not markIDs[scene] then mapFilter=map; show(3); return end
@@ -1666,7 +1676,10 @@ local function detail()
     c:badge("Battle",X+14,97,46,resultColor(m.result))
     c:label(X+74,93,440,26,m.map.."   •   "..m.result,18,resultColor(m.result))
     c:label(X+74,119,440,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
-    c:label(X+15,145,W-30,24,combat(m).."   •   "..digits(m.damageDone).." damage   •   "..digits(m.healingDone).." healing   •   "..digits(m.honorGained).." honor   •   "..signed(m.rp).." RP",12)
+    local totals=table.concat({combat(m),statText("damageDone",digits(m.damageDone)).." damage",
+        statText("healingDone",digits(m.healingDone)).." healing",
+        statText("honorGained",digits(m.honorGained)).." honor",signed(m.rp).." RP"},"   •   ")
+    c:label(X+15,145,W-30,24,totals,12)
     c:hit(X+14,145,W-28,25,nil,"KB means killing blows, HK includes shared honorable kills, D means deaths and RP means rank points.")
     local fromStats=historyReturn and not historyReturn.state and historyReturn.page~=3
     c:button(X+W-146,96,130,32,fromStats and ("Back to "..pages[historyReturn.page]) or "Back to history",function()
@@ -1697,10 +1710,17 @@ local function detail()
         end
         roster=subset
     end
-    local cols={{"Player",14,150},{"Final blows",168,86},{"HK",258,52},{"Deaths",315,58},{"Damage",378,104},{"Healing",488,104},{"Honor",598,105}}
-    local function cells(y,values)
+    local cols={
+        {"Player",14,150,"name"},{"Final blows",168,86,"killingBlows"},{"HK",258,52,"honorableKills"},
+        {"Deaths",315,58,"deaths"},{"Damage",378,104,"damageDone"},{"Healing",488,104,"healingDone"},
+        {"Honor",598,105,"honorGained"}
+    }
+    local function cells(y,row)
         for j,col in ipairs(cols) do
-            c:label(X+col[2],y,col[3],29,values and val(values[j]) or col[1],values and 13 or 12,values and "text" or "sub",j==1 and "LEFT" or "RIGHT")
+            local key=col[4]
+            local color="sub"
+            if row then color=row[key]==nil and "dim" or statColors[key] or "text" end
+            c:label(X+col[2],y,col[3],29,row and val(row[key]) or col[1],row and 13 or 12,color,j==1 and "LEFT" or "RIGHT")
         end
     end
 
@@ -1715,11 +1735,11 @@ local function detail()
         c:card(X,y,W,31,i%2==1 and "card" or "nav")
         if r then
             c:art("Tile",X+3,y+3,4,25,r.faction==1 and "blue" or r.faction==0 and "red" or "sub")
-            cells(y,{r.name,r.killingBlows,r.honorableKills,r.deaths,r.damageDone,r.healingDone,r.honorGained})
+            cells(y,r)
             local function perMinute(n)
                 return n and m.duration and m.duration>0 and digits(math.floor(n*60/m.duration)) or "—"
             end
-            c:hit(X,y,W,31,nil,(r.name or "Player").." • Per match minute: "..perMinute(r.damageDone).." damage, "..perMinute(r.healingDone).." healing. Uses full battle duration.")
+            c:hit(X,y,W,31,nil,(r.name or "Player").." • Per match minute: "..statText("damageDone",perMinute(r.damageDone)).." damage, "..statText("healingDone",perMinute(r.healingDone)).." healing. Uses full battle duration.")
         else
             local e=sections[i-#roster]
             local title=e[1]
@@ -2455,7 +2475,7 @@ local function profileHeader(f)
         end
     end
     f.rankInfo=ui:hit(sidebarWidth+21,4,336,62,nil,tip)
-    for i,v in ipairs({{"Honor","Honor",d.honor,"gold"},{"Ranks","Rank points",d.rp,"mint"}}) do
+    for i,v in ipairs({{"Honor","Honor",d.honor,statColors.honorGained},{"Ranks","Rank points",d.rp,"mint"}}) do
         local x=sidebarWidth+406+(i-1)*144
         ui:icon(v[1],x,14,13,v[4])
         ui:label(x+17,10,70,21,v[2],11,"sub")
