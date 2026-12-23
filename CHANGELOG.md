@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.108
+
+- The overview highlights your next reward and remaining rank points. Vertical dividers separate the totals, and the artwork keeps its original proportions.
+- The battle HUD separates scores from match information. The thinner violet reputation bar shows your progress and percentage. Hover over the gain for reputation per hour.
+- Reputation uses lavender across the HUD and dashboard. Killing blows use orange.
+- **Edit HUD** returns to the earlier **Size & Position** controls. The Flank, Stack and Split presets are no longer available.
+
 ## 0.3.107
 
 - Enable **Settings → Battle HUD → Reputation bar** to see faction progress, reputation gained and rep per hour during a battleground and on the result HUD.
