@@ -153,6 +153,15 @@ end
 function UI:icon(name,x,y,size,color)
     return self:art(name,x-size*.16,y-size*.16,size*1.32,size*1.32,color or "sub")
 end
+UI.panelHeaderHeight=28
+function UI:panelHeader(y,w,icon,title,count,muted)
+    local h=UI.panelHeaderHeight
+    self:card(0,y,w,h,"raised",-4)
+    self:icon(icon,12,y+7,14,muted and "dim" or "mint")
+    self:label(34,y,w-100,h,title,12,"white")
+    self:label(w-60,y,42,h,count,13,"text","RIGHT")
+    return y+h+4
+end
 function UI:badge(name,x,y,size,color)
     self:art("Tile",x,y,size,size,color,-2,.14)
     self:icon(name,x+size*.2,y+size*.2,size*.60,color)

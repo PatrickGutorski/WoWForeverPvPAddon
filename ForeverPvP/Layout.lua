@@ -547,18 +547,19 @@ local function interaction(f,i)
     link:SetPoint("TOPRIGHT",-48,-3)
     link:SetVertexColor(.38,.91,.76)
     link:Hide()
-    local movingCursor
+    -- Show the movement hint on the panel without replacing WoW's cursor.
+    local move=f:CreateTexture(nil,"OVERLAY")
+    move:SetTexture(media.."MoveCursor.tga")
+    move:SetSize(16,16)
+    move:SetPoint("BOTTOMRIGHT",f,"TOPRIGHT",-2,2)
+    move:Hide()
     local function leave()
         link:Hide()
-        if movingCursor then SetCursor(nil); movingCursor=nil end
+        move:Hide()
     end
     f:SetScript("OnEnter",function()
         if not L.draft then return end
-        if not free(i) then link:Show()
-        elseif SetCursor then
-            SetCursor(media.."MoveCursor.tga.crosshair")
-            movingCursor=true
-        end
+        if free(i) then move:Show() else link:Show() end
     end)
     f:SetScript("OnLeave",leave)
     f:SetScript("OnHide",leave)

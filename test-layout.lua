@@ -106,12 +106,22 @@ open("Reputation bar")
 P.nav[12].action()
 open("Edit Battle Alerts")
 press("Separate")
-assert(calls:IsShown() and calls.width==P.objectives.announcementWidth and calls.ui.pools.text.used==12)
+assert(calls:IsShown() and calls.width==P.objectives.announcementWidth and calls.ui.pools.text.used==13 and calls.ui.pools.text[2].text=="4")
 assert(not P.announcementPanel:IsShown() and not calls.ui.pools.hits and not has(hud,"Battle Alerts"))
 assert(has(calls,"3 Incoming"))
 assert(has(L.window,"Inline") and not cfg.separateAnnouncements)
 hud.scripts.OnMouseDown()
 assert(L.selected==1)
+do
+    local previous=SetCursor
+    SetCursor=function() error("Panel hover must preserve the game cursor") end
+    for _,frame in ipairs({hud,calls}) do
+        frame.scripts.OnEnter()
+        assert(not frame.linkIcon:IsShown())
+        frame.scripts.OnLeave()
+    end
+    SetCursor=previous
+end
 calls.scripts.OnMouseDown()
 assert(L.selected==2)
 calls.scripts.OnDragStart()

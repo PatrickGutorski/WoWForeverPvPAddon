@@ -1205,16 +1205,20 @@ local function valley(c,m,y)
     return snowfall+rowStep
 end
 O.announcementWidth=272
-O.announcementHeaderHeight=22
-function O.announcementHeader(c,y,compact)
-    if c.readOnly and not compact then c.inlineTop=y end
+O.announcementHeaderHeight=P.UI.panelHeaderHeight
+function O.announcementHeader(c,y,compact,count)
     local height=compact and O.announcementHeaderHeight or 28
-    local x=compact and 8 or 18
-    c:card(compact and 0 or 12,y,compact and O.announcementWidth or innerWidth,height,"raised",-4)
+    local x=compact and 12 or 18
     local muted=P.announcementsMuted()
-    c:icon(P.UI.panelIcons[2],x,y+(height-14)/2,14,muted and "dim" or "mint")
+    if compact then
+        c:panelHeader(y,O.announcementWidth,P.UI.panelIcons[2],"Battle Alerts",count or 0,muted)
+    else
+        if c.readOnly then c.inlineTop=y end
+        c:card(12,y,innerWidth,height,"raised",-4)
+        c:icon(P.UI.panelIcons[2],x,y+7,14,muted and "dim" or "mint")
+        c:label(40,y,O.hudWidth-56,height,"Battle Alerts",12,"white")
+    end
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
-    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Battle Alerts",12,"white")
     if not c.readOnly then
         c:hit(x-5,y,24,height,function()
             P.toggleAnnouncementAudio()
@@ -1246,9 +1250,9 @@ function O.drawAnnouncements(c,m,y,compact)
     local messageX=compact and 116 or 162
     local messageEnd=compact and width-49 or width-80
     local inset=compact and 0 or 12
-    local headerHeight=compact and O.announcementHeaderHeight or 28
+    local headerHeight=compact and O.announcementHeaderHeight+4 or 28
     c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
-    O.announcementHeader(c,y,compact)
+    O.announcementHeader(c,y,compact,#list)
     y=y+headerHeight
     for i=#list,1,-1 do
         local r=list[i]

@@ -2193,13 +2193,13 @@ do
     toggleUI()
     assert(panel.width==272 and P.cfg.separateAnnouncements and panel:IsShown() and not shown("Battle Alerts"))
     P.checkPanelIcon(panel,2)
-    assert(panel.ui.pools.text[1].text=="Battle Alerts" and panel.ui.pools.text.used==12)
+    assert(panel.ui.pools.text[1].text=="Battle Alerts" and panel.ui.pools.text.used==13)
     local card=panel.ui.pools.tex[1]
     assert(card.x==0 and card.y==0 and panel.width==card.width and panel.h==card.height)
-    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==26)
+    assert(panel.ui.pools.text[1].height==28 and panel.ui.pools.text[1].x==34)
     for _,tex in ipairs(panel.ui.pools.tex) do assert(not (tex.visible and tex.height==2)) end
     P.view=1; P.render()
-    assert(panel:IsShown() and panel.ui.pools.text.used==12)
+    assert(panel:IsShown() and panel.ui.pools.text.used==13)
     P.view=4; P.render()
     assert(panel:IsShown() and not shown("Battle Alerts"))
     P.view=1; P.render()
@@ -2226,9 +2226,9 @@ do
     assert(not panel:IsShown())
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
-    assert(panel:IsShown() and panel.h==22 and panel.ui.pools.text.used==1)
+    assert(panel:IsShown() and panel.h==28 and panel.ui.pools.text.used==2 and panel.ui.pools.text[2].text=="0")
     assert(card.x==0 and card.y==0 and panel.width==card.width and panel.h==card.height)
-    assert(panel.ui.pools.text[1].height==22 and panel.ui.pools.text[1].x==26)
+    assert(panel.ui.pools.text[1].height==28 and panel.ui.pools.text[1].x==34)
     assert(panel.ui.pools.text[1].text=="Battle Alerts")
     local emptyIcon=panel.ui.pools.hits[1]
     assert(emptyIcon.visible and emptyIcon.tip=="Unmute alert pings")
@@ -2239,21 +2239,21 @@ do
     P.cfg.playerPing,P.cfg.gamePing,P.cfg.announcementsMuted=false,false,false
     event("CHAT_MSG_SYSTEM","A duel has begun.")
     P.render()
-    assert(panel.ui.pools.text.used==1)
+    assert(panel.ui.pools.text.used==2 and panel.ui.pools.text[2].text=="0")
     event("CHAT_MSG_BG_SYSTEM_ALLIANCE","The Alliance has taken the Farm!")
     P.render()
-    assert(panel.ui.pools.text[2].text=="Farm" and panel.ui.pools.text[3].text=="Alliance control")
+    assert(panel.ui.pools.text[2].text=="1" and panel.ui.pools.text[3].text=="Farm" and panel.ui.pools.text[4].text=="Alliance control")
     assert(O.report(P.d.live,"Farm 3 incoming","Scout"))
     P.render()
-    assert(panel.ui.pools.text.used==7 and panel.ui.pools.text[3].text=="3 Incoming")
+    assert(panel.ui.pools.text.used==8 and panel.ui.pools.text[2].text=="2" and panel.ui.pools.text[4].text=="3 Incoming")
     local labels=panel.ui.pools.text
-    assert(labels[1].font==12 and labels[2].font==12 and labels[3].font==13 and labels[4].font==11)
+    assert(labels[1].font==12 and labels[2].font==13 and labels[3].font==12 and labels[4].font==13 and labels[5].font==11)
     local arrival=GetTime and GetTime() or time()
     GetTime=function() return arrival+4.9 end; P.render()
-    assert(panel.ui.pools.text.used==7)
+    assert(panel.ui.pools.text.used==8 and panel.ui.pools.text[2].text=="2")
     GetTime=function() return arrival+5 end; P.render()
     GetTime=oldTime
-    assert(panel.ui.pools.text.used==1)
+    assert(panel.ui.pools.text.used==2 and panel.ui.pools.text[2].text=="0")
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
     P.d.live=nil
