@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.107
+
+- Enable **Settings → Battle HUD → Reputation bar** to see faction progress, reputation gained and rep per hour during a battleground and on the result HUD.
+- Review gains in recent battles, match history and individual results. The dashboard totals recorded reputation by battleground and selected period. Older matches without reputation data are excluded.
+
 ## 0.3.106
 
 - **Edit HUD** now offers Flank, Stack and Split quick layouts. You can still drag panels directly in the game and pull them away to detach.
