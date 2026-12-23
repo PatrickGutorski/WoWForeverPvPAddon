@@ -13,7 +13,7 @@ local function box(f,x,y,w,h,r,g,b,a)
     t:SetPoint("TOPLEFT",x,y); t:SetSize(w,h); t:SetColorTexture(r,g,b,a or 1)
     return t
 end
--- Keep one native slider per window. Redraw only the visible rows while dragging.
+-- Keep one native slider per scrolling region. Redraw only the visible rows while dragging.
 local function scrollBar(frame,x,y,height,count,visible,first,change)
     local slider=frame.rowSlider
     if count<=visible then
@@ -260,156 +260,268 @@ for i,k in ipairs(classes) do classIndex[k]=i end
 
 -- Composition uses the transient scoreboard snapshot, never the saved match history.
 local function composition()
-    local frame,match,seen,offset,filter
-    local names,colors=classNames,classColors
-    local folded
+    local frame,match,seen,folded,filter,compact
+    local teams,lines,offset
+    local panes,gradients={},{}
+    local factions={"Alliance","Horde"}
+    local tints={"blue","red"}
+    local limits={Frost=40,Basin=15,Pines=10,Isles=15}
+    local rosterX={10,675}
+    local visible,rowHeight=19,22
+    local unknown=#classes+1
     local function byRank(a,b)
         if a.rank~=b.rank then return (a.rank or -1)>(b.rank or -1) end
         return a.name<b.name
     end
-    local function group(rows)
-        local teams={}
-        local size=#classes+1
-        for s=1,2 do
-            local t={total=0}
-            for j=1,size do t[j]={} end
-            teams[s]=t
-        end
-        for _,p in ipairs(rows) do
-            local t=teams[2-p.side]
-            local k=classIndex[p.class] or 10
-            t.total=t.total+1
-            t[k][#t[k]+1]=p
-        end
-        -- Stack each faction independently. Only the scroll range is shared.
-        local lines={{},{}}
-        for side,t in ipairs(teams) do
-            local column=lines[side]
-            for j=1,size do
-                local players=t[j]
-                if #players>0 then
-                    local key="class"..j
-                    column[#column+1]={heading=j,key=key}
-                    if not folded[key] then
-                        table.sort(players,byRank)
+    local function rebuild()
+        lines={{},{}}
+        for s,t in ipairs(teams) do
+            local column=lines[s]
+            for j,players in ipairs(t) do
+                if #players>0 and (not filter or filter==j) then
+                    column[#column+1]={heading=j}
+                    if not folded["class"..j] then
                         for _,player in ipairs(players) do column[#column+1]=player end
                     end
                 end
             end
+            offset[s]=math.max(0,math.min(offset[s],#column-visible))
         end
-        lines.count=math.max(#lines[1],#lines[2])
-        return teams,lines
     end
-    local teams,lines
-    local function rebuild()
-        teams,lines=group(P.teamMatch==match and seen or {})
-        offset=math.max(0,math.min(offset,lines.count-20))
-    end
-    local function details(p,k)
-        local tip=p.name.."|n"..(names[k] or "Unknown class").." • "..(p.rank and "Rank "..p.rank or "Rank unavailable")
-        return tip
-    end
-    local function draw()
-        local c=frame.ui
-        c:begin()
-        c:art(scenic(match.map),0,0,1160,54,"white",-6)
-        c:art("Strip",0,0,1160,54,"bg",-5,.48)
-        c:icon("Battle",17,15,24,"text")
-        c:label(52,0,720,54,match.map,20,"text","LEFT",true)
-        c:card(1112,10,34,34,"card")
-        c:icon("Close",1120,18,18,"text")
-        c:hit(1112,10,34,34,function() frame:Hide() end,"Close")
-        c:card(12,65,434,58,"142a44",-4)
-        c:card(714,65,434,58,"321f30",-4)
-        c:card(458,65,244,549,"nav",-4)
-        c:label(458,71,244,32,"Class comparison",16,"text","CENTER")
-        for i,k in ipairs(classes) do
-            local y=108+(i-1)*56
-            if filter==k then c:card(462,y,236,48,"active",-3) end
-            c:label(494,y,172,22,names[i],13,colors[i],"CENTER")
-            local maxCount=math.max(4,#teams[1][i],#teams[2][i])
-            for s=1,2 do
-                local n=#teams[s][i]
-                local w=84*n/maxCount
-                local x=s==1 and 492 or 584
-                local tint=s==1 and "blue" or "red"
-                c:label(s==1 and 460 or 669,y+18,31,22,n,14,tint,"CENTER")
-                c:art("Strip",x,y+27,84,5,"track",-2)
-                if n>0 then c:art("Strip",s==1 and x+84-w or x,y+27,w,5,tint,-1) end
-            end
-            c:hit(462,y,236,48,function() filter=filter~=k and k or nil; draw() end,"Toggle "..names[i].." highlight")
+    local function group(rows)
+        teams={peak=1}
+        for s=1,2 do
+            local t={total=0}
+            for j=1,unknown do t[j]={} end
+            teams[s]=t
         end
-        for s,t in ipairs(teams) do
-            local x=s==1 and 12 or 714
-            local tint=s==1 and "blue" or "red"
-            c:label(x+16,65,180,58,s==1 and "Alliance" or "Horde",18,tint)
-            c:label(x+210,65,208,58,t.total..(t.total==1 and " player" or " players"),15,"text","RIGHT")
-            local first=math.min(offset,math.max(0,#lines[s]-20))
-            for i=1,20 do
-                local l=lines[s][first+i]
-                if not l then break end
-                local y=134+(i-1)*24
-                local j,p=l.heading,l
-                if j then
-                    c:card(x,y,434,24,s==1 and "142a44" or "321f30",-3)
-                    local title=names[j] or "Unknown class"
-                    local tint=colors[j] or "dim"
-                    local key=l.key
-                    c:icon(folded[key] and "Plus" or "Minus",x+7,y+6,12,tint)
-                    c:label(x+24,y,220,24,title.."   "..#t[j],12,tint)
-                    c:hit(x,y,434,24,function()
-                        folded[key]=not folded[key]
-                        rebuild(); draw()
-                    end,(folded[key] and "Expand " or "Collapse ")..title)
-                    local extra=#t[j]-#teams[3-s][j]
-                    if extra>0 then c:label(x+250,y,91,24,"+"..extra,12,s==1 and "blue" or "red","RIGHT") end
-                    c:label(x+360,y,60,24,"Rank",11,"sub","RIGHT")
-                elseif p then
-                    local k=classIndex[p.class]
-                    local color=colors[k] or "dim"
-                    local highlight=filter and filter==p.class
-                    c:card(x,y,434,24,(highlight or p.own) and "active" or i%2==0 and "dark" or "nav",-3)
-                    c:art("Strip",x+12,y+6,3,12,color)
-                    c:label(x+23,y,p.own and 268 or 334,24,p.name,13,highlight and color or "text")
-                    if p.own then c:label(x+302,y,44,24,"YOU",10,"mint") end
-                    if p.rank then c:icon("Ranks",x+371,y+5,14,"gold") end
-                    c:label(x+389,y,31,24,val(p.rank),13,p.rank and "gold" or "dim","RIGHT")
-                    c:hit(x,y,434,24,nil,details(p,k))
+        for _,p in ipairs(rows) do
+            local t=teams[2-p.side]
+            local j=classIndex[p.class] or unknown
+            t.total=t.total+1
+            t[j][#t[j]+1]=p
+            if p.rank then t.ranked=true end
+            if j~=unknown then teams.peak=math.max(teams.peak,#t[j]) end
+        end
+        for _,t in ipairs(teams) do
+            for _,players in ipairs(t) do table.sort(players,byRank) end
+        end
+        rebuild()
+    end
+    local function crest(c,s,x,y,size,alpha)
+        local icon=c:art("Strip",x,y,size,size,"white",1,alpha)
+        icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-"..factions[s])
+        icon:SetTexCoord(0,1,0,1)
+    end
+    local function classIcon(c,j,x,y,size)
+        local class=classes[j]
+        if not class then c:icon("Battle",x,y,size,"sub"); return end
+        local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+        local icon=c:art("Strip",x,y,size,size)
+        if coords then
+            icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+            icon:SetTexCoord(unpack(coords))
+        else
+            icon:SetTexture("Interface\\Icons\\ClassIcon_"..class)
+            icon:SetTexCoord(.06,.94,.06,.94)
+        end
+    end
+    local function header(c,s,t)
+        local x=compact and (s==1 and 10 or 193) or rosterX[s]
+        local w=compact and 177 or 355
+        local tint=tints[s]
+        local bg=gradients[s]
+        bg:ClearAllPoints()
+        bg:SetPoint("TOPLEFT",x,-54)
+        bg:SetSize(w,48)
+        crest(c,s,x+7,compact and 65 or 61,compact and 24 or 30)
+        c:label(x+(compact and 32 or 44),54,compact and 71 or 180,45,factions[s],compact and 14 or 17,tint)
+        local cap=limits[scenic(match.map)]
+        if cap and math.max(teams[1].total,teams[2].total)>cap then cap=nil end
+        local count=t.total>0 and (cap and t.total.." / "..cap or tostring(t.total)) or "—"
+        local width=compact and 66 or 108
+        c:label(x+w-width-8,54,width,45,count,compact and 15 or 20,"text","RIGHT")
+        if cap and t.total>0 then c:bar(x,99,w,3,t.total/cap,tint) end
+    end
+    local draw
+    local function resize()
+        local w,h=compact and 380 or 1040,compact and 404 or 560
+        frame:SetSize(w,h)
+        frame:SetScale(math.min(1,(UIParent:GetWidth()-20)/w,(UIParent:GetHeight()-20)/h))
+        frame:EnableMouseWheel(not compact)
+    end
+    local function selectClass(j)
+        if compact then compact=false; resize() end
+        filter=j
+        if j then folded["class"..j]=nil end
+        offset={0,0}
+        rebuild()
+        draw()
+    end
+    local function comparison(c)
+        local x,w=compact and 10 or 375,compact and 360 or 290
+        c:card(x,compact and 106 or 54,w,compact and 288 or 496,"card")
+        if not compact then
+            c:label(x,54,w,25,"Class comparison",16,"text","CENTER")
+            c:label(x,79,w,19,filter and "Show all classes" or "Select a class to filter",12,filter and "mint" or "sub","CENTER")
+            if filter then c:hit(x,79,w,19,function() selectClass(nil) end,"Show all classes") end
+        end
+        local step=compact and 32 or 50
+        local barWidth=(w-162)/2
+        for j,name in ipairs(classNames) do
+            local y=(compact and 106 or 100)+(j-1)*step
+            local mid=x+w/2
+            if filter==j then c:card(x+2,y,w-4,step,"active",-4)
+            elseif j%2==0 then c:card(x+2,y,w-4,step,"dark",-4) end
+            classIcon(c,j,mid-48,y+step/2-9,18)
+            c:label(mid-26,y,76,step,name,13,classColors[j],"CENTER")
+            for s,t in ipairs(teams) do
+                local n=#t[j]
+                local left=s==1
+                local bx=left and x+27 or mid+54
+                local known=n>0 or (t.total>0 and #t[unknown]==0)
+                c:label(left and x or x+w-27,y,27,step,known and n or "—",14,known and tints[s] or "sub","CENTER")
+                c:art("Strip",bx,y+step/2-3,barWidth,6,"track",-2,known and 1 or .35)
+                if n>0 then
+                    local fill=barWidth*n/teams.peak
+                    c:art("Strip",left and bx+barWidth-fill or bx,y+step/2-3,fill,6,tints[s],-1)
                 end
             end
+            local clear=not compact and filter==j
+            c:hit(x,y,w,step,function()
+                if clear then selectClass(nil) else selectClass(j) end
+            end,clear and "Clear class filter" or "Filter by "..name)
         end
-        if lines.count==0 then c:label(12,180,434,30,"Waiting for roster…",14,"sub","CENTER") end
-        scrollBar(frame,1148,134,480,lines.count,20,offset,function(row) offset=row; draw() end)
+    end
+    local function foldAll(value)
+        for j=1,unknown do folded["class"..j]=value end
+        offset={0,0}
+        rebuild()
+        draw()
+    end
+    local function roster(c,s,t)
+        local x=rosterX[s]
+        local column=lines[s]
+        local width=#column>visible and 343 or 355
+        local rankWidth=t.ranked and 54 or 0
+        c:card(x,106,355,444,"nav")
+        if t.total==0 then
+            crest(c,s,x+149,250,56,.55)
+            c:label(x,312,355,26,"Awaiting "..factions[s].." roster",16,"text","CENTER")
+            c:label(x,340,355,22,"Players will appear as the scoreboard updates.",12,"sub","CENTER")
+        elseif #column==0 then
+            local message=#t[unknown]>0 and "Some player classes are unavailable" or "No "..classNames[filter].." players reported"
+            c:label(x,308,355,26,message,14,"sub","CENTER")
+        else
+            c:label(x+10,106,150,26,"Player",12,"sub")
+            if t.ranked then c:label(x+width-54,106,44,26,"Rank",12,"sub","RIGHT") end
+        end
+        for i=1,visible do
+            local p=column[offset[s]+i]
+            if not p then break end
+            local y=132+(i-1)*rowHeight
+            local j=p.heading or classIndex[p.class] or unknown
+            local tint=classColors[j] or "sub"
+            local title=classNames[j] or "Unknown class"
+            if p.heading then
+                local key="class"..j
+                c:card(x,y,width,rowHeight,s==1 and "192e46" or "302332",-3)
+                local arrow=c:icon("Right",x+7,y+6,10,"sub")
+                if not folded[key] then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
+                classIcon(c,j,x+23,y+3,16)
+                c:label(x+46,y,width-52,rowHeight,title.." ("..#t[j]..")",13,tint)
+                c:hit(x,y,width,rowHeight,function()
+                    folded[key]=not folded[key]
+                    rebuild(); draw()
+                end,(folded[key] and "Expand " or "Collapse ")..title)
+            else
+                c:card(x,y,width,rowHeight,p.own and "393124" or i%2==0 and "dark" or "nav",-3)
+                c:art("Strip",x+11,y+4,3,14,tint)
+                local endX=x+width-rankWidth
+                c:label(x+23,y,endX-x-31-(p.own and 45 or 0),rowHeight,p.name,13,p.own and "gold" or "text")
+                if p.own then c:label(endX-50,y,42,rowHeight,"YOU",10,"gold","RIGHT") end
+                if t.ranked then
+                    if p.rank then c:icon("Ranks",x+width-48,y+4,14,"gold") end
+                    c:label(x+width-32,y,22,rowHeight,val(p.rank),13,p.rank and "gold" or "sub","RIGHT")
+                end
+                c:hit(x,y,width,rowHeight,nil,p.name.."|n"..title.." • "..(p.rank and "Rank "..p.rank or "Rank unavailable"))
+            end
+        end
+        scrollBar(panes[s],343,0,visible*rowHeight,#column,visible,offset[s],function(row) offset[s]=row; draw() end)
+    end
+    draw=function()
+        local c=frame.ui
+        local w=compact and 380 or 1040
+        c:begin()
+        c:art(scenic(match.map),0,0,w,44,"white",-6)
+        c:art("Strip",0,0,w,44,"bg",-5,.54)
+        c:icon("Battle",12,12,20,"text")
+        c:label(41,0,compact and 184 or 610,44,match.map,compact and 15 or 19,"text","LEFT",true)
+        if not compact then
+            c:button(w-358,8,98,28,"Expand all",function() foldAll(nil) end)
+            c:button(w-254,8,98,28,"Collapse all",function() foldAll(true) end)
+        end
+        c:button(w-144,8,98,28,compact and "Full roster" or "Overview",function()
+            compact=not compact
+            resize(); draw()
+        end)
+        c:card(w-38,8,28,28,"raised")
+        c:icon("Close",w-32,14,16,"text")
+        c:hit(w-38,8,28,28,function() frame:Hide() end,"Close")
+        comparison(c)
+        for s,t in ipairs(teams) do
+            header(c,s,t)
+            if compact then panes[s]:Hide()
+            else panes[s]:Show(); roster(c,s,t) end
+        end
         c:finish()
     end
     local function refresh()
         if not frame or not frame:IsShown() then return end
         if match~=P.d.live or match.result then frame:Hide(); return end
-        if seen==P.teamRows and lines then return end
-        seen=P.teamRows
-        rebuild()
+        local rows=P.teamMatch==match and P.teamRows or nil
+        if seen==rows and lines then return end
+        seen=rows
+        group(rows or {})
         draw()
     end
     local function open()
         if frame and frame:IsShown() then frame:Hide(); return end
         if not P.d.live then return end
         if not frame then
-            frame=panel("ForeverPvPTeams",1160,626)
-            frame.rowSlider=false
+            frame=panel("ForeverPvPTeams",1040,560)
             P.teams=frame
+            frame.panes=panes
             frame.ui=UI.canvas(frame,true)
             frame:SetPoint("CENTER"); frame:SetFrameStrata("DIALOG")
             table.insert(UISpecialFrames,"ForeverPvPTeams")
-            frame:EnableMouseWheel(true)
+            for s,x in ipairs(rosterX) do
+                local pane=CreateFrame("Frame",nil,frame)
+                pane:SetPoint("TOPLEFT",x,-132)
+                pane:SetSize(355,visible*rowHeight)
+                pane.rowSlider=false
+                panes[s]=pane
+                local bg=frame:CreateTexture(nil,"ARTWORK",nil,-5)
+                local r,g,b=s==1 and .12 or .25,s==1 and .22 or .13,s==1 and .35 or .19
+                if bg.SetGradient and CreateColor then
+                    bg:SetColorTexture(1,1,1)
+                    bg:SetGradient("HORIZONTAL",CreateColor(r,g,b),CreateColor(.08,.12,.19))
+                else bg:SetColorTexture(r,g,b) end
+                gradients[s]=bg
+            end
             frame:SetScript("OnMouseWheel",function(_,d)
-                offset=math.max(0,math.min(lines.count-20,offset-3*d))
-                draw()
+                for s,pane in ipairs(panes) do
+                    if pane:IsMouseOver() then
+                        offset[s]=math.max(0,math.min(offset[s]-3*d,#lines[s]-visible))
+                        draw()
+                        return
+                    end
+                end
             end)
             frame:SetScript("OnHide",function() match,seen,teams,lines=nil,nil,nil,nil end)
         end
-        local w,h=UIParent:GetWidth(),UIParent:GetHeight()
-        if w and h then frame:SetScale(math.min(1,(w-20)/1160,(h-20)/626)) end
-        match,offset,filter,lines=P.d.live,0,nil,nil
+        resize()
+        match,offset,filter,lines=P.d.live,{0,0},nil,nil
         P.cfg.teamFolded=P.cfg.teamFolded or {}
         folded=P.cfg.teamFolded
         frame:Show()

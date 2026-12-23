@@ -1180,14 +1180,43 @@ do
             if l.visible and l.text==text then return true end
         end
     end
-    assert(f:IsShown() and has("Priest   1") and has("Mage   1") and has("YOU"))
-    assert(has("11") and not has("Performance") and not has("Dmg"))
-    hit(f.ui,"Toggle Mage highlight")()
+    local function click(title)
+        local label=buttons[title]
+        for _,b in ipairs(f.ui.pools.hits) do
+            if b.visible and b.x==label.x and b.y==label.y then return b.action() end
+        end
+        error(title)
+    end
+    assert(f:IsShown() and has("Priest (1)") and has("Mage (1)") and has("YOU"))
+    assert(has("11") and has("Rank") and has("1 / 10") and not has("Performance") and not has("Dmg"))
+    hit(f.ui,"Filter by Mage")()
+    assert(not has("YOU") and has("Mage (1)") and has("No Mage players reported"))
+    hit(f.ui,"Clear class filter")()
     hit(f.ui,"Collapse Priest")()
-    assert(not has("YOU") and has("Priest   1"))
+    assert(not has("YOU") and has("Priest (1)"))
     hit(f.ui,"Expand Priest")()
-    assert(has("YOU") and not has("Role") and not has("Healer") and has("+1"))
+    assert(has("YOU") and not has("Role") and not has("Healer") and not has("+1"))
+    click("Collapse all")
+    assert(not has("YOU") and not has("11"))
+    click("Expand all")
+    assert(has("YOU") and has("11"))
     local rows=P.teamRows
+    P.teamRows={rows[2]}
+    P.render()
+    assert(has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
+    click("Overview")
+    assert(f.width==380 and has("Full roster") and not has("YOU") and has("1 / 10"))
+    P.teamRows={}
+    P.render()
+    assert(not has("0") and not has("1 / 10"))
+    P.teamRows={{side=1,name="Missing class"}}
+    P.render()
+    assert(has("1 / 10") and not has("0"))
+    P.teamRows=rows
+    P.render()
+    hit(f.ui,"Filter by Priest")()
+    assert(f.width==1040 and has("YOU") and not has("Mage (1)"))
+    hit(f.ui,"Show all classes")()
     P.teamRows={}
     for side=0,1 do
         for _,class in ipairs({"WARRIOR","HUNTER","MAGE"}) do
@@ -1202,12 +1231,21 @@ do
         end
         error(title)
     end
-    for _,x in ipairs({36,738}) do
-        local n=x==36 and 3 or 6
-        local y=headingY(x,"Hunter   "..n)
-        assert(math.abs(y-headingY(x,"Warrior   1"))==48)
-        assert(math.abs(y-headingY(x,"Mage   1"))==(n+1)*24)
+    assert(not has("Rank"))
+    for _,x in ipairs({56,721}) do
+        local n=x==56 and 3 or 6
+        local y=headingY(x,"Hunter ("..n..")")
+        assert(math.abs(y-headingY(x,"Warrior (1)"))==44)
+        assert(math.abs(y-headingY(x,"Mage (1)"))==(n+1)*22)
     end
+    local widths={}
+    for _,t in ipairs(f.ui.pools.tex) do
+        if t.visible and t.height==6 and t.drawOrder==-1 then widths[#widths+1]=t.width end
+    end
+    assert(#widths==6 and widths[3]==3*widths[1] and widths[4]==2*widths[3])
+    hit(f.ui,"Filter by Hunter")()
+    assert(has("Hunter (3)") and has("Hunter (6)") and not has("MAGE1") and has("8 / 10"))
+    hit(f.ui,"Clear class filter")()
     P.teamRows={
         {side=1,name="Сноу Феникс",class="DRUID",role=0,damage=100,healing=9000},
         {side=1,name="Test ~ Tank",class="WARRIOR",spec="Protection",damage=15000,healing=0},
@@ -1216,7 +1254,7 @@ do
         {side=0,name="Hidden",class="PALADIN",healing=10000},
     }
     P.render()
-    assert(has("Warrior   1") and has("Druid   1") and not has("Tanks"))
+    assert(has("Warrior (1)") and has("Druid (1)") and not has("Tanks"))
     local found,tilde
     for _,l in ipairs(f.ui.pools.text) do
         if l.visible and l.text=="Test ~ Tank" then tilde=l.fontPath end
@@ -1231,15 +1269,23 @@ do
     for _,l in ipairs(f.ui.pools.text) do
         if l.visible then assert(l.fontPath~="Fonts\\ARIALN.TTF") end
     end
-    assert(has("40 players") and f.rowSlider:IsShown() and not has("Test80"))
-    assert(f.height-f.rowSlider.top-f.rowSlider.length==12)
+    local left,right=unpack(f.panes)
+    assert(has("40") and left.rowSlider:IsShown() and right.rowSlider:IsShown() and not has("Test80"))
+    assert(f.height+left.y-left.rowSlider.length==10)
+    right.IsMouseOver=const(true)
     f.scripts.OnMouseWheel(f,-10)
-    assert(has("Test80"))
+    assert(has("Test80") and has("Test01") and not has("Test79"))
+    left.rowSlider.scripts.OnValueChanged(left.rowSlider,30)
+    assert(has("Test79") and has("Test80"))
+    click("Overview")
+    assert(not left:IsShown() and not right:IsShown() and not has("Test79"))
+    click("Full roster")
+    assert(left:IsShown() and right:IsShown() and has("Test79"))
     rows[2].damage,rows[2].healing=10000,0
     P.teamRows=rows
     P.render()
-    assert(has("Priest   1") and not has("Priest *"))
-    assert(has("YOU") and not f.rowSlider:IsShown())
+    assert(has("Priest (1)") and not has("Priest *"))
+    assert(has("YOU") and not left.rowSlider:IsShown() and not right.rowSlider:IsShown())
     hit(f.ui,"Close")()
     assert(not f:IsShown())
     hit(P.hud.ui,"Team composition")()
