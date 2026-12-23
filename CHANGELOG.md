@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.95
+
+- Move and pin the separate Nearby Enemies panel from World PvP settings even when no enemies are nearby. Attached mode preserves your pin preference.
+- Match the main HUD with a compact header, right-aligned enemy count and slimmer status indicators.
+- Remove enemy health bars, their setting and health polling.
+
 ## 0.3.94
 
 - Move and pin the separate Announcements panel outside battlegrounds while its settings are open.
