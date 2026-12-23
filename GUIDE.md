@@ -1,4 +1,4 @@
-# Forever PvP 0.3.108
+# Forever PvP 0.3.109
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
@@ -104,7 +104,7 @@ After a match the expanded result shows final blows, honorable kills, deaths, da
 
 ### Reading the objective panel
 
-Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Hover over a shortened name for the full objective name.
+Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Long names can shrink to fit beside the timer.
 
 In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name.
 
@@ -118,7 +118,7 @@ In Objectives, Arathi Basin and Darkspear Islands show live points above the ico
 
 **Match updates** — Left-click Estimate or its base target to share the projected time left, outcome and bases needed in instance chat. Darkspear’s approximate target assumes equal income per base and no more flag deliveries. In Warsong Gulch, click the score for captures needed. In Alterac Valley, click the score for surviving bunkers and towers.
 
-**Objective timers** — Hover over a timed assault, flag drop or flag reset to see **Announce**. Left-click its name or countdown to share the objective, attacking faction when known, and time remaining in instance chat. Outside combat, these reports use the same instance chat macro as the callout wheel. During combat, WoW locks macro updates. Use the callout wheel until combat ends and live timer, score and estimate reports become available again.
+**Objective timers** — A chat bubble marks timed assaults, flag drops and flag resets. It briefly becomes a green check when your message appears in instance chat. Left-click its name or countdown to share the objective, attacking faction when known, and time remaining in instance chat. Outside combat, these reports use the same instance chat macro as the callout wheel. During combat, WoW locks macro updates. Use the callout wheel until combat ends and live timer, score and estimate reports become available again.
 
 **Callout wheel** — Gold crossed swords indicate attack. A mint shield indicates defense. Outside combat, hover over one icon for 0.5 seconds to open the wheel. In combat, hover opens it immediately. Moving away cancels the wait. Click to open immediately. Click a segment or press 1 through 5 for counts (5 means 5+), or C for Clear or Attack. These shortcuts temporarily replace existing bindings while the wheel is visible, including the 0.4-second closing delay. Move outside for 0.4 seconds to dismiss it. Enemy-held objectives offer Attack or a count of defenders. Other objectives offer incoming counts or Clear. Right-click the center to switch wheels. If ownership changes during combat, an R on the icon indicates you should switch wheels. Click the center to cancel.
 

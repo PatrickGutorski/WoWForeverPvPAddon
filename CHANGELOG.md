@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.109
+
+- Objective timers now show a chat bubble in battle and in **Edit HUD**. Outside combat, click the name or timer to share the countdown in instance chat. A green check confirms your message appeared.
+- Timers use softer gold and align with the progress bar. Objective names and timers use 11 px text, with long Alterac Valley names shrinking to fit.
+- Queue columns, session rates and queue cards now have more consistent spacing.
+
 ## 0.3.108
 
 - The overview highlights your next reward and remaining rank points. Vertical dividers separate the totals, and the artwork keeps its original proportions.
