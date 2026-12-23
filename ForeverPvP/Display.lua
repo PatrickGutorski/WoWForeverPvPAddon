@@ -720,6 +720,11 @@ local function drawHUD(c,m,mode,cfg)
                 end
             end
         end
+        if live and not m.layout and (not hasPanel or scoreOnly) then
+            local bottom=small and y-6 or y+6
+            local finish=O.inlineAnnouncements(c,m,bottom,bottom)
+            if finish>bottom then return finish+6 end
+        end
         if view==3 then y=matchStats(c,y,m,value) end
     else
         if duel then row(GetRealZoneText(),clock(time()-duel)) end

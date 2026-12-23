@@ -1245,7 +1245,12 @@ function O.drawAnnouncements(c,m,y,compact)
         O.previewAnnouncements(m)
         list=reports[m]
     end
-    if not list or #list==0 then return y end
+    if not list or #list==0 then
+        -- The editor supplies its own sample when this state has no reports.
+        if compact or m.layout then return y end
+        O.announcementHeader(c,y,false)
+        return y+28
+    end
     local width=compact and O.announcementWidth or O.hudWidth
     local messageX=compact and 116 or 162
     local messageEnd=compact and width-49 or width-80
@@ -1276,7 +1281,7 @@ end
 -- Arathi's 12px guidance sits centered in a 22px row with 2px below it.
 -- Measure from the visible content so bars and text get the same clearance.
 local announcementGap=7
-local function inlineAnnouncements(c,m,y,bottom)
+function O.inlineAnnouncements(c,m,y,bottom)
     if (m.layout or P.cfg).separateAnnouncements or (not m.layout and not P.layout.visible(2)) then return y end
     local top=bottom+announcementGap
     local finish=O.drawAnnouncements(c,m,top)
@@ -1294,7 +1299,7 @@ function O.draw(c,m,y,scoreOnly)
     y=y+11
     if scene=="Frost" then
         y=valley(c,m,y)
-        return inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
+        return O.inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
     end
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i),resource)
@@ -1341,7 +1346,7 @@ function O.draw(c,m,y,scoreOnly)
         bottom=y+(20+12)/2
         y=y+24
     end
-    return inlineAnnouncements(c,m,y,bottom)
+    return O.inlineAnnouncements(c,m,y,bottom)
 end
 
 -- Seed once, oldest first, using the normal countdown and expiry.

@@ -1421,10 +1421,10 @@ do
     GetTime,C_UnitAuras=oldTime,oldAuras
     P.tick()
 end
-assert(P.hud.h==74 and shown("01:00") and not shown("In battle    01:00"))
+assert(P.hud.h==115 and shown("Battle Alerts") and shown("01:00") and not shown("In battle    01:00"))
 active.bars="2 / 1"
 P.render()
-assert(P.hud.h==74 and shown(active.bars))
+assert(P.hud.h==115 and shown("Battle Alerts") and shown(active.bars))
 local function headerGeometry()
     local positions={}
     for _,key in ipairs({"text","tex","hits"}) do
@@ -1524,7 +1524,7 @@ event("START_TIMER",0,90)
 now=now+5
 bg=true; P.tick()
 P.view=1; P.render()
-assert(shown("01:25") and P.hud.h==74)
+assert(shown("01:25") and P.hud.h==115 and shown("Battle Alerts"))
 checkFold()
 event("START_TIMER",2,3)
 P.tick()
@@ -1556,14 +1556,14 @@ local function checkBanner(height)
     assert(P.hud.ui.pools.text[1].x==34)
     P.checkPanelIcon(P.hud,1)
 end
-assert(not factionID and P.hud.h==74)
+assert(not factionID and P.hud.h==149 and shown("Battle Alerts"))
 checkBanner(74)
 visit(11)
 local function toggleRep()
     P.setting("Reputation bar")
 end
 toggleRep()
-assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==98)
+assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==173 and shown("Battle Alerts"))
 checkBanner(74)
 assert(shown("3,000 / 12,000") and buttons["25.0%"].y==-56)
 local repHit
@@ -1604,7 +1604,7 @@ assert(count==1 and colors["84622f"])
 P.UI.bar=originalBar
 rep.currentStanding=secret; rep.reaction=6; rep.nextReactionThreshold=21000
 P.render()
-assert(P.hud.h==74)
+assert(P.hud.h==149 and shown("Battle Alerts"))
 checkBanner(74)
 toggleRep()
 assert(not P.cfg.showReputation)
@@ -1784,7 +1784,7 @@ do
     local preview,view=P.d.live,P.view
     P.d.live=game
     P.view=1; P.render()
-    assert(shown("4 / 3") and not shown("Destroyed") and not shown("Graveyards"))
+    assert(shown("4 / 3") and shown("Destroyed") and buttons["Destroyed"].y<buttons["Battle Alerts"].y and not shown("Graveyards"))
     local function checkScores(left,right,icons)
         local bar,icon=P.UI.bar,P.UI.icon
         local scores,assets={},{}
@@ -2289,9 +2289,9 @@ local fullHeight=P.hud.h
 assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
 assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage"))
 assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
-switch("LeftButton"); assert(P.view==1 and P.hud.h==74 and not shown("Stables"))
+switch("LeftButton"); assert(P.view==1 and shown("Battle Alerts") and not shown("Estimate"))
 switch("RightButton"); assert(P.view==4 and P.cfg.bgView==4 and P.hud.h>74 and P.hud.h<fullHeight)
-assert(shown("1240") and shown("980") and not shown("Stables") and not shown("Estimate") and not shown("Battle Alerts"))
+assert(shown("1240") and shown("980") and buttons.Stables.y<buttons["Battle Alerts"].y and not shown("Estimate") and shown("Battle Alerts"))
 switch("LeftButton"); assert(P.view==2 and P.hud.h==fullHeight)
 switch("RightButton"); assert(P.view==1)
 switch("LeftButton"); assert(P.view==4)
@@ -2334,7 +2334,16 @@ assert(announcementCount()==3 and not shown("Rowan") and shown("4s"))
 advance(3); P.render()
 assert(announcementCount()==1 and shown("1s") and shown("3 Incoming"))
 advance(1); P.render()
-assert(not shown("Battle Alerts"))
+for _,mode in ipairs({1,4,2}) do
+    P.view=mode
+    P.render()
+    assert(shown("Battle Alerts") and announcementCount()==0 and not P.announcementPanel:IsShown())
+    local mute
+    for _,hit in ipairs(P.hud.ui.pools.hits) do
+        if hit.visible and (hit.tip=="Mute alert pings" or hit.tip=="Unmute alert pings") then mute=hit end
+    end
+    assert(mute and mute.action)
+end
 fixture("ab")
 assert(announcementCount()==4)
 P.cfg.showAnnouncements=false
@@ -2574,7 +2583,7 @@ assert(shown("5s") and shown("3s") and buttons["4 Incoming"].y>buttons["5+ Incom
 advance(3); P.render()
 assert(announcementCount()==1 and shown("2s") and not shown("3 Incoming"))
 advance(2); P.render()
-assert(not shown("4 Incoming") and not shown("Battle Alerts"))
+assert(not shown("4 Incoming") and shown("Battle Alerts") and announcementCount()==0)
 locked=true
 match.nodes[1].state="Horde"
 P.render()

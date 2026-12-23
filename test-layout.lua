@@ -98,6 +98,14 @@ L.inline.scripts.OnMouseDown()
 assert(L.selected==2 and has(L.window,"Separate"))
 assert(has(L.window,"Inline alerts share Battle HUD size and position."))
 assert(not has(L.window,"Inside Battle HUD") and not has(L.window,"Select Battle HUD"))
+assert(not has(L.window,"SIZE & POSITION") and not L.scaleSlider:IsShown())
+do
+    local h,top=L.window.height,L.window.top
+    press("Separate")
+    assert(L.window.height>h and L.window.top==top and L.scaleSlider:IsShown())
+    press("Inline")
+    assert(L.window.height==h and L.window.top==top and not L.scaleSlider:IsShown())
+end
 press("Battle")
 assert(L.selected==1)
 press("Alerts")
@@ -307,7 +315,7 @@ press("Show grid")
 press("Save")
 cfg.snapGrid,cfg.snapPanels=true,true
 cmd("edit")
-assert(L.window.cx==0 and L.window.top==0 and L.draft.snapPanels and not L.draft.snapGrid)
+assert(L.window.cx==0 and L.window.top==220 and L.draft.snapPanels and not L.draft.snapGrid)
 press("Edit X")
 L.input:SetText("-123")
 L.input.scripts.OnTabPressed()
