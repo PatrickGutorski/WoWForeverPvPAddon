@@ -372,7 +372,7 @@ local function controls()
     local y=scaleY
     if i==2 and not cfg.separateAnnouncements then
         L.scaleSlider:Hide()
-        ui:label(22,y,344,30,"Inline alerts share Battle HUD size and position.",13,"sub")
+        ui:label(22,y,344,80,"Inline alerts share Battle HUD size and position.",13,"sub")
     else
         local percent=math.floor(L.scale(i,cfg)*100+.5)
         ui:label(22,y,103,30,"Panel scale",13,"sub")
@@ -404,8 +404,8 @@ local function controls()
             end
         end
         ui:button(288,372,86,32,"Reset X/Y",change(function() cfg[p.x],cfg[p.y]=nil,nil end)).tip="Reset position"
-    else
-        ui:label(22,372,200,32,i==2 and "Inside Battle HUD" or "Follows Battle HUD",13,"sub")
+    elseif i==3 then
+        ui:label(22,372,200,32,"Follows Battle HUD",13,"sub")
         ui:button(222,372,152,32,"Select Battle HUD",change(function() L.selected=1 end))
     end
     ui:art("Strip",16,418,358,1,"track")
