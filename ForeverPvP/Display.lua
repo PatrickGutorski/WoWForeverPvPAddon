@@ -1687,10 +1687,17 @@ local function overview()
         end
         panel(x+11,315,w-22,1,"track",-3)
         if a.hour or a.rpHour then
-            c:icon("Honor",x+13,324,13,statColors.honorGained)
-            c:label(x+32,319,83,23,a.hour and digits(a.hour).."/h" or "—",12,statColors.honorGained)
-            c:icon("Ranks",x+119,324,13,"mint")
-            c:label(x+138,319,w-143,23,a.rpHour and digits(a.rpHour).." RP/h" or "—",12,"mint")
+            -- Center each icon and its rendered value together, even for zero rates.
+            local half=w/2
+            local function hourly(left,icon,value,tint)
+                local size,gap=13,5
+                local width=half-size-gap-8
+                local label=c:label(left+4+size+gap,319,width,23,value,12,tint,"CENTER")
+                local group=size+gap+math.min(width,label:GetStringWidth())
+                c:icon(icon,left+(half-group)/2,324,size,tint)
+            end
+            hourly(x,"Honor",a.hour and digits(a.hour).."/h" or "—",statColors.honorGained)
+            hourly(x+half,"Ranks",a.rpHour and digits(a.rpHour).." RP/h" or "—","mint")
         else
             c:label(x,319,w,23,"No timed battles",11,"dim","CENTER")
         end
