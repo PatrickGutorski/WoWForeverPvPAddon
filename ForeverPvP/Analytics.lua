@@ -3,7 +3,7 @@ local _,P=...
 -- and references the original records instead of copying scoreboards.
 local A={records={"killingBlows","honorableKills","damageDone","healingDone","honorGained"}}
 P.analytics=A
-local summaries,logs={},{}
+local summaries={}
 local windows={[3]=604800,[4]=2592000}
 local function bounds(period,now)
     if period==1 then return P.start end
@@ -50,17 +50,16 @@ local function finish(s)
     return s
 end
 A.empty=finish(totals())
-local alt,altSummaries,altLogs
-local function cacheFor(profile,live)
-    if not profile then return live end
-    if profile~=alt then alt,altSummaries,altLogs=profile,{},{} end
-    return live==summaries and altSummaries or altLogs
-end
+local alt,altSummaries
 function A.summary(period,profile)
-    local summaries=cacheFor(profile,summaries)
+    local cache=summaries
+    if profile then
+        if profile~=alt then alt,altSummaries=profile,{} end
+        cache=altSummaries
+    end
     local matches=(profile or P.d).matches
     local now=time()
-    if fresh(summaries[period],now) then return summaries[period] end
+    if fresh(cache[period],now) then return cache[period] end
     local start,expires=bounds(period,now)
     if profile and period==1 then start=profile.sessionStart or math.huge end
     local s=totals()
@@ -78,7 +77,7 @@ function A.summary(period,profile)
     end
     for _,map in pairs(s.byMap) do finish(map) end
     if windows[period] and s.n>0 then s.expires=s.matches[s.n].ended+windows[period]+1 end
-    summaries[period]=finish(s)
+    cache[period]=finish(s)
     P.metrics.summaries=P.metrics.summaries+1
     return s
 end
@@ -98,27 +97,8 @@ function A.maps(s)
     s.maps=names
     return names
 end
-function A.log(period,profile)
-    local logs=cacheFor(profile,logs)
-    local d=profile or P.d
-    local data=d.log
-    local key=period
-    local cache,now=logs[key],time()
-    if fresh(cache,now) and cache.last==data[#data] then return cache end
-    local start,expires=bounds(period,now)
-    if profile and period==1 then start=profile.sessionStart or math.huge end
-    local n=0
-    for i=#data,1,-1 do
-        local e=data[i]
-        if e.at<start then break end
-        n=n+1
-    end
-    if windows[period] and n>0 then expires=data[#data-n+1].at+windows[period]+1 end
-    logs[key]={at=now,expires=expires,n=n,last=data[#data]}
-    return logs[key]
-end
 function A.session()
-    summaries[1],logs[1]=nil,nil
+    summaries[1]=nil
 end
 -- Final rewards and the roster can arrive after the match is saved.
 local fields={"result","duration","honorGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","team","wait"}

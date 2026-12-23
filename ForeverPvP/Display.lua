@@ -642,7 +642,7 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Maps","History","Scoreboard","Players","World PvP","Field log","Gear","PvP Quests",false,"Settings"}
+local pages={"Overview","Maps","History","Scoreboard","Players","World PvP",false,"Gear","PvP Quests",false,"Settings"}
 local hints={
     "",
     "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
@@ -650,7 +650,7 @@ local hints={
     "Choose a battle and team in the sidebar. Hover over a player for damage and healing per minute.",
     "See who you keep meeting. Same names are grouped together, including your own.",
     "Review open-world encounters and manage your Kill on Sight list.",
-    "Review honor gains, duels and deaths without an identified player killer.",
+    false,
     "Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
     "Track weekly Field of Honor quests and find Wizzik Dustfizz.",
     false,
@@ -675,7 +675,7 @@ G.settingsGroups={
     {name="Equipment",banner="Dusk",icon="Gear",note="Choose what to compare and which filters to keep."},
     G.tools,
 }
-local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1]}
+local view={world=1,result=1,team=1,relation=1,settings=G.settingsGroups[1]}
 function G.settingsSection(group)
     return group.selected or (group.sections and group.sections[1]) or group
 end
@@ -762,13 +762,12 @@ local function list(n,y,step,columns,draw,empty,bottom)
         draw(offset+j+1,y+math.floor(j/columns)*step,j%columns)
     end
 end
-local function entry(y,icon,title,sub,right,tint,fn,tip)
+local function entry(y,icon,title,sub,right,tint)
     c:card(X,y,W,49,math.floor(y/55)%2==1 and "card" or "dark")
     c:badge(icon,X+9,y+7,35,tint or "blue")
     c:label(X+58,y+4,W-276,21,title,14)
     c:label(X+58,y+25,W-276,19,sub,12,"sub")
     c:label(X+W-210,y+8,190,32,right,14,tint or "mint","RIGHT")
-    if fn or tip then c:hit(X,y,W,49,fn,tip) end
 end
 local function metric(i,y,count,icon,title,value,tint,target,tip)
     local x,w=grid(i,count)
@@ -1626,19 +1625,6 @@ local function players()
         entry(y,"Characters",a.name,a.ally.." on your team   •   "..a.enemy.." against you",a.n.." appearances","blue")
     end)
 end
-local function logs()
-    local data=character().log
-    local events={}
-    for i=1,A.log(period,profile).n do
-        local e=data[#data-i+1]
-        if (not view.zone or e.zone==view.zone) and (view.event==1 or e.kind==view.kinds[view.event]) then events[#events+1]=e end
-    end
-    G.banner(view.zone and scenic(view.zone) or "Pines",view.zone or "All zones",periods[period].."   •   "..#events.." events")
-    list(#events,120,55,1,function(i,y)
-        local e=events[i]
-        entry(y,"Field",e.kind.."   •   "..e.zone,stamp(e.at).."   "..(e.detail or ""),e.x and e.y and fmt("%.1f, %.1f",100*e.x,100*e.y) or "","blue",nil,e.detail)
-    end,"Honor gains, duels and unattributed deaths will appear here.")
-end
 function G.pingControls()
     local f=P.window
     local slider=f.pingSlider
@@ -1909,7 +1895,7 @@ function G.questPage()
     c:label(X,586,W,26,"New quests unlock weekly. “Not in log” includes weeks that may still be locked.   —   Reward unconfirmed.",13,"sub")
 end
 
-local renderers={overview,mapView,history,detail,players,worldPage,logs,false,G.questPage,false,settings}
+local renderers={overview,mapView,history,detail,players,worldPage,false,false,G.questPage,false,settings}
 local nav={}
 P.nav=nav
 -- Historical pages are driven by their data. Live equipment and
@@ -1924,7 +1910,6 @@ local function source()
         local s=A.summary(period,profile)
         return A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
     end
-    if page==7 then return A.log(period,profile) end
     if page==11 then return P.cfg.hidden end
 end
 -- Keep the menu separate from the page canvas so an automatic dashboard
@@ -2099,27 +2084,6 @@ function G.sidebar(f)
     c:icon("Right",railX+181,y+9,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
     f.periodButton=c:hit(railX,y,204,32,togglePeriod)
     y=y+44
-    if page==7 then
-        view.kinds={"All events","Death","Honor","Duel","Duel result"}
-        options("Event type",view.kinds,"event","Ledger",{"Field","Graveyard","Honor","Battle","Scoreboard"})
-        heading("Recent zones","Camp")
-        local data,seen=character().log,{}
-        local function zone(name)
-            menuRow(railX,y,204,name or "All zones",name==view.zone,function()
-                view.zone=name
-                offset=0
-                P.refresh()
-            end)
-            y=y+32
-        end
-        zone(nil)
-        for i=1,A.log(period,profile).n do
-            local name=data[#data-i+1].zone
-            if name and not seen[name] then zone(name); seen[name]=true end
-            if y>610 then break end
-        end
-        return
-    end
     heading("Battlegrounds","Maps")
     menuRow(railX,y,204,"All battlegrounds",not gear and not mapFilter,function()
         mapFilter=nil
@@ -2229,7 +2193,6 @@ local function toggleCharacters()
                     elseif gear and gear.detail then
                         state={detail=true,scene=gear.scene,map=gear.map,tab=gear.tab,back=0}
                     end
-                    view.zone=nil
                     show(page==4 and 3 or page,state)
                 end,row.group.." • "..displayName(d,row.key).."|n"..(d==P.d and "Currently playing" or "Saved character data"))
             else ui:label(14,y,225,rowHeight,row.title,12,row.color) end
@@ -2400,8 +2363,8 @@ function P.refresh()
         y=y+rowHeight
     end
     heading(y,"PvP")
-    for _,i in ipairs({1,2,5,6,7,8,9}) do
-        local icon=i==6 and "Battle" or i==7 and "Field" or i==9 and "Ledger" or pages[i]
+    for _,i in ipairs({1,2,5,6,8,9}) do
+        local icon=i==6 and "Battle" or i==9 and "Ledger" or pages[i]
         local active=page==i or i==2 and (page==3 or page==4)
         navigation(i,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
@@ -2651,7 +2614,7 @@ function G.diagnostics()
         out[#out+1]="Unavailable game events"
         for _,name in ipairs(P.unavailable) do out[#out+1]=name end
     end
-    copyReport("Forever PvP 0.3.96  •  Performance per minute, newest first",out)
+    copyReport("Forever PvP 0.3.97  •  Performance per minute, newest first",out)
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)

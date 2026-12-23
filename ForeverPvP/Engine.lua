@@ -577,24 +577,13 @@ local function sync()
     if winner==0 or winner==1 then finish(winner) end
 end
 
-local function fieldEntry(kind,detail)
-    local map=read(C_Map.GetBestMapForUnit,"player")
-    local pos=map and read(C_Map.GetPlayerMapPosition,map,"player")
-    local x,y
-    if pos then x,y=read(pos.GetXY,pos) end
-    return {at=time(),kind=kind,zone=GetRealZoneText(),detail=detail,x=x,y=y,map=map}
-end
-local function journal(kind,detail)
-    bounded(P.d.log,fieldEntry(kind,detail),1500)
-end
-
 local f=CreateFrame("Frame")
 P.unavailable={}
 if type(f.RegisterUnitEvent)=="function" then
     pcall(f.RegisterUnitEvent,f,"UNIT_SPELLCAST_SENT","player")
 end
 for _,event in ipairs({"MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","CHAT_MSG_INSTANCE_CHAT","CHAT_MSG_INSTANCE_CHAT_LEADER","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
-    "UPDATE_BATTLEFIELD_SCORE","PLAYER_DEAD","CURRENCY_DISPLAY_UPDATE","UPDATE_BATTLEFIELD_STATUS","CHAT_MSG_COMBAT_HONOR_GAIN",
+    "UPDATE_BATTLEFIELD_SCORE","PLAYER_DEAD","CURRENCY_DISPLAY_UPDATE","UPDATE_BATTLEFIELD_STATUS",
     "CHAT_MSG_MONSTER_YELL","CHAT_MSG_RAID_BOSS_EMOTE","CHAT_MSG_BG_SYSTEM_ALLIANCE","CHAT_MSG_BG_SYSTEM_HORDE","CHAT_MSG_BG_SYSTEM_NEUTRAL",
     "DUEL_INBOUNDS","DUEL_FINISHED","CHAT_MSG_SYSTEM","PLAYER_REGEN_ENABLED"}) do
     if not pcall(f.RegisterEvent,f,event) then table.insert(P.unavailable,event) end
@@ -643,7 +632,7 @@ local function login()
     P.guid=read(UnitGUID,"player")
     P.key=UnitName("player").."-"..GetRealmName()
     local chars=P.db.characters
-    chars[P.key]=chars[P.key] or {matches={},log={},favorites={}}
+    chars[P.key]=chars[P.key] or {matches={},favorites={}}
     P.d=chars[P.key]
     P.d.displayName=characterName(UnitName("player"),P.d)
     logMinute()
@@ -770,11 +759,7 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
     elseif event=="UPDATE_BATTLEFIELD_STATUS" then queue()
     elseif event=="PLAYER_DEAD" then
         if m then m.observedDeaths=m.observedDeaths+1
-        else
-            local death=fieldEntry("Death","Cause unknown")
-            P.world.onDeath(function() bounded(P.d.log,death,1500) end)
-        end
-    elseif event=="CHAT_MSG_COMBAT_HONOR_GAIN" and clean(a) then journal("Honor",a)
+        else P.world.onDeath() end
     elseif (event=="CHAT_MSG_MONSTER_YELL" or event=="CHAT_MSG_RAID_BOSS_EMOTE") and m and clean(a) and P.objectives.scene(m.map)=="Frost" then
         if P.objectives.message(m,event,a) then schedule(m,"chat") end
     elseif event:find("CHAT_MSG_BG_SYSTEM") and clean(a) then
@@ -785,18 +770,9 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
         schedule(m,"chat")
     elseif event=="PLAYER_REGEN_ENABLED" and m then P.render()
     elseif event=="DUEL_INBOUNDS" then P.duel=P.duel or time()
-    elseif event=="DUEL_FINISHED" then journal("Duel","Ended"); P.duel=nil
-    elseif event=="CHAT_MSG_SYSTEM" and clean(a) then
-        if m and (a:lower():find("battle") or a:lower():find("schlacht")) then
-            local summary=announcement(m,a)
-            if summary then P.objectives.message(m,event,a,summary); schedule(m,"chat") end
-        end
-        for _,fmt in pairs({DUEL_WINNER_KNOCKOUT,DUEL_WINNER_RETREAT}) do
-            local pattern=fmt:gsub("%%[12]%$s","%%s"):gsub("([%.%-%+%?%(%)%[%]%*%^%$])","%%%1"):gsub("%%s","(.-)")
-            local winner,loser=a:match("^"..pattern.."$")
-            if winner and (winner==UnitName("player") or loser==UnitName("player")) then
-                journal("Duel result",a); P.duel=nil
-            end
-        end
+    elseif event=="DUEL_FINISHED" then P.duel=nil
+    elseif event=="CHAT_MSG_SYSTEM" and m and clean(a) and (a:lower():find("battle") or a:lower():find("schlacht")) then
+        local summary=announcement(m,a)
+        if summary then P.objectives.message(m,event,a,summary); schedule(m,"chat") end
     end
 end)

@@ -107,7 +107,7 @@ local function recap(where,fight,final)
     end
     local key=table.concat(signature,"|")
     if key==W.lastRecap then
-        -- A duplicate event for this death must not create a second Field log entry.
+        -- Retry a stale recap from an earlier death, but ignore duplicate notifications.
         return where.at==W.lastDeath
     end
     if not fatal and not final then return end
@@ -117,9 +117,9 @@ local function recap(where,fight,final)
     end
     return fatal
 end
-function W.onDeath(unattributed)
+function W.onDeath()
     P.encounter=nil
-    if not allowed() or not C_DeathRecap or P.cfg.worldLog==false then return unattributed() end
+    if not allowed() or not C_DeathRecap or P.cfg.worldLog==false then return end
     if W.deathPending then return end
     local where,gen=location(),W.generation
     local fight=W.ended and where.at-W.ended>2 and {} or W.fight
@@ -132,7 +132,6 @@ function W.onDeath(unattributed)
             return
         end
         W.deathPending=nil
-        if not credited then unattributed() end
     end
     C_Timer.After(.5,function() attempt(false) end)
 end

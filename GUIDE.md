@@ -1,4 +1,4 @@
-# Forever PvP 0.3.96
+# Forever PvP 0.3.97
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
@@ -26,7 +26,7 @@ The cards on **Overview** open the relevant reports. Honor and rank points per h
 
 **Overview** shows your last three battles and four battleground cards. For **All time**, the battle count and win/loss records on Overview and individual maps use WoW Statistics when available, including battles played before installation. Losses are games played minus wins. Shorter periods use saved matches. Games, wins and win rates on the cards are lifetime statistics. The selected time range controls hourly rates, recent battles and the time estimate for the next rank. Honor per hour and battles per hour use matches with readable honor and positive duration. Rank points per hour includes completed matches with known rank gains, including zero. All three exclude queue time.
 
-**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics or match history. Players filters repeat appearances by map and relationship. Field log filters by event type and recent zone.
+**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics or match history. Players filters repeat appearances by map and relationship.
 
 Once you have results, choose a map or personal best to open the corresponding history or scoreboard. Filter the scoreboard by team and use Back to return to the same list. Hover over players for damage and healing per minute of the full match. A dash means information is unavailable.
 
@@ -148,7 +148,7 @@ In **Maps → Match history**, choose All battlegrounds or a map, then click a m
 
 The session HUD uses positive honor changes since login. Map efficiency uses only matches with readable scoreboard honor and duration. Unknown or partial results don't count as losses. Dashes mean unavailable. Gear snapshots contain equipped item IDs. The rank list follows Blizzard's published progression overview (https://worldofwarcraft.blizzard.com/en-us/news/24303316). Verify prices and requirements in the client.
 
-The client controls access to scores, player names, widgets, currencies and system announcements. The addon doesn't use unrestricted combat log access. Field log keeps honor, duels and deaths without an attributed player killer. Older hostile target entries remain in All events. New encounters and attributed deaths appear only in World PvP. Duel matching uses localized system templates and is best effort. No whisper or group chat is stored. Names and game announcements remain local. The scoreboard keeps the most recent 100 match rosters, with up to 2,000 matches, 5,000 balance changes, and 1,500 field events per character in account SavedVariables ForeverPvPDB. Back up ForeverPvP.lua after exiting WoW before clearing data. Match export excludes rosters.
+The client controls access to scores, player names, widgets, currencies and system announcements. The addon doesn't use unrestricted combat log access. No whisper or group chat is stored. Names and game announcements remain local. The scoreboard keeps the most recent 100 match rosters, with up to 2,000 matches and 5,000 balance changes per character in account SavedVariables ForeverPvPDB. Back up ForeverPvP.lua after exiting WoW before clearing data. Match export excludes rosters.
 
 ## Live verification
 

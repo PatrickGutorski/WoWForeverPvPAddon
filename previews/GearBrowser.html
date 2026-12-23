@@ -19,10 +19,10 @@ main{grid-template-columns:184px 246px minmax(690px,1fr);background:#0b1220;min-
 <script>
 const $=id=>document.getElementById(id),paths={
 battle:'M3 3l4 1 13 13-3 3L4 7zM14 20l6-6m-2 4 4 4M3 21l6-6m-5-1 6 6M14 8l4-4 3-1-1 4-4 4',
-grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',clock:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',chart:'M3 20h18M5 17v-6h3v6m3 0V4h3v13m3 0V8h3v9',user:'M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0m3-3q6 4 0 7m1 4q4 1 4 6',book:'M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4m4-10h5m-5 5h5',shield:'M12 2l8 3v7q0 6-8 10-8-4-8-10V5zM12 3v17',settings:'M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m6 2v4m-8 2v4',filter:'M3 5h18l-7 8v6l-4 2v-8z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',cols:'M3 4h18v16H3zM9 4v16m6-16v16',down:'M6 9l6 6 6-6',left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',check:'M5 12l5 5L20 6',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',honor:'M5 3h14l-4 8H9zM8 15a5 5 0 1 0 10 0 5 5 0 1 0-10 0M9 3l3 6',trophy:'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v6m-5 1h10',tower:'M4 21l2-12-2-2V3h4v3h3V3h3v3h3V3h3v4l-2 2 2 12zM10 21v-6h4v6',flag:'M5 22V3q4-2 8 0t8 0v10q-4 2-8 0t-8 0',gem:'M3 9l5-6h8l5 6-9 12zM3 9h18M8 3l4 18 4-18',mountain:'M2 20L11 4l4 8 3-4 5 12zM8 10l3 2 3-2',chest:'M8 3l4 4 4-4 6 4-3 6-2-1v9H7v-9l-2 1-3-6zM9 12h6m-6 4h6',boot:'M4 3h10v10l6 3v5H4zM4 7h10M4 17h9',belt:'M2 7h20v10H2zM9 9h6v6H9zM3 12h4m10 0h4',glove:'M8 21l-5-9 2-2 4 4V5q1-3 3 0v6-8q2-2 3 0v8-6q2-2 3 0v7-4q2-2 3 0v7l-4 6z',helm:'M3 13a9 9 0 0 1 18 0v6l-6 2v-7l4-2H5l4 2v7l-6-2zM12 3v7'}
+grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',clock:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',chart:'M3 20h18M5 17v-6h3v6m3 0V4h3v13m3 0V8h3v9',user:'M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0m3-3q6 4 0 7m1 4q4 1 4 6',shield:'M12 2l8 3v7q0 6-8 10-8-4-8-10V5zM12 3v17',settings:'M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m6 2v4m-8 2v4',filter:'M3 5h18l-7 8v6l-4 2v-8z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',cols:'M3 4h18v16H3zM9 4v16m6-16v16',down:'M6 9l6 6 6-6',left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',check:'M5 12l5 5L20 6',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',honor:'M5 3h14l-4 8H9zM8 15a5 5 0 1 0 10 0 5 5 0 1 0-10 0M9 3l3 6',trophy:'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v6m-5 1h10',tower:'M4 21l2-12-2-2V3h4v3h3V3h3v3h3V3h3v4l-2 2 2 12zM10 21v-6h4v6',flag:'M5 22V3q4-2 8 0t8 0v10q-4 2-8 0t-8 0',gem:'M3 9l5-6h8l5 6-9 12zM3 9h18M8 3l4 18 4-18',mountain:'M2 20L11 4l4 8 3-4 5 12zM8 10l3 2 3-2',chest:'M8 3l4 4 4-4 6 4-3 6-2-1v9H7v-9l-2 1-3-6zM9 12h6m-6 4h6',boot:'M4 3h10v10l6 3v5H4zM4 7h10M4 17h9',belt:'M2 7h20v10H2zM9 9h6v6H9zM3 12h4m10 0h4',glove:'M8 21l-5-9 2-2 4 4V5q1-3 3 0v6-8q2-2 3 0v8-6q2-2 3 0v7-4q2-2 3 0v7l-4 6z',helm:'M3 13a9 9 0 0 1 18 0v6l-6 2v-7l4-2H5l4 2v7l-6-2zM12 3v7'}
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('i[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i))
-$('links').innerHTML=['Overview','Maps','History','Scoreboard','Players','Field log','Gear'].map((t,i)=>'<button class="link '+(i===6?'active':'')+'">'+icon(['grid','map','clock','chart','user','book','shield'][i])+t+'</button>').join('')
+$('links').innerHTML=['Overview','Maps','History','Scoreboard','Players','Gear'].map((t,i)=>'<button class="link '+(i===5?'active':'')+'">'+icon(['grid','map','clock','chart','user','shield'][i])+t+'</button>').join('')
 const chars=[['Odra Ultrarare','Druid',8,64,8640,12300,[12,8,20,4]],['Elin Vale','Priest',12,32,15800,28150,[6,13,9,20]],['Kestrel','Hunter',6,85,4700,6200,[2,22,10,9]]],marks=['AV','AB','WSG','DI'],maps=['Alterac Valley','Arathi Basin','Warsong Gulch','Darkspear Islands'],tokens=['tower','flag','mountain','gem'],colors=['#9ebdff','#cf9afa','#fa9b95','#64d8d1'],num=x=>x.toLocaleString('en-US')
 const raw=[
 ['Dragonhide Bracers','Wrists',8,5700,1,10,6,'shield'],['Dragonhide Belt','Waist',8,5200,0,10,4,'belt'],['Highlander’s Boots','Feet',0,3200,1,5,0,'boot'],['Dragonhide Gloves','Hands',10,7500,2,15,9,'glove'],['Forest Stalker’s Cape','Back',0,9800,2,20,8,'shield'],['Dragonhide Helm','Head',13,12000,0,15,14,'helm'],['Sentinel’s Blade','Weapon',0,6500,2,10,2,'battle'],['Dragonhide Vest','Chest',13,12000,3,10,17,'chest'],['Stormpike Pendant','Neck',0,3000,0,5,0,'gem'],['Dragonhide Boots','Feet',9,7200,1,10,7,'boot'],['Rune of Duty','Trinket',0,4100,3,3,0,'gem'],['Insignia of the Alliance','Trinket',2,5250,0,0,0,'honor'],['Dragonhide Legguards','Legs',12,10400,1,14,12,'shield'],['Grand Marshal’s Staff','Weapon',14,22500,0,20,21,'battle'],['Mooncloth Gloves','Hands',10,7500,2,15,5,'glove'],['Chain Helm','Head',13,12000,0,15,13,'helm'],['Wyrmhide Vest','Chest',13,12000,1,12,10,'chest'],['Kodohide Belt','Waist',8,5100,0,10,3,'belt']]
@@ -67,7 +67,7 @@ function choose(i){
  $('person').innerHTML='<div class="avatar">'+name[0]+'</div><div>'+name+'<div class="sub">'+cl+' · '+(i?'Saved':'Online')+'</div></div><div class="spacer"></div>'+icon('down')
  $('people').innerHTML=chars.map(([n,c],j)=>'<button onclick="choose('+j+')">'+n+' · '+c+'</button>').join('')
  $('stats').innerHTML='<div class="rank"><div class="row"><b>Rank '+rank+'</b><b class="green">'+pct+'%</b></div><div class="bar"><div style="width:'+pct+'%"></div></div><div class="sub">'+num(pct*50)+' / 5,000 to rank '+(rank+1)+'</div></div>'+[['honor','Honor',h,'gold'],['trophy','Rank points',r,'green']].map(([ic,t,n,c])=>'<div class="stat"><div class="metric"><span class="'+c+'">'+icon(ic)+'</span>'+t+'</div><b class="'+c+'">'+num(n)+'</b></div>').join('')+'<div class="marks">'+marks.map((m,j)=>'<div class="metric" title="'+maps[j]+'"><span style="color:'+colors[j]+'">'+icon(tokens[j])+'</span>'+m+'<b>'+bal[j]+'</b></div>').join('')+'</div><span class="x" aria-hidden="true">✕</span>'
- sync();if(current!==6)draw()
+ sync();if(current!==5)draw()
 }
 function change(k,v){f[k]=v;if(k==='spec')f.usable=v!=='All classes';if(k==='usable'&&v&&f.spec==='All classes')f.spec=chars[idx][1];sync()}
 for(let k of keys)$(k).oninput=e=>{if(k==='query'){f.query=e.target.value;render()}else change(k,e.target.value)}
@@ -99,17 +99,17 @@ function render(){
  }).join('')||'<tr><td class="empty" colspan="6">No matches. <button class="plain" onclick="$(\'reset\').click()">Reset filters</button></td></tr>'
 }
 document.addEventListener('click',e=>document.querySelectorAll('details[open]').forEach(d=>{if(!d.contains(e.target))d.open=false}))
-const pages=['Overview','Maps','History','Scoreboard','Players','Field log','Gear','Settings']
+const pages=['Overview','Maps','History','Scoreboard','Players','Gear','Settings']
 const links=[...document.querySelectorAll('nav .link')]
-let current=6, battle=0, period=7, area=-1, team=0, result=0, eventType=0, category=0, listMap=1
+let current=5, battle=0, period=7, area=-1, team=0, result=0, category=0, listMap=1
 const gearSide=document.querySelector('aside'),gearMain=document.querySelector('section')
 const side=$('side'),panel=$('panel')
 function go(n){
  current=n
  links.forEach((b,i)=>b.classList.toggle('active',i===n))
- gearSide.hidden=gearMain.hidden=n!==6
- side.hidden=panel.hidden=n===6
- if(n!==6)draw()
+ gearSide.hidden=gearMain.hidden=n!==5
+ side.hidden=panel.hidden=n===5
+ if(n!==5)draw()
 }
 links.forEach((b,i)=>b.onclick=()=>go(i))
 const names=['Evergreen','Taldren','Aeris','Frostveil','Korva','Rin','Ashwind','Pike','Seaborn','Nim','Cinder','Halcyon']
@@ -143,7 +143,7 @@ function history(items){
 const preferences=[
  [['Show HUD','Display the compact panel during play'],['Lock position','Keep the panel in its current position'],['Reputation','Show battleground reputation progress']],
  [['Mark upgrades','Show item-level gains beside gear names'],['Show shortages','Display missing honor and marks'],['Remember filters','Keep the last selection for each character']],
- [['Match history','Keep completed battles'],['Player encounters','Track repeat allies and opponents'],['Field events','Record duels and world encounters']]
+ [['Match history','Keep completed battles'],['Player encounters','Track repeat allies and opponents']]
 ]
 function togglePref(i){let key='pref'+idx+category+i;write(key,!read(key,true));draw()}
 function draw(){
@@ -151,11 +151,11 @@ function draw(){
  const where=area<0?'All battlegrounds':maps[area],scene=area<0?4:area
  const name=chars[idx][0],days=period===1?'Today':'Last '+period+' days'
  let s='',body=''
- if(![3,7].includes(current))s=heading('Time range')+'<select aria-label="Time range" onchange="period=+this.value;draw()">'+[1,7,30].map(n=>'<option value="'+n+'" '+(n===period?'selected':'')+'>'+(n===1?'Today':'Last '+n+' days')+'</option>').join('')+'</select><hr>'
- if([0,2,4,5].includes(current))s+=mapGroup(area,'area',true)
+ if(![3,6].includes(current))s=heading('Time range')+'<select aria-label="Time range" onchange="period=+this.value;draw()">'+[1,7,30].map(n=>'<option value="'+n+'" '+(n===period?'selected':'')+'>'+(n===1?'Today':'Last '+n+' days')+'</option>').join('')+'</select><hr>'
+ if([0,2,4].includes(current))s+=mapGroup(area,'area',true)
  if(current===0||current===1){
  const specific=current===1,mi=specific?listMap:area
- if(specific)s+=mapGroup(mi,'listMap',false)+'<hr><button class="source option" onclick="pick(\'maps\',listMap);go(6)">'+icon('shield')+' View rewards ›</button>'
+ if(specific)s+=mapGroup(mi,'listMap',false)+'<hr><button class="source option" onclick="pick(\'maps\',listMap);go(5)">'+icon('shield')+' View rewards ›</button>'
  const set=specific?recent.filter(m=>m.map===mi):filtered
  body=banner(mi<0?4:mi,specific?'Battleground statistics':'Battle summary',mi<0?name:maps[mi],days+' · '+set.length+' battles · '+total(set,'min')+' minutes played')
  body+=metrics([['Wins / losses',total(set,'win')+' / '+(set.length-total(set,'win'))],['Win rate',rate(set)],['Honor earned',num(total(set,'h'))],['Final blows',total(set,'k')]])
@@ -179,11 +179,6 @@ function draw(){
  s+=heading('Relationship')+group(['Everyone','Allies','Opponents'],team,'team')
  let rows=names.slice(0,9).map((t,i)=>[t,i%2?'Alliance':'Horde',filtered.length,filtered.filter(m=>m.win).length]).filter((_,i)=>filtered.length&&(!team||team===(i%2?1:2)))
  body=banner(scene,'Player encounters',where,days+' · '+rows.length+' recurring players')+table(['Player','Team','Shared matches','Your wins'],rows)
- }else if(current===5){
- const kinds=['Duel','Encounter','Death']
- s+=heading('Event type')+group(['All events',...kinds],eventType,'eventType')
- const events=filtered.filter(m=>!eventType||m.id%3===eventType-1)
- body=banner(scene,'Field log',where,days+' · '+events.length+' events')+table(['Event','Location','Nearby player','When'],events.map(m=>[kinds[m.id%3],maps[m.map],names[m.id%9],stamp(m.day)]))
  }else{
  const cats=['Gameplay HUD','Gear preferences','Activity tracking']
  s=heading('Preferences')+group(cats,category,'category')
@@ -197,5 +192,5 @@ function draw(){
 
 choose(read('character',0));if(location.hash==='#rank')pick('ranks',7);if(location.hash==='#bg')pick('maps',1)
 const requested=pages.findIndex(t=>t.toLowerCase()===decodeURIComponent(location.hash.slice(1)))
-go(requested<0?6:requested)
+go(requested<0?5:requested)
 </script></html>

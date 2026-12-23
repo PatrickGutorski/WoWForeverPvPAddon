@@ -117,6 +117,12 @@ do
 end
 UnitNameUnmodified=const("Player Example")
 event("PLAYER_LOGIN")
+assert(P.d.log==nil and P.analytics.log==nil)
+event("CHAT_MSG_COMBAT_HONOR_GAIN","Honor gained")
+event("DUEL_INBOUNDS")
+assert(P.duel==now)
+event("DUEL_FINISHED")
+assert(not P.duel and P.d.log==nil)
 assert(P.d.displayName=="Player Example" and P.key=="Player-Realm")
 local cmd=SlashCmdList.FOREVERPVPCONTROL
 function P.checkPanelIcon(frame,index)
@@ -332,6 +338,8 @@ event("PLAYER_ENTERING_WORLD")
 assert(P.minimap:IsShown())
 assert(P.d.live.markers[1].state=="Horde" and P.d.live.alliance==1)
 assert(P.view==2 and P.d.live.damageDone==nil)
+event("PLAYER_DEAD")
+assert(P.d.live.observedDeaths==1 and P.d.log==nil)
 now=now+120
 points=34
 event("CURRENCY_DISPLAY_UPDATE")
@@ -361,7 +369,7 @@ assert(P.d.matches[2].result=="Partial")
 cmd("export")
 assert(P.copy.edit.text:find("Warsong Gulch"))
 assert(P.nav[6] and P.nav[9] and not P.nav[10] and P.nav[11])
-assert(not P.nav[3] and not P.nav[4])
+assert(not P.nav[3] and not P.nav[4] and not P.nav[7])
 do
     C_QuestLog={
         IsQuestFlaggedCompleted=function(id) return id==96912 end,
@@ -400,7 +408,7 @@ local function openHistory()
     end
     error("Missing Maps history")
 end
-for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",[7]="Field log",[8]="Gear",[11]="Settings"}) do
+for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",[8]="Gear",[11]="Settings"}) do
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
     if idx==11 then
@@ -429,20 +437,20 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     end
     assert(P.window.width==1196 and P.window.body.width==1196 and P.window.characterButton.visible and buttons["Playing now"].visible)
 end
-assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[7].y)==32)
+assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[6].y)==32)
 -- A dropdown opens without cycling, survives periodic refreshes, and
 -- selects any period directly on every filtered page.
 do
     local function click(button) button.scripts.OnClick(button,"LeftButton") end
     local f=P.window
-    for i,page in ipairs({1,2,3,5,7}) do
+    for i,page in ipairs({1,2,3,5,1}) do
         if page==3 then openHistory() else click(P.nav[page]) end
         click(f.periodButton)
         local menu=f.periodMenu
         assert(menu:IsShown() and menu.ui.pools.hits.used==5)
         P.refresh()
         assert(menu:IsShown())
-        local selected=({4,1,3,2,5,5})[i]
+        local selected=({4,1,3,2,5})[i]
         click(menu.ui.pools.hits[selected])
         assert(not menu:IsShown())
         local expected=({"Session","Today","7 days","30 days","All time"})[selected]
@@ -465,10 +473,10 @@ do
     local f,live=P.window,P.d
     local function click(button) button.scripts.OnClick(button,"LeftButton") end
     local other={team=0,displayName="Other Character",race="Orc",sex=2,honor=7654,rank=6,step=500,threshold=1000,rp=9876,classToken="SHAMAN",
-        matches={{ended=now,map="Arathi Basin",duration=1800,rp=250,result="Win"}},log={},
+        matches={{ended=now,map="Arathi Basin",duration=1800,rp=250,result="Win"}},
         mapStats={Basin={marks=17}}}
     P.db.characters.Other=other
-    P.db.characters["Old-"]={matches={},log={}}
+    P.db.characters["Old-"]={matches={}}
     click(P.nav[1]); click(f.characterButton)
     local menu=f.characterMenu
     local hits=menu.ui.pools.hits
@@ -485,7 +493,7 @@ do
         assert(label.visible and label.y==-39 and label.height==16)
     end
     assert(f.rankInfo.tip:find("500 rank points remaining") and f.rankInfo.tip:find("1h 00m"))
-    for _,i in ipairs({2,5,6,7,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
+    for _,i in ipairs({2,5,6,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
     for _,b in ipairs(f.ui.pools.hits) do
         if b.visible and b.tip=="Favorites" then b.action(); break end
     end
@@ -2607,7 +2615,7 @@ do
     assert(A.summary(5)==full and #A.players(full)==2)
     P.view=3
     P.window:Show()
-    for _,page in ipairs({2,3,5,7}) do
+    for _,page in ipairs({2,3,5,6}) do
         visit(page)
         P.render() -- warm the HUD session cache before measuring idle refreshes
         local pages,builds=P.metrics.pages,P.metrics.summaries
@@ -2638,10 +2646,6 @@ do
         now=now+1
         assert(A.summary(period+2).n==0)
     end
-    local count=A.log(5).n
-    table.insert(P.d.log,{at=now,kind="Duel"})
-    assert(A.log(5).n==count+1)
-    table.remove(P.d.log)
 end
 assert(loadfile("test-world.lua"))(P)
 print("passed")

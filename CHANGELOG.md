@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.97
+
+- Removed Field Log and its filters. The addon no longer saves individual honor messages, duel results or unattributed deaths.
+- Battleground statistics, the live duel timer and World PvP encounters remain available. Existing Field Log entries remain in saved data.
+
 ## 0.3.96
 
 - Open Edit HUD with `/fpvp edit` to preview, move and resize panels. Enter exact coordinates or percentages, drag a corner, or snap to the grid or nearby panels. Panels stay fixed during play.

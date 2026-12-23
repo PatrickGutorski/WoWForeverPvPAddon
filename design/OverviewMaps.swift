@@ -24,12 +24,12 @@ for rows in [false,true] {
  box(0,0,992,h,bg);box(0,0,184,h,0x101929)
  box(15,18,40,40,0x163e44,7);icon("Battle",23,26,24,mint)
  label("Forever",65,29,19,white,true);label("P V P",65,49,11,mint,true)
- for (i,title) in ["Overview","Maps","History","Scoreboard","Players","Ledger","Field log","Ranks","Gear","Season","Characters","Settings","PvP basics"].enumerated(){
- let y=CGFloat(91+i*38+(i>=5 ? 28:0)+(i>=10 ? 28:0))
- if let group=[0:"BATTLE",5:"PROGRESS",10:"ACCOUNT"][i]{label(group,22,y-13,10,0x8097b2,true)}
+ for (i,title) in ["Overview","Maps","History","Scoreboard","Players","Ledger","Ranks","Gear","Season","Characters","Settings","PvP basics"].enumerated(){
+ let y=CGFloat(91+i*38+(i>=5 ? 28:0)+(i>=9 ? 28:0))
+ if let group=[0:"BATTLE",5:"PROGRESS",9:"ACCOUNT"][i]{label(group,22,y-13,10,0x8097b2,true)}
  if i==0 {box(10,y,164,34,0x163e44,5)}
  let tint=i==0 ? mint:sub
- icon(i==6 || i==12 ? "Field":title,22,y+8,18,tint);label(title,51,y+17,14,tint)
+ icon(i==11 ? "Field":title,22,y+8,18,tint);label(title,51,y+17,14,tint)
  }
  label("Overview",208,31,25,white,true);box(775,14,145,32,0x1c2d45,5);label("All time     ›",819,30,13);icon("Close",943,21,18,sub)
  ctx.saveGState();NSBezierPath(roundedRect:r(208,60,760,94),xRadius:9,yRadius:9).addClip()

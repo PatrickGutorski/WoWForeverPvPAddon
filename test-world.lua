@@ -56,13 +56,12 @@ now=now+15
 assert(#scan()==1)
 P.cfg.onlyKos=false
 inCombat=true
-local before=#P.d.log
 event("PLAYER_REGEN_DISABLED")
 emit("PLAYER_REGEN_DISABLED")
 scan()
 scan()
 assert(#P.d.encounters==1 and P.d.encounters[1].result=="Encounter")
-assert(P.encounter==now and #P.d.log==before)
+assert(P.encounter==now)
 emit("PARTY_KILL","Player-other","Player-2")
 assert(#P.d.encounters==1)
 emit("PARTY_KILL",P.guid,"Player-1")
@@ -77,15 +76,14 @@ C_DeathRecap={GetRecapEvents=function() return {
     {sourceGUID="Player-4",sourceFlags=64,timestamp=now,sourceName="Second",overkill=-1},
     {sourceGUID="Player-5",sourceFlags=64,timestamp=now-80,sourceName="Stale",overkill=1}
 } end}
-local logCount=#P.d.log
 event("PLAYER_DEAD")
 delayed()
-assert(#P.d.log==logCount and not P.encounter)
+assert(not P.encounter and not W.deathPending)
 C_DeathRecap.GetRecapEvents=function() return {} end
 event("PLAYER_DEAD")
 delayed()
 delayed()
-assert(#P.d.log==logCount+1 and P.d.log[#P.d.log].kind=="Death")
+assert(not W.deathPending and P.d.log==nil)
 assert(#P.d.encounters==3 and P.d.encounters[2].result=="Death" and P.d.encounters[3].result=="Encounter")
 emit("PLAYER_ENTERING_WORLD")
 now=now+5
@@ -166,8 +164,6 @@ end
 P.nav[13].action()
 assert(hasSetting("Stealth sound") and not hasSetting("Track encounters"))
 assert(not W.search:IsShown())
-P.nav[7].action()
-for _,h in ipairs(P.window.ui.pools.hits) do assert(not h.visible or h.tip~="Hostile target") end
 local function press(ui,text)
     for _,label in ipairs(ui.pools.text) do
         if label.visible and label.text==text then
@@ -190,9 +186,9 @@ press(P.window.ui,"Manage")
 press(P.window.ui,"Remove from KoS")
 assert(not next(W.list(P.d)))
 inside=true
-local previous=#P.d.log
+local previous=#P.d.encounters
 event("PLAYER_DEAD")
-assert(#P.d.log==previous+1)
+assert(#P.d.encounters==previous and not W.deathPending and P.d.log==nil)
 inside=false
 -- Restricted identity, crowd removals, aura access and logging preferences.
 emit("PLAYER_ENTERING_WORLD")
@@ -345,15 +341,14 @@ C_DeathRecap.GetRecapEvents=function() return {hit} end
 delayed()
 assert(#log==2 and log[2].spell=="Frostbolt" and log[2].result=="Death")
 emit("PLAYER_REGEN_DISABLED")
-local fieldCount=#P.d.log
 event("PLAYER_DEAD")
 delayed()
-assert(#log==2 and #P.d.log==fieldCount)
+assert(#log==2 and not W.deathPending)
 now=now+5
 event("PLAYER_DEAD")
 delayed()
 delayed()
-assert(#log==2 and #P.d.log==fieldCount+1)
+assert(#log==2 and not W.deathPending and P.d.log==nil)
 
 -- Visibility is independent of panel placement and open-world logging.
 do
