@@ -78,7 +78,7 @@ Nearby enemies appear when detected. Instance contacts stay out of World PvP enc
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Click a sample or choose a tab to change its settings.
 
-- **HUD** controls visibility and the reputation bar. **Panel scale** sets all three panels to 80%, 100% or 120%.
+- **HUD** controls visibility and the reputation bar. Drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size on all three panels. Save keeps it.
 - **Calls** shows announcements below objectives or in a separate panel.
 - **Enemies** shows the outside-battle HUD and nearby players. Choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 

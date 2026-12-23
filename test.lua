@@ -2166,7 +2166,9 @@ do
     local live,mode,scale=P.d.live,P.view,P.cfg.scale
     assert(O.callsActive())
     cmd("edit")
-    P.pressEditor("120%")
+    P.pressEditor("Edit scale (50–200%)")
+    P.layout.input:SetText("117")
+    P.layout.input.scripts.OnEnterPressed()
     assert(not O.callsActive() and P.layout.window:IsShown())
     assert(not P.hud:IsShown() and P.d.live==live and P.view==mode)
     locked=true

@@ -40,7 +40,7 @@ press("Grid")
 assert(L.grid:IsShown())
 press("Reputation")
 for _,size in ipairs({1.2,.8,1}) do
-    press(string.format("%.0f%%",size*100))
+    L.scaleSlider.scripts.OnValueChanged(L.scaleSlider,size*100)
     assert(hud.scale==size and P.hud.scale==1)
     for _,mode in ipairs({1,4,2}) do
         press("State")
@@ -149,7 +149,14 @@ L.window.scripts.OnHide()
 assert(not L.draft and not cfg.separateAnnouncements and P.window:IsShown())
 cmd("")
 cmd("edit")
-press("120%")
+press("Edit scale (50–200%)")
+L.input:SetText("137%")
+L.input.scripts.OnEnterPressed()
+assert(hud.scale==1.37 and not cfg.scale)
+press("Edit scale (50–200%)")
+L.input:SetText("900")
+L.input.scripts.OnEnterPressed()
+assert(hud.scale==2)
 cmd("edit")
 assert(not L.draft and not P.window:IsShown() and P.hud:IsShown() and not cfg.scale)
 cmd("edit")
@@ -169,7 +176,7 @@ press("Calls")
 press("Separate")
 press("Snap to grid")
 press("Snap to panels")
-for _,scale in ipairs({1,1.2,.8}) do
+for _,scale in ipairs({1,1.2,.8,1.13}) do
     L.draft.scale=scale
     L.draft.x,L.draft.y=-137,217
     L.refresh()
@@ -183,7 +190,7 @@ for _,scale in ipairs({1,1.2,.8}) do
     end
     assert(L.draft.snapPanels and not L.draft.snapGrid)
     drop(188,214)
-    assert(L.draft.callX==183 and L.draft.callY==217)
+    assert(math.abs(L.draft.callX-183)<.001 and math.abs(L.draft.callY-217)<.001)
     press("Snap to grid")
     assert(L.draft.snapGrid and not L.draft.snapPanels)
     drop(301,-71)

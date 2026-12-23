@@ -189,35 +189,50 @@ local function clamp(f,sx,sy)
     return math.max(-right,math.min(right,sx)),math.min(top,math.max(h-top,sy))
 end
 
--- A single edit box covers the clicked value. Keep the other axis at full precision.
+local minScale,maxScale=50,200
+local function panelScale(percent)
+    return math.max(minScale,math.min(maxScale,math.floor(percent+.5)))/100
+end
+
+-- Share the edit box between coordinates and the scale percentage.
 local function finishInput(apply)
-    local axis=L.axis
-    if not axis then return end
+    local key=L.editKey
+    if not key then return end
     local field=L.input
-    L.axis=nil
+    L.editKey=nil
     local text=field:GetText()
     field:ClearFocus()
     field:Hide()
     if not apply or not L.draft or text==L.originalText then return end
+    if key=="scale" then text=text:gsub("%%%s*$","") end
     local value=text:match("^%s*[+-]?%d+%.?%d*%s*$") and tonumber(text)
     if not value then return end
+    if key=="scale" then
+        L.draft.scale=panelScale(value)
+        return true
+    end
     local f,p=L.frames[L.selected],panels[L.selected]
     local x,y=L.coordinates(f)
-    if axis==1 then x=value else y=value end
+    if key==1 then x=value else y=value end
     L.draft[p.x],L.draft[p.y]=clamp(f,x,y)
     L.place(f,L.selected,L.draft)
     return true
 end
 
-local function editAxis(n)
+local function editValue(n)
     if finishInput(true) then L.refresh() end
     closePicker()
     local x,y=L.coordinates(L.frames[L.selected])
     local field=L.input
-    L.axis=n
+    L.editKey=n
     field:ClearAllPoints()
-    field:SetPoint("TOPLEFT",46+(n-1)*136,-432)
-    L.originalText=string.format("%.0f",n==1 and x or y)
+    if n=="scale" then
+        field:SetPoint("TOPLEFT",301,-261)
+        L.originalText=string.format("%.0f",(L.draft.scale or 1)*100)
+    else
+        field:SetPoint("TOPLEFT",46+(n-1)*136,-432)
+        L.originalText=string.format("%.0f",n==1 and x or y)
+    end
     field:SetText(L.originalText)
     field:Show()
     field:SetFocus()
@@ -335,6 +350,7 @@ local function controls()
     elseif i==2 then toggle("Announcements",cfg.showAnnouncements~=false,function() cfg.showAnnouncements=cfg.showAnnouncements==false end)
     else toggle("Nearby enemies",cfg.nearby~=false,function() cfg.nearby=cfg.nearby==false end) end
     if L.showAreas then
+        L.scaleSlider:Hide()
         ui:label(22,270,344,26,"SHOW IN",11,"mint")
         y=301
         for _,area in ipairs(L.areas) do
@@ -343,7 +359,16 @@ local function controls()
         end
         ui:label(22,462,344,26,"The panel switch above applies to every area.",12,"sub")
     else
-        choices("Panel scale",{{.8,"80%"},{1,"100%"},{1.2,"120%"}},cfg.scale or 1,function(v) cfg.scale=v end)
+        local percent=math.floor((cfg.scale or 1)*100+.5)
+        ui:label(22,y,103,30,"Panel scale",13,"sub")
+        L.scaleSlider.syncing=true
+        L.scaleSlider:SetValue(percent)
+        L.scaleSlider.syncing=false
+        L.scaleSlider:Show()
+        ui:card(301,y,70,30,"raised")
+        ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
+        ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
+        y=y+34
         if i==1 then
             toggle("Reputation",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
         elseif i==2 then
@@ -363,7 +388,7 @@ local function controls()
                 local left=16+(n-1)*136
                 ui:card(left,432,130,32,"card")
                 ui:label(left+30,432,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
-                ui:hit(left+30,432,70,32,function() editAxis(n) end,"Edit "..axis)
+                ui:hit(left+30,432,70,32,function() editValue(n) end,"Edit "..axis)
                 for _,d in ipairs({-1,1}) do
                     local bx=left+(d==1 and 100 or 0)
                     ui:card(bx,432,30,32,"raised")
@@ -514,6 +539,30 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local f=panel("ForeverPvPLayout",width,height)
     L.window=f
     f:SetFrameStrata("FULLSCREEN_DIALOG")
+    local slider=CreateFrame("Slider",nil,f)
+    L.scaleSlider=slider
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetPoint("TOPLEFT",128,-261)
+    slider:SetSize(162,30)
+    slider:SetFrameLevel(f:GetFrameLevel()+4)
+    slider:SetMinMaxValues(minScale,maxScale)
+    slider:SetValueStep(1)
+    slider:SetObeyStepOnDrag(true)
+    slider:EnableMouse(true)
+    local track=slider:CreateTexture(nil,"BACKGROUND")
+    track:SetPoint("CENTER")
+    track:SetSize(160,4)
+    track:SetColorTexture(.15,.23,.33,1)
+    local thumb=slider:CreateTexture(nil,"ARTWORK")
+    thumb:SetSize(10,18)
+    thumb:SetColorTexture(.31,.82,.73,1)
+    slider:SetThumbTexture(thumb)
+    slider:SetScript("OnValueChanged",function(self,v)
+        if self.syncing or not L.draft then return end
+        finishInput(true)
+        L.draft.scale=panelScale(v)
+        L.refresh()
+    end)
     local input=CreateFrame("EditBox",nil,f)
     L.input=input
     input:SetAutoFocus(false)
@@ -527,9 +576,12 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     backdrop:SetColorTexture(.09,.24,.28,1)
     input:SetScript("OnEnterPressed",function() finishInput(true); L.refresh() end)
     input:SetScript("OnEscapePressed",function() finishInput(false) end)
-    input:SetScript("OnTabPressed",function() editAxis(3-L.axis) end)
+    input:SetScript("OnTabPressed",function()
+        if L.editKey=="scale" then finishInput(true); L.refresh()
+        else editValue(3-L.editKey) end
+    end)
     input:SetScript("OnEditFocusLost",function()
-        if L.axis then finishInput(true); L.refresh() end
+        if L.editKey then finishInput(true); L.refresh() end
     end)
     input:Hide()
     f.ui=P.UI.canvas(f)
