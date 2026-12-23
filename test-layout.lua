@@ -260,6 +260,42 @@ press("Battlegrounds")
 press("Save")
 assert(L.enabled(1,"party") and not L.enabled(2,"pvp") and L.enabled(3,"raid"))
 cfg.visibility=nil
+do
+    local cursor=GetCursorPosition
+    local cx,cy=100,400
+    function GetCursorPosition() return cx,cy end
+    function UIParent:GetEffectiveScale() return .8 end
+    function L.scaleSlider:SetValue(v) self.percent=v end
+    cmd("edit")
+    L.draft.x,L.draft.y=0,150
+    L.refresh()
+    press("Visibility")
+    assert(has(L.window,"POSITION"))
+    local grip=hud.grip
+    grip.scripts.OnDragStart()
+    cx,cy=cx+hud.width*.2,cy-hud.height*.2
+    grip.scripts.OnUpdate()
+    assert(hud.scale==1.25 and L.scaleSlider.percent==125 and has(L.window,"125%"))
+    assert(math.abs((L.draft.x-hud.width/2)*1.25+hud.width/2)<.001 and L.draft.y==120)
+    grip.scripts.OnDragStop()
+    assert(not grip.scripts.OnUpdate and not L.resizing)
+    press("Calls")
+    press("Separate")
+    calls.grip.scripts.OnDragStart()
+    cx=cx+4000
+    calls.grip.scripts.OnUpdate()
+    calls.grip.scripts.OnDragStop()
+    assert(calls.scale==2 and hud.scale==1.25)
+    press("Enemies")
+    enemies.grip.scripts.OnDragStart()
+    cx,cy=cx-enemies.width*.08,cy+enemies.height*.16
+    enemies.grip.scripts.OnUpdate()
+    assert(enemies.scale==.8 and enemies.x==hud and not L.draft.worldX)
+    press("Cancel")
+    assert(not cfg.hudScale and not L.resizing and not enemies.grip.scripts.OnUpdate)
+    GetCursorPosition=cursor
+    UIParent.GetEffectiveScale=nil
+end
 cfg.scale=1.15
 cmd("edit")
 local function resize(v)

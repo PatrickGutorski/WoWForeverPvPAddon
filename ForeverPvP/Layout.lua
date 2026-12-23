@@ -355,13 +355,12 @@ local function controls()
     else toggle("Nearby enemies",cfg.nearby~=false,function() cfg.nearby=cfg.nearby==false end) end
     if L.showAreas then
         L.scaleSlider:Hide()
-        ui:label(22,270,344,26,"SHOW IN",11,"mint")
-        y=301
-        for _,area in ipairs(L.areas) do
+        ui:label(22,263,344,26,"SHOW IN",11,"mint")
+        for n,area in ipairs(L.areas) do
             local key=area[1]
-            toggle(area[2],L.enabled(i,key,cfg),function() L.toggleArea(cfg,i,key) end)
+            switch(16+((n-1)%2)*180,292+math.floor((n-1)/2)*33,178,30,
+                area[2],L.enabled(i,key,cfg),function() L.toggleArea(cfg,i,key) end)
         end
-        ui:label(22,462,344,26,"The panel switch above applies to every area.",12,"sub")
     else
         if i==2 and not cfg.separateAnnouncements then
             L.scaleSlider:Hide()
@@ -388,46 +387,46 @@ local function controls()
             choices("Visible rows",{{4,"4"},{6,"6"},{8,"8"},{10,"10"}},cfg.worldRows or 8,function(v) cfg.worldRows=v end)
             toggle("Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
         end
-        ui:art("Strip",16,400,358,1,"track")
-        ui:label(22,403,180,25,"POSITION",11,"mint")
-        if free(i) then
-            local x,y=L.coordinates(L.frames[i])
-            ui:label(204,403,164,25,"Shift-click for ±10",11,"sub","RIGHT")
-            for n,axis in ipairs({"X","Y"}) do
-                local left=16+(n-1)*136
-                ui:card(left,432,130,32,"card")
-                ui:label(left+30,432,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
-                ui:hit(left+30,432,70,32,function() editValue(n) end,"Edit "..axis)
-                for _,d in ipairs({-1,1}) do
-                    local bx=left+(d==1 and 100 or 0)
-                    ui:card(bx,432,30,32,"raised")
-                    ui:icon(d==1 and "Plus" or "Minus",bx+9,442,12,"mint")
-                    ui:hit(bx,432,30,32,change(function()
-                        local x,y=L.coordinates(L.frames[i])
-                        local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
-                        cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
-                    end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
-                end
-            end
-            ui:button(288,432,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
-        else
-            ui:label(22,432,226,32,"Position follows the HUD.",12,"sub")
-            ui:button(252,432,122,32,"Select HUD",change(function() L.selected=1 end))
-        end
     end
-    ui:art("Strip",16,490,358,1,"track")
-    switch(16,498,80,34,"Grid",L.showGrid,function()
+    ui:art("Strip",16,400,358,1,"track")
+    ui:label(22,403,180,25,"POSITION",11,"mint")
+    if free(i) then
+        local x,y=L.coordinates(L.frames[i])
+        ui:label(204,403,164,25,"Shift-click for ±10",11,"sub","RIGHT")
+        for n,axis in ipairs({"X","Y"}) do
+            local left=16+(n-1)*136
+            ui:card(left,432,130,32,"card")
+            ui:label(left+30,432,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
+            ui:hit(left+30,432,70,32,function() editValue(n) end,"Edit "..axis)
+            for _,d in ipairs({-1,1}) do
+                local bx=left+(d==1 and 100 or 0)
+                ui:card(bx,432,30,32,"raised")
+                ui:icon(d==1 and "Plus" or "Minus",bx+9,442,12,"mint")
+                ui:hit(bx,432,30,32,change(function()
+                    local x,y=L.coordinates(L.frames[i])
+                    local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
+                    cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
+                end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
+            end
+        end
+        ui:button(288,432,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
+    else
+        ui:label(22,432,226,32,"Position follows the HUD.",12,"sub")
+        ui:button(252,432,122,32,"Select HUD",change(function() L.selected=1 end))
+    end
+    switch(16,474,80,34,"Grid",L.showGrid,function()
         L.showGrid=not L.showGrid
         if L.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
     end)
-    switch(96,498,130,34,"Snap to grid",cfg.snapGrid,function()
+    switch(96,474,130,34,"Snap to grid",cfg.snapGrid,function()
         cfg.snapGrid=not cfg.snapGrid
         if cfg.snapGrid then cfg.snapPanels=false; L.showGrid=true; drawGrid(); L.grid:Show() end
     end)
-    switch(226,498,148,34,"Snap to panels",cfg.snapPanels,function()
+    switch(226,474,148,34,"Snap to panels",cfg.snapPanels,function()
         cfg.snapPanels=not cfg.snapPanels
         if cfg.snapPanels then cfg.snapGrid=false end
     end)
+    ui:art("Strip",16,526,358,1,"track")
     ui:button(16,550,175,38,"Cancel",function() L.close(false) end)
     ui:button(199,550,175,38,"Save",function() L.close(true) end,true)
     ui:finish()
@@ -436,7 +435,7 @@ end
 function L.update()
     if P.d.live~=L.live or P.read(InCombatLockdown) then
         L.close(false,true)
-    elseif L.match and L.match.debugAnnouncements and not L.moving then
+    elseif L.match and L.match.debugAnnouncements and not L.moving and not L.resizing then
         drawSample(1,not L.draft.hidden)
         if L.draft.separateAnnouncements then drawSample(2,true) end
     end
@@ -499,11 +498,63 @@ local function guide(f)
     frame:SetPoint("TOP",UIParent,"CENTER",x,y)
 end
 
+local function stopResize()
+    if not L.resizing then return end
+    L.resizing:SetScript("OnUpdate",nil)
+    L.resizing=nil
+end
+
+local function resizeHandle(f,i)
+    local grip=CreateFrame("Button",nil,f)
+    f.grip=grip
+    grip:SetPoint("BOTTOMRIGHT")
+    grip:SetSize(20,20)
+    grip:SetFrameLevel(f:GetFrameLevel()+5)
+    grip:RegisterForDrag("LeftButton")
+    for n=1,3 do
+        local bar=grip:CreateTexture(nil,"OVERLAY")
+        bar:SetPoint("BOTTOMRIGHT",-3,-3-(n-1)*4)
+        bar:SetSize(18-n*4,2)
+        bar:SetColorTexture(.38,.9,.78,1)
+    end
+    grip:SetScript("OnDragStart",function()
+        if not L.draft or L.moving then return end
+        finishInput(true)
+        L.selected,L.showAreas=i,false
+        L.refresh()
+        local startX,startY=GetCursorPosition()
+        local scale,uiScale=f:GetScale(),UIParent:GetEffectiveScale()
+        local x,y=L.coordinates(f)
+        local w,h=f:GetWidth(),f:GetHeight()
+        local left,top=(x-w/2)*scale,y*scale
+        local p=panels[i]
+        -- Attached enemies expand symmetrically around the HUD anchor.
+        local span=free(i) and w or w/2
+        L.resizing=grip
+        grip:SetScript("OnUpdate",function()
+            local cx,cy=GetCursorPosition()
+            local delta=((cx-startX)*span+(startY-cy)*h)/(uiScale*(span*span+h*h))
+            local nextScale=panelScale((scale+delta)*100)
+            if nextScale==L.scale(i,L.draft) then return end
+            L.draft[p.scale]=nextScale
+            if free(i) then
+                L.draft[p.x],L.draft[p.y]=left/nextScale+w/2,top/nextScale
+            end
+            L.place(f,i,L.draft,L.frames[1])
+            controls()
+        end)
+    end)
+    grip:SetScript("OnDragStop",stopResize)
+    grip:SetScript("OnHide",function() if L.resizing==grip then stopResize() end end)
+    grip:Show()
+end
+
 local function mover(f,i)
     f.ui=P.UI.canvas(f,true)
     f.ui.readOnly=true
     f.ui.hit=function() end
     f:SetFrameStrata("DIALOG")
+    resizeHandle(f,i)
     f:SetScript("OnMouseDown",function()
         if finishInput(true) then L.refresh() end
         closePicker()
@@ -664,6 +715,7 @@ end
 
 function L.close(save,stayClosed)
     if not L.draft then return end
+    stopResize()
     finishInput(save)
     if L.moving then
         L.frames[L.moving]:SetScript("OnUpdate",nil)
