@@ -1155,6 +1155,7 @@ do
 end
 assert(P.hud.h==116 and shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
 assert(shown("+600") and shown("1,200/h") and shown("+100") and shown("200/h"))
+assert(buttons["1,200/h"].rgb=="a9bcd4" and buttons["200/h"].rgb=="a9bcd4")
 points=points-1200
 balance=100
 P.tick()

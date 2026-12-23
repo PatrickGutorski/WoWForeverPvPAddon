@@ -160,7 +160,7 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
         c:label(x+21,y,width-101,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
-        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,icon=="Honor" and tint or "sub","RIGHT")
+        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
         c:hit(x,y,width,stripHeight,nil,title..hint)
     end
     c:art("Strip",0,y,O.hudWidth,stripHeight,(battle or y==stripY) and "bg" or "card",-4,.87)
