@@ -912,10 +912,10 @@ local function resultBadge(x,y,h,result)
     c:art("Tile",x,y,width,h,"bg",-2,.85)
     c:art("Tile",x,y,width,h,tint,-1,.16)
     if compact then
-        c:icon("Battle",x+5,y+(h-14)/2,14,tint)
-        c:label(x+20,y,width-23,h,result,11,tint,"CENTER")
+        c:icon("Battle",x+6,y+(h-14)/2,14,tint)
+        c:label(x+19,y,width-23,h,result,11,tint,"CENTER")
     else
-        local pad=3
+        local pad=4
         c:icon("Battle",x+(width-18)/2,y+pad,18,tint)
         c:label(x,y+h-pad-16,width,16,result,11,tint,"CENTER")
     end
