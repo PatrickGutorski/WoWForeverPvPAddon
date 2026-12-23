@@ -351,6 +351,16 @@ local function shown(text)
         if l.visible and l.text==text then return true end
     end
 end
+local function checkReputationStrip(rate)
+    local found,divider
+    for _,h in ipairs(P.hud.ui.pools.hits) do
+        if h.visible and type(h.tip)=="string" and h.tip:find(rate.." rep per hour",1,true) then found=true end
+    end
+    for _,t in ipairs(P.hud.ui.pools.tex) do
+        if t.visible and t.width==368 and t.height==2 and t.y==-95 then divider=true end
+    end
+    assert(found and divider and not shown(rate.."/h"))
+end
 C_Reputation={GetFactionDataByID=function(id)
     if id==890 then return C_Reputation.standing end
 end,standing={name="Silverwing Sentinels",reaction=5,currentReactionThreshold=3000,
@@ -370,7 +380,8 @@ do
     rep.reaction,rep.currentReactionThreshold,rep.nextReactionThreshold,rep.currentStanding=6,9000,21000,9050
     P.cfg.showReputation=true
     P.tick()
-    assert(P.d.live.repGained==100 and shown("+100 rep") and shown("3,000/h"))
+    assert(P.d.live.repGained==100 and shown("+100 rep"))
+    checkReputationStrip("3,000")
 end
 points=34
 event("CURRENCY_DISPLAY_UPDATE")
@@ -384,7 +395,8 @@ assert(m.wait==75)
 assert(m.repGained==100 and P.analytics.summary(5).repGained==100)
 C_Reputation.standing.currentStanding=9100
 P.tick()
-assert(m.repGained==150 and shown("+150 rep") and shown("4,500/h"))
+assert(m.repGained==150 and shown("+150 rep"))
+checkReputationStrip("4,500")
 assert(P.analytics.summary(5).byMap[m.map].repGained==150)
 P.cfg.showReputation=false
 P.render()
@@ -1603,7 +1615,7 @@ local function toggleRep()
     P.setting("Reputation bar")
 end
 toggleRep()
-assert(P.cfg.showReputation and factionID==890 and not shown("25.0%") and not shown(rep.name) and P.hud.h==170 and shown("Battle Alerts"))
+assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==170 and shown("Battle Alerts"))
 checkBanner(74)
 assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-56)
 local repHit
@@ -1611,7 +1623,7 @@ for _,h in ipairs(P.hud.ui.pools.hits) do
     if h.visible and type(h.tip)=="string" and h.tip:find(rep.name,1,true) then repHit=h end
 end
 checkTooltip(assert(repHit))
-assert(repHit.tip:find("25.0%",1,true))
+assert(buttons["25.0%"].align=="RIGHT")
 P.view=3
 rep.currentStanding=15000
 P.tick()
@@ -1625,7 +1637,7 @@ assert(factionID==889 and shown("Maximum standing") and not shown("Exalted"))
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
-    if w==160 then assert(x==12 and y==56 and h==16 and trackAlpha==.78); colors[color]=true end
+    if w==226 then assert(x==12 and y==56 and h==16 and trackAlpha==.78); colors[color]=true end
     return originalBar(self,x,y,w,h,progress,color,trackAlpha)
 end
 rep.nextReactionThreshold=21000
@@ -1641,7 +1653,7 @@ end
 P.d.live.map=map
 count=0
 for _ in pairs(colors) do count=count+1 end
-assert(count==1 and colors["84622f"])
+assert(count==1 and colors["674b99"])
 P.UI.bar=originalBar
 rep.currentStanding=secret; rep.reaction=6; rep.nextReactionThreshold=21000
 P.render()

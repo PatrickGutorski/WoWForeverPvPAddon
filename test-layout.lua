@@ -122,7 +122,7 @@ for _,size in ipairs({1.2,.8,1}) do
         press("State")
         press(L.views[mode])
         P.render()
-        assert(hud:IsShown() and L.state==L.views[mode] and has(hud,"4,200 / 12,000") and has(hud,"+275 rep"))
+        assert(hud:IsShown() and L.state==L.views[mode] and has(hud,"4,200 / 12,000") and has(hud,"35.0%") and has(hud,"+275 rep"))
         assert(has(hud,"1240 / 980")==(mode==1))
         assert(has(hud,"Alliance")==(mode~=1))
         assert(has(hud,"Gold Mine")==(mode==2))

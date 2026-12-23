@@ -150,27 +150,24 @@ local function matchStats(c,y,m,value)
 end
 local bannerHeight,stripHeight=74,20
 local stripY=bannerHeight-stripHeight
-local function strip(c,y,elapsed,battle)
+local function strip(c,y,divider,color)
+    c:art("Strip",0,y,O.hudWidth,stripHeight,color,-4,color=="bg" and .87 or .94)
+    c:art("Tile",divider,y+3,1,14,"track",-2)
+end
+local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
     local iconY=y+(stripHeight-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
         or " gained this session. Hourly rate includes queues and idle time."
     local divider=O.hudWidth/2
-    local function metric(x,right,icon,title,gain,tint,suffix)
+    local function metric(x,right,icon,title,gain,tint)
         local width=right-x
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
-        local text=gain and "+"..digits(gain)..(suffix or "") or "—"
-        local rateWidth=suffix and 68 or 79
-        c:label(x+21,y,width-rateWidth-22,stripHeight,text,suffix and 12 or 13,tint)
-        c:label(right-rateWidth,y,rateWidth,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
+        c:label(x+21,y,width-101,stripHeight,gain and "+"..digits(gain) or "—",13,tint)
+        c:label(right-79,y,79,stripHeight,rate and digits(rate).."/h" or "—",11,"sub","RIGHT")
         c:hit(x,y,width,stripHeight,nil,title..hint)
     end
-    c:art("Strip",0,y,O.hudWidth,stripHeight,(battle or y==stripY) and "bg" or "card",-4,.87)
-    c:art("Tile",divider,iconY,1,14,"track",-2)
-    return metric,divider,iconY
-end
-local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
-    local metric,divider,iconY=strip(c,y,elapsed,battle)
+    strip(c,y,divider,battle and "card" or "bg")
     if timer then
         c:icon("Clock",12,iconY,14,tint)
         c:label(33,y,divider-39,stripHeight,timer,timer:find("^AFK") and 11 or 13,tint)
@@ -214,13 +211,17 @@ local function reputationBar(c,m,y,elapsed)
     if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000"
     else name,_,progress,standing,amount=reputation(scenic(m.map)) end
     if not name then return y end
-    local tip=name.." • "..standing.."|n"..fmt("%.1f%%",progress*100)
-    local metric,divider=strip(c,y,elapsed,true)
-    local width=divider-24
-    c:bar(12,y+2,width,16,progress,"84622f",.78)
-    c:label(12,y+2,width,16,amount or "Maximum standing",11,"white","CENTER",true)
-    c:hit(12,y,width,stripHeight,nil,tip)
-    metric(divider+12,O.hudWidth-12,"Ranks","Reputation",c.readOnly and 275 or m.repGained,"blue"," rep")
+    local divider=O.hudWidth-118
+    strip(c,y,divider,"nav")
+    progressBar(c,12,y+2,divider-24,progress,amount or "Maximum standing","674b99")
+    c:hit(12,y,divider-24,stripHeight,nil,name.." • "..standing)
+    local gain=c.readOnly and 275 or m.repGained
+    local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
+    local tip="Reputation gained in this battle"
+    if rate then tip=tip.."|n"..digits(rate).." rep per hour" end
+    c:icon("Ranks",divider+10,y+3,14,"d6baff")
+    c:label(divider+30,y,O.hudWidth-divider-34,stripHeight,gain and "+"..digits(gain).." rep" or "—",12,"d6baff")
+    c:hit(divider+1,y,O.hudWidth-divider-1,stripHeight,nil,tip)
     c:art("Tile",0,y+stripHeight,O.hudWidth,1,"track",-2)
     return y+stripHeight+1
 end
@@ -697,6 +698,9 @@ local function drawHUD(c,m,mode,cfg)
             y=timeY+stripHeight+6
         end
         gainStrip(c,timeY,honor,rp,elapsed,true,timer,tint)
+        if not small then
+            c:art("Tile",0,timeY+stripHeight,O.hudWidth,2,"506887",-2)
+        end
         if valley then
             if small then O.avHeader(c,m) end
         elseif bars then
@@ -1853,7 +1857,7 @@ function G.panelSettings(group)
     c:art("Strip",X+20,223,440,1,"track")
     if i==1 then
         switch(X+20,237,440,"Reputation bar",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
-        c:label(X+20,287,440,24,"Show faction progress, rep gained and rep per hour.",13,"sub")
+        c:label(X+20,287,440,24,"Show faction progress and rep gained. Hover for rep per hour.",13,"sub")
         c:label(X+20,350,260,24,"Last battleground view",14)
         c:label(X+284,350,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
         c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
