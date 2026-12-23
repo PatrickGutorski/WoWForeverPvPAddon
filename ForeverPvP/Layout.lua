@@ -172,6 +172,7 @@ local function scene()
 end
 
 local width,height=390,464
+local scaleY=270
 local function closePicker()
     L.picker:Hide()
     L.picking=nil
@@ -222,7 +223,7 @@ local function editValue(n)
     L.editKey=n
     field:ClearAllPoints()
     if n=="scale" then
-        field:SetPoint("TOPLEFT",301,-241)
+        field:SetPoint("TOPLEFT",301,-scaleY)
         L.originalText=string.format("%.0f",L.scale(L.selected,L.draft)*100)
     else
         field:SetPoint("TOPLEFT",46+(n-1)*136,-318)
@@ -324,7 +325,8 @@ local function controls()
         ui:label(x+33,191,79,34,panel.name,13,selected and "bg" or "text","CENTER")
         ui:hit(x,191,116,34,change(function() selectPanel(n) end))
     end
-    local y=241
+    ui:label(22,237,180,25,"SIZE & POSITION",11,"mint")
+    local y=scaleY
     if i==2 and not cfg.separateAnnouncements then
         L.scaleSlider:Hide()
         ui:label(22,y,344,30,"Inline calls share the HUD size and position.",13,"sub")
@@ -339,11 +341,9 @@ local function controls()
         ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
         ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
     end
-    ui:art("Strip",16,286,358,1,"track")
-    ui:label(22,289,180,25,"POSITION",11,"mint")
     if free(i) then
         local x,y=L.coordinates(L.frames[i])
-        ui:label(204,289,164,25,"Shift-click for ±10",11,"sub","RIGHT")
+        ui:label(204,237,164,25,"Shift-click for ±10",11,"sub","RIGHT")
         for n,axis in ipairs({"X","Y"}) do
             local left=16+(n-1)*136
             ui:card(left,318,130,32,"card")
@@ -360,7 +360,7 @@ local function controls()
                 end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
             end
         end
-        ui:button(288,318,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
+        ui:button(288,318,86,32,"Reset X/Y",change(function() cfg[p.x],cfg[p.y]=nil,nil end)).tip="Reset position"
     else
         ui:label(22,318,226,32,"Follows Battle HUD.",12,"sub")
         ui:button(252,318,122,32,"Select Battle",change(function() L.selected=1 end))
@@ -546,7 +546,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local slider=CreateFrame("Slider",nil,f)
     L.scaleSlider=slider
     slider:SetOrientation("HORIZONTAL")
-    slider:SetPoint("TOPLEFT",128,-241)
+    slider:SetPoint("TOPLEFT",128,-scaleY)
     slider:SetSize(162,30)
     slider:SetFrameLevel(f:GetFrameLevel()+4)
     slider:SetMinMaxValues(minScale,maxScale)

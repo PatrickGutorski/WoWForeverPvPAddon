@@ -74,13 +74,13 @@ Threat Tracker shows nearby enemies when detected. Instance contacts stay out of
 
 ### Edit HUD
 
-Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Click a sample or choose a tab to select the panel to arrange.
+Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Click a sample or choose a tab, then adjust the selected panel under **Size & Position**.
 
 - **Battle** shows the main panel. Drag the bottom-right corner of a sample to resize it. The slider and percentage update as you drag. You can also drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size on the selected panel only. Save keeps it.
 - **Alerts** uses the HUD scale when inline. Choose **Separate** in **Settings → Battle Alerts → Panel** to set its own size.
 - **Threats** has its own scale even when attached. It shows the outside-battle HUD and nearby players. In **Settings → Threat Tracker → Panel**, choose **Attached** to follow the HUD or **Separate** to move the list independently. Attached panels keep their last independent position.
 
-Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. **Reset** restores only the selected panel’s position. Hidden panels appear dimmed so you can still arrange them.
+Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. **Reset X/Y** restores the selected panel’s position and keeps its scale. Hidden panels appear dimmed so you can still arrange them.
 
 **Show grid** and **Snap all panels** apply across Battle, Alerts and Threats. **Off** lets you drag freely. **Grid** aligns the panel’s top center to the nearest grid intersection and shows the grid. **Panels** aligns edges and centers within 10 UI units of a nearby separate panel. You can show or hide the grid independently. Save remembers both choices for future editing sessions. A mint outline shows where the panel will land. Typed coordinates and the minus and plus buttons bypass snapping for fine adjustments.
 
