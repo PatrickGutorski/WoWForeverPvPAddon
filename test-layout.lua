@@ -1,9 +1,9 @@
 local P,cmd=...
 local L,cfg=P.layout,P.cfg
 local hud,calls,enemies=unpack(L.frames)
-local function has(frame,text)
+local function has(frame,text,rgb)
     for _,label in ipairs(frame.ui.pools.text) do
-        if label.visible and label.text==text then return true end
+        if label.visible and label.text==text and (not rgb or label.rgb==rgb) then return true end
     end
     return false
 end
@@ -86,7 +86,7 @@ P.render()
 hud.scripts.OnDragStop()
 assert(L.draft.x==200 and L.draft.y==200 and not cfg.x)
 press("Alerts")
-assert(has(hud,"Battle Alerts") and has(hud,"3 Incoming") and not calls:IsShown())
+assert(has(hud,"Battle Alerts","ffffff") and has(hud,"3 Incoming") and not calls:IsShown())
 assert(not has(L.window,"Drag during play"))
 press("Cancel")
 open("Reputation bar")
@@ -108,7 +108,7 @@ assert(L.draft.callX==200 and L.draft.callY==200 and not cfg.callX)
 press("Threats")
 local w=P.world
 local pending,alert=w.pending,w.alert
-assert(not calls:IsShown() and has(enemies,"Threat Tracker") and has(enemies,"Bloodrage"))
+assert(not calls:IsShown() and has(enemies,"Threat Tracker","ffffff") and has(enemies,"Bloodrage"))
 assert(has(enemies,"Vanish") and has(enemies,"15s") and has(enemies,"Vanish   •   Shadowfang"))
 assert(not has(enemies,"72%"))
 enemies.scripts.OnDragStart()

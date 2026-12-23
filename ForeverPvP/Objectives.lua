@@ -1213,7 +1213,7 @@ function O.announcementHeader(c,y,compact)
     local muted=P.announcementsMuted()
     c:icon(P.UI.panelIcons[2],x,y+(height-14)/2,14,muted and "dim" or "mint")
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
-    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Battle Alerts",12,"sub")
+    c:label(compact and 26 or 40,y,compact and O.announcementWidth-32 or O.hudWidth-56,height,"Battle Alerts",12,"white")
     if not c.readOnly then
         c:hit(x-5,y,24,height,function()
             P.toggleAnnouncementAudio()
