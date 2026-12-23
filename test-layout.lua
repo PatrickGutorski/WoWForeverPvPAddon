@@ -52,7 +52,7 @@ for _,icon in ipairs({"BattleHUD","BattleAlerts","ThreatTracker"}) do
         assert(found,"Missing panel icon "..icon)
     end
 end
-press("Grid")
+press("Show grid")
 assert(L.grid:IsShown())
 assert(not has(L.window,"Reputation") and not has(L.window,"Visibility"))
 for _,size in ipairs({1.2,.8,1}) do
@@ -197,8 +197,8 @@ end
 P.nav[12].action()
 open("Separate")
 open("Edit Battle Alerts")
-press("Snap to grid")
-press("Snap to panels")
+press("Grid")
+press("Panels")
 for _,scale in ipairs({1,1.2,.8,1.13}) do
     L.draft.scale=scale
     L.draft.x,L.draft.y=-137,217
@@ -219,21 +219,33 @@ for _,scale in ipairs({1,1.2,.8,1.13}) do
     drop(174,162)
     assert(math.abs(L.draft.callX-171.25)<.001 and math.abs(L.draft.callY-162.75)<.001)
     L.draft.hudScale=nil
-    press("Snap to grid")
+    press("Grid")
     assert(L.draft.snapGrid and not L.draft.snapPanels)
     drop(301,-71)
     assert(math.abs(L.draft.callX*scale/32-math.floor(301*scale/32+.5))<.001)
-    press("Snap to panels")
+    press("Panels")
     assert(math.abs(L.draft.callY*scale/32-math.floor(-71*scale/32+.5))<.001)
 end
 press("Cancel")
-assert(not cfg.snapGrid and not cfg.snapPanels)
+assert(not cfg.snapGrid and not cfg.snapPanels and not cfg.showGrid)
 cmd("edit")
-press("Snap to panels")
+press("Grid")
+for _,tab in ipairs({"Alerts","Threats","Battle"}) do
+    press(tab)
+    assert(L.grid:IsShown() and L.draft.snapGrid and not L.draft.snapPanels)
+end
+press("Show grid")
 press("Save")
 cmd("edit")
-assert(L.draft.snapPanels and not L.draft.snapGrid)
-press("Snap to panels")
+assert(not L.grid:IsShown() and L.draft.snapGrid)
+press("Show grid")
+press("Panels")
+press("Save")
+cmd("edit")
+assert(L.grid:IsShown() and L.draft.snapPanels and not L.draft.snapGrid)
+press("Off")
+assert(L.grid:IsShown() and not L.draft.snapGrid and not L.draft.snapPanels)
+press("Show grid")
 press("Save")
 cfg.snapGrid,cfg.snapPanels=true,true
 cmd("edit")
@@ -258,7 +270,7 @@ press("Save")
 assert(cfg.x==-123 and cfg.y==101 and not cfg.snapGrid)
 cmd("edit")
 press("Reset")
-press("Snap to panels")
+press("Off")
 press("Save")
 cfg.visibility={raid={[1]=false,[3]=true}}
 P.nav[11].action()

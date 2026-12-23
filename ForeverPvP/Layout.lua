@@ -43,7 +43,7 @@ end
 
 -- Samples read the saved panel preferences, but Save only writes layout keys.
 local gridStep=32
-local keys={"snapGrid","snapPanels","hudScale","callScale","worldScale","x","y",
+local keys={"showGrid","snapGrid","snapPanels","hudScale","callScale","worldScale","x","y",
     "callX","callY","worldX","worldY"}
 local panels={
     {name="Battle",scale="hudScale",x="x",y="y"},
@@ -130,6 +130,9 @@ local function drawGrid()
     ui:art("Strip",w/2,0,1,h,"mint",1,.6)
     ui:art("Strip",0,h/2,w,1,"mint",1,.6)
     ui:finish()
+end
+local function updateGrid(cfg)
+    if cfg.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
 end
 local function drawSample(i,visible)
     local f,cfg=L.frames[i],L.draft
@@ -219,10 +222,10 @@ local function editValue(n)
     L.editKey=n
     field:ClearAllPoints()
     if n=="scale" then
-        field:SetPoint("TOPLEFT",301,-197)
+        field:SetPoint("TOPLEFT",301,-241)
         L.originalText=string.format("%.0f",L.scale(L.selected,L.draft)*100)
     else
-        field:SetPoint("TOPLEFT",46+(n-1)*136,-274)
+        field:SetPoint("TOPLEFT",46+(n-1)*136,-318)
         L.originalText=string.format("%.0f",n==1 and x or y)
     end
     field:SetText(L.originalText)
@@ -279,20 +282,36 @@ local function controls()
     end
     ui:icon("Settings",18,15,18,"mint")
     ui:label(45,6,190,36,"Edit HUD",18)
+    -- Editor-wide controls stay above the sample and panel selector.
+    ui:label(242,6,82,36,"Show grid",13,cfg.showGrid and "text" or "sub","RIGHT")
+    ui:card(336,15,34,18,cfg.showGrid and "mint" or "track",-3)
+    ui:card(cfg.showGrid and 354 or 339,18,13,12,cfg.showGrid and "bg" or "sub",-2)
+    ui:hit(240,6,134,36,change(function()
+        cfg.showGrid=not cfg.showGrid
+        updateGrid(cfg)
+    end))
+    ui:label(18,47,122,32,"Snap all panels",13,"sub")
+    local active=cfg.snapGrid and 2 or cfg.snapPanels and 3 or 1
+    for n,name in ipairs({"Off","Grid","Panels"}) do
+        ui:button(144+(n-1)*78,47,74,32,name,change(function()
+            cfg.snapGrid,cfg.snapPanels=n==2,n==3
+            if cfg.snapGrid then cfg.showGrid=true; updateGrid(cfg) end
+        end),active==n)
+    end
     local scene=L.match and O.scene(L.match.map) or "Watch"
-    ui:art(scene,0,47,width,88,"white",-7)
-    ui:art("Strip",0,47,width,88,"bg",-6,.70)
-    ui:label(16,51,190,25,i==3 and "SAMPLE" or "SAMPLE MAP",11,"mint")
-    if i~=3 then ui:label(212,51,162,25,"SAMPLE STATE",11,"mint") end
+    ui:art(scene,0,91,width,88,"white",-7)
+    ui:art("Strip",0,91,width,88,"bg",-6,.70)
+    ui:label(16,95,190,25,i==3 and "SAMPLE" or "SAMPLE MAP",11,"mint")
+    if i~=3 then ui:label(212,95,162,25,"SAMPLE STATE",11,"mint") end
     local function picker(key,x,w,value)
-        ui:card(x,80,w,36,"raised")
-        ui:label(x+10,80,w-36,36,value,13)
-        ui:icon("Right",x+w-22,92,12,"mint"):SetTexCoord(0,1,1,1,0,0,1,0)
-        ui:hit(x,80,w,36,function() openPicker(key) end,key)
+        ui:card(x,124,w,36,"raised")
+        ui:label(x+10,124,w-36,36,value,13)
+        ui:icon("Right",x+w-22,136,12,"mint"):SetTexCoord(0,1,1,1,0,0,1,0)
+        ui:hit(x,124,w,36,function() openPicker(key) end,key)
     end
     if i==3 then
-        ui:card(16,80,358,36,"card")
-        ui:label(27,80,336,36,"Open world   •   Threats",13)
+        ui:card(16,124,358,36,"card")
+        ui:label(27,124,336,36,"Open world   •   Threats",13)
     else
         picker("Map",16,188,maps[L.map][2])
         picker("State",212,162,L.state)
@@ -300,19 +319,12 @@ local function controls()
     for n,panel in ipairs(panels) do
         local x=16+(n-1)*121
         local selected=n==i
-        ui:card(x,147,116,34,selected and "mint" or "raised")
-        ui:icon(P.UI.panelIcons[n],x+13,157,14,selected and "bg" or "sub")
-        ui:label(x+33,147,79,34,panel.name,13,selected and "bg" or "text","CENTER")
-        ui:hit(x,147,116,34,change(function() selectPanel(n) end))
+        ui:card(x,191,116,34,selected and "mint" or "raised")
+        ui:icon(P.UI.panelIcons[n],x+13,201,14,selected and "bg" or "sub")
+        ui:label(x+33,191,79,34,panel.name,13,selected and "bg" or "text","CENTER")
+        ui:hit(x,191,116,34,change(function() selectPanel(n) end))
     end
-    local function switch(x,y,w,h,title,on,fn)
-        ui:label(x+6,y,w-49,h,title,w<180 and 12 or 13,on and "text" or "sub")
-        local left,top=x+w-39,y+(h-18)/2
-        ui:card(left,top,34,18,on and "mint" or "track",-3)
-        ui:card(left+(on and 18 or 3),top+3,13,12,on and "bg" or "sub",-2)
-        ui:hit(x,y,w,h,change(fn))
-    end
-    local y=197
+    local y=241
     if i==2 and not cfg.separateAnnouncements then
         L.scaleSlider:Hide()
         ui:label(22,y,344,30,"Inline calls share the HUD size and position.",13,"sub")
@@ -327,44 +339,32 @@ local function controls()
         ui:label(301,y,70,30,percent.."%",13,"mint","CENTER")
         ui:hit(301,y,70,30,function() editValue("scale") end,"Edit scale (50–200%)")
     end
-    ui:art("Strip",16,242,358,1,"track")
-    ui:label(22,245,180,25,"POSITION",11,"mint")
+    ui:art("Strip",16,286,358,1,"track")
+    ui:label(22,289,180,25,"POSITION",11,"mint")
     if free(i) then
         local x,y=L.coordinates(L.frames[i])
-        ui:label(204,245,164,25,"Shift-click for ±10",11,"sub","RIGHT")
+        ui:label(204,289,164,25,"Shift-click for ±10",11,"sub","RIGHT")
         for n,axis in ipairs({"X","Y"}) do
             local left=16+(n-1)*136
-            ui:card(left,274,130,32,"card")
-            ui:label(left+30,274,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
-            ui:hit(left+30,274,70,32,function() editValue(n) end,"Edit "..axis)
+            ui:card(left,318,130,32,"card")
+            ui:label(left+30,318,70,32,string.format("%s  %.0f",axis,n==1 and x or y),12,"text","CENTER")
+            ui:hit(left+30,318,70,32,function() editValue(n) end,"Edit "..axis)
             for _,d in ipairs({-1,1}) do
                 local bx=left+(d==1 and 100 or 0)
-                ui:card(bx,274,30,32,"raised")
-                ui:icon(d==1 and "Plus" or "Minus",bx+9,284,12,"mint")
-                ui:hit(bx,274,30,32,change(function()
+                ui:card(bx,318,30,32,"raised")
+                ui:icon(d==1 and "Plus" or "Minus",bx+9,328,12,"mint")
+                ui:hit(bx,318,30,32,change(function()
                     local x,y=L.coordinates(L.frames[i])
                     local delta=d*(P.read(IsShiftKeyDown) and 10 or 1)
                     cfg[p.x],cfg[p.y]=x+(n==1 and delta or 0),y+(n==2 and delta or 0)
                 end),n==1 and (d==1 and "Right" or "Left") or (d==1 and "Up" or "Down"))
             end
         end
-        ui:button(288,274,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
+        ui:button(288,318,86,32,"Reset",change(function() cfg[p.x],cfg[p.y]=nil,nil end))
     else
-        ui:label(22,274,226,32,"Follows Battle HUD.",12,"sub")
-        ui:button(252,274,122,32,"Select Battle",change(function() L.selected=1 end))
+        ui:label(22,318,226,32,"Follows Battle HUD.",12,"sub")
+        ui:button(252,318,122,32,"Select Battle",change(function() L.selected=1 end))
     end
-    switch(16,316,80,34,"Grid",L.showGrid,function()
-        L.showGrid=not L.showGrid
-        if L.showGrid then drawGrid(); L.grid:Show() else L.grid:Hide() end
-    end)
-    switch(96,316,130,34,"Snap to grid",cfg.snapGrid,function()
-        cfg.snapGrid=not cfg.snapGrid
-        if cfg.snapGrid then cfg.snapPanels=false; L.showGrid=true; drawGrid(); L.grid:Show() end
-    end)
-    switch(226,316,148,34,"Snap to panels",cfg.snapPanels,function()
-        cfg.snapPanels=not cfg.snapPanels
-        if cfg.snapPanels then cfg.snapGrid=false end
-    end)
     ui:art("Strip",16,368,358,1,"track")
     local hint=free(i) and "Drag a panel to move it or its corner to resize."
         or (i==2 and "Choose Separate in Settings → Battle Alerts." or "Choose Separate in Settings → Threat Tracker.")
@@ -546,7 +546,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     local slider=CreateFrame("Slider",nil,f)
     L.scaleSlider=slider
     slider:SetOrientation("HORIZONTAL")
-    slider:SetPoint("TOPLEFT",128,-197)
+    slider:SetPoint("TOPLEFT",128,-241)
     slider:SetSize(162,30)
     slider:SetFrameLevel(f:GetFrameLevel()+4)
     slider:SetMinMaxValues(minScale,maxScale)
@@ -594,7 +594,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     f:RegisterEvent("PLAYER_REGEN_DISABLED")
     f:SetScript("OnEvent",function() if L.draft then L.close(false,true) end end)
     L.picker=CreateFrame("Frame",nil,f)
-    L.picker:SetPoint("TOPLEFT",16,-118)
+    L.picker:SetPoint("TOPLEFT",16,-162)
     L.picker:SetFrameLevel(f:GetFrameLevel()+10)
     L.picker:EnableMouse(true)
     L.picker.ui=P.UI.canvas(L.picker,true)
@@ -653,7 +653,8 @@ function L.open(i)
     L.window:ClearAllPoints()
     L.window:SetPoint("CENTER",UIParent,"CENTER",0,0)
     L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/height,(UIParent:GetWidth()-16)/width))
-    if L.showGrid or L.draft.snapGrid then L.showGrid=true; drawGrid(); L.grid:Show() end
+    if L.draft.showGrid==nil then L.draft.showGrid=not not L.draft.snapGrid end
+    updateGrid(L.draft)
     L.window:Show()
     L.refresh()
 end
