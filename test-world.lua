@@ -338,6 +338,20 @@ assert(not W.pinned and b:GetAttribute("macrotext1")=="/targetexact Frostbite")
 P.cfg.worldClick=false
 W.draw()
 assert(not b:IsShown() and healthReads==0)
+do
+    local enemy=W.near["Player-2"]
+    local oldLevel=enemy.level
+    enemy.level=UnitLevel("player")+3
+    W.draw()
+    assert(label(tostring(enemy.level)).rgb=="ff8995" and not label("Ganking"))
+    local found=false
+    local tip={SetText=function() end,AddLine=function(_,line) if line=="Ganking" then found=true end end}
+    for _,hit in ipairs(W.panel.ui.pools.hits) do
+        if hit.visible and hit.y==label("Frostbite").y then hit.tip(tip) end
+    end
+    assert(found)
+    enemy.level=oldLevel
+end
 P.cfg.worldClick=true
 local cvar="0"
 C_CVar={GetCVar=function() return cvar end,SetCVar=function(k,v) assert(k=="nameplateShowEnemies"); cvar=v end}

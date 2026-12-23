@@ -109,7 +109,18 @@ press("Threats")
 local w=P.world
 local pending,alert=w.pending,w.alert
 assert(not calls:IsShown() and has(enemies,"Threat Tracker","ffffff") and has(enemies,"Bloodrage"))
-assert(has(enemies,"Vanish") and has(enemies,"15s") and has(enemies,"Vanish   •   Shadowfang"))
+assert(not has(enemies,"Vanish") and has(enemies,"15s","b8a6ff") and has(enemies,"Vanish   •   Shadowfang"))
+assert(has(enemies,"?11s","b8a6ff") and has(enemies,"Targets you","ff8995"))
+assert(not has(enemies,"Corpse camping") and not has(enemies,"Ganking"))
+assert(has(enemies,"60","ffffff") and has(enemies,"58","ffffff"))
+do
+    local labels={}
+    for _,l in ipairs(enemies.ui.pools.text) do if l.visible then labels[l.text]=l end end
+    assert(labels.Shadowfang.y-labels.Frostbite.y==28 and labels.Frostbite.y-labels.Bloodrage.y==28)
+    assert(labels.Shadowfang.y==labels["15s"].y and labels.Nightleaf.y==labels["?11s"].y)
+    assert(labels.Shadowfang.textColor[4]>labels.Ironhide.textColor[4])
+    assert(labels.Ironhide.textColor[4]>labels.Nightleaf.textColor[4])
+end
 assert(not has(enemies,"72%"))
 enemies.scripts.OnDragStart()
 assert(not L.moving and not has(L.window,"Reset X/Y"))

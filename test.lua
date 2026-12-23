@@ -15,7 +15,8 @@ widget.CreateFontString=widget.CreateTexture
 function widget:SetScript(k,v) self.scripts[k]=v; if k=="OnEvent" and not _G.event then _G.event=function(...) v(self,...) end end end
 local buttons={}
 function widget:SetText(t) self.text=t; buttons[t]=self end
-function widget:SetTextColor(r,g,b) self.rgb=string.format("%02x%02x%02x",r*255,g*255,b*255) end
+function widget:GetTextColor() return unpack(self.textColor) end
+function widget:SetTextColor(r,g,b,a) self.textColor={r,g,b,a or 1}; self.rgb=string.format("%02x%02x%02x",r*255,g*255,b*255) end
 function widget:GetText() return self.text end
 function widget:GetStringWidth() return #self.text*7 end
 function widget:SetJustifyH(align) self.align=align end

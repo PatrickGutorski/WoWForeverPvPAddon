@@ -132,7 +132,8 @@ local function menu(e)
     ui:finish()
     f:Show()
 end
-local abilities={Stealth=1784,Vanish=1856,Prowl=5215,Shadowmeld=20580}
+local abilities={Stealth=1784,Vanish=1856,Prowl=5215,Shadowmeld=20580,
+    ["Possible stealth"]=1784,["Possible prowl"]=5215}
 local function tooltip(tip,e,clickable)
     details(tip,e)
     local count,last=0,nil
@@ -222,43 +223,41 @@ local function enemyHeader(ui,w,count)
     return 32
 end
 
-local function row(ui,e,y,w,preview,fixed,active,assignedName)
-    local fresh=active and time()==e.at
-    local warning=active and e.warning
-    local reason=e.reason
-    local h=fixed or 28+(reason and 18 or 0)+(warning and 18 or 0)
+-- Keep target buttons and names in the same position as warnings come and go.
+local function row(ui,e,y,w,preview,active,assignedName)
+    local now,h=time(),26
+    local age=math.max(0,now-e.at)
     local selected=preview and e.selected or e.guid and e.guid==W.units.target
-    if selected then ui:card(6,y,w-12,h,"active") end
-    local accent=not selected and (warning and "violet" or reason and "red")
-    if accent then ui:art("Strip",6,y+3,2,h-6,accent) end
-    ui:art("Strip",12,y+h,w-24,1,"track",-2,.7)
+    if selected then ui:card(6,y,w-12,h,"active")
+    elseif e.reason then ui:art("Strip",6,y+3,2,h-6,"red") end
+    ui:art("Strip",12,y+h,w-24,1,"track",-2,.35)
     local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class]
     if coords then
         local icon=ui:art("Strip",14,y+5,16,16,"white")
         icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
         icon:SetTexCoord(unpack(coords))
     else ui:icon("Battle",14,y+5,16,"sub") end
-    ui:label(40,y,170,25,assignedName or e.name,13,(fresh or warning) and color(e) or "dim")
-    if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
-    elseif fresh and e.targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
-    local diff=(e.level or 0)-(P.read(UnitLevel,"player") or 0)
-    ui:label(w-60,y,42,25,level(e),12,diff>2 and "red" or diff< -3 and "dim" or "gold","RIGHT")
-    local dy=25
-    if warning and dy+18>h then
-        ui:art("Strip",w-8,y,3,h,"violet")
-    elseif warning then
-        local spell=abilities[warning]
-        local texture=spell and P.read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spell)
-        if texture then
-            local icon=ui:art("Strip",16,y+dy,15,15,"white")
-            icon:SetTexture(texture)
-            icon:SetTexCoord(.07,.93,.07,.93)
-        end
-        ui:label(40,y+dy,w-100,18,warning,12,"violet")
-        ui:label(w-56,y+dy,38,18,(15-time()+e.warned).."s",11,"violet","RIGHT")
-        dy=dy+18
+    local name=ui:label(40,y,170,25,assignedName or e.name,13,color(e))
+    if age>0 or not active then
+        local r,g,b=name:GetTextColor()
+        name:SetTextColor(r,g,b,active and math.max(.5,1-age/28) or .5)
     end
-    if reason and dy+18<=h then ui:label(40,y+dy,w-56,18,reason,12,"red") end
+    if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
+    elseif age==0 and e.targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
+    local playerLevel=P.read(UnitLevel,"player")
+    local danger=playerLevel and playerLevel>0 and e.level and e.level>playerLevel+2
+    ui:label(w-36,y,26,25,level(e),12,danger and "red" or "white","RIGHT")
+    if active and e.warning and now-e.warned<15 then
+        local spell=abilities[e.warning]
+        local texture=spell and P.read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spell)
+        local x=w-85
+        ui:art("Strip",x,y+4,18,18,"violet")
+        local icon=ui:art("Strip",x+1,y+5,16,16,"violet",2)
+        icon:SetTexture(texture or "Interface\\Icons\\Ability_Stealth")
+        icon:SetTexCoord(.07,.93,.07,.93)
+        local prefix=e.possible and "?" or ""
+        ui:label(x+19,y,30,25,prefix..(15-now+e.warned).."s",11,"violet","CENTER")
+    end
     if not preview then
         ui:hit(6,y,w-12,h,function(btn) if btn=="RightButton" then menu(e) end end,
             function(tip) tooltip(tip,e,false) end)
@@ -288,7 +287,7 @@ function W.drawSample(ui,cfg)
     if P.cfg.stealth==false then rows[1].warning=nil end
     if cfg.onlyKos then rows[3]=nil end
     if P.cfg.stealth~=false and P.cfg.infer~=false then
-        rows[#rows+1]={name="Nightleaf",class="DRUID",level=60,warning="Possible prowl",warned=now-4,at=now-4}
+        rows[#rows+1]={name="Nightleaf",class="DRUID",level=60,warning="Possible prowl",possible=true,warned=now-4,at=now-4}
     end
     if not cfg.onlyKos then
         for _,name in ipairs({"Ironhide","Sunfire","Farsight","Rime","Ashen","Oakheart","Starfall"}) do
@@ -296,7 +295,7 @@ function W.drawSample(ui,cfg)
         end
     end
     local y,limit=enemyHeader(ui,w,#rows),math.min(#rows,cfg.worldRows or 8)
-    for i=1,limit do y=y+row(ui,rows[i],y,w,true,nil,true)+2 end
+    for i=1,limit do y=y+row(ui,rows[i],y,w,true,true)+2 end
     if #rows>limit then
         ui:label(12,y,w-24,24,"+"..(#rows-limit).." more enemies",12,"sub")
         y=y+24
@@ -346,7 +345,7 @@ function W.draw()
             local current=live[slot.enemy.guid]
             if current then slot.enemy=current end
             used[slot.enemy]=true
-            y=slot.y+row(ui,slot.enemy,slot.y,w,false,slot.height,current~=nil,slot.name)+2
+            y=slot.y+row(ui,slot.enemy,slot.y,w,false,current~=nil,slot.name)+2
         end
     end
     local drawn,extra=0,0
@@ -355,9 +354,9 @@ function W.draw()
     for _,e in ipairs(rows) do
         if not used[e] then
             if drawn<capacity then
-                local h=row(ui,e,y,w,false,nil,true)
+                local h=row(ui,e,y,w,false,true)
                 if canBind and e.at==now and e.name:match("^[%a\128-\255 '%-]+$") then
-                    slots[#slots+1]={enemy=e,y=y,height=h}
+                    slots[#slots+1]={enemy=e,y=y}
                 end
                 y=y+h+2
                 drawn=drawn+1

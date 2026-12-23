@@ -40,13 +40,13 @@ Choose **+ KoS** and one of eight reasons. Under **World PvP → Kill on Sight**
 
 Hover an encounter for its subzone, coordinates and fatal spell when available. The addon checks a delayed death recap twice if needed and rejects duplicate hits from an earlier death. A readable killing blow can identify an unseen opponent by GUID when the client supplies a name and a known opposing race.
 
-**Threat Tracker** checks enemy nameplates, target, focus and mouseover every second. It also checks visible party and raid targets every three seconds. The scanner runs independently of HUD redraws. A teal highlight marks your target. “Targets you” marks an enemy targeting you. Hover for guild, encounters and last encounter location.
+**Threat Tracker** checks enemy nameplates, target, focus and mouseover every second. It also checks visible party and raid targets every three seconds. The scanner runs independently of HUD redraws. A teal highlight marks your target. “Targets you” marks an enemy targeting you. A red strip marks other Kill on Sight players. Hover for the saved reason, guild, encounters and last encounter location. Class-colored names fade after contact. Levels are white unless the enemy is more than two levels above you, when they turn red.
 
 **Left-click a current name** to target that player with an exact-name macro. Right-click a row to manage KoS or view encounters. No action bar slot is needed. Combat locks previously assigned names and positions. Those rows can remain as last seen until combat ends. New contacts can appear during combat and become clickable after combat if still visible. A name match cannot reveal a hidden player or guarantee range.
 
 **Settings → Threat Tracker → Tracking** controls encounter logging and click targeting. When enemy nameplates are off, choose Enable outside combat for broader coverage. **Enemy alerts** controls warnings and three independent sounds. Choose **Panel** under Threat Tracker to set visibility, filters, placement and the row limit. Choose **Edit position** to arrange a sample. The sample stays visible until you finish editing, even when no enemies are nearby. Sample names cannot target anyone. A faded entry during play normally lasts up to 15 seconds after contact.
 
-Stealth warnings show an observed ability or a possible disappearance for 15 seconds. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
+A purple ability icon and countdown show stealth warnings for 15 seconds. A question mark before the countdown means the tracker inferred a possible disappearance. Hover for the ability name. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
 
 ## Session panel
 
