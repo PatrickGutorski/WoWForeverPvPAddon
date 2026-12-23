@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.101
+
+- Fixed missing battleground ranks. Player rows now show the scoreboard rank as a gold number without an icon.
+- Added average rank to both faction headers in Overview and Full roster. Averages exclude unavailable ranks and stay unchanged when filtering by class.
+- Enlarged and centered the Alliance and Horde crests.
+
 ## 0.3.100
 
 - Switch between a movable Overview and Full roster. Team composition remembers your view and class filter across matches and UI reloads.
