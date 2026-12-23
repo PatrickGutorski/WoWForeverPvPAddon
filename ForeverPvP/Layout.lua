@@ -92,6 +92,11 @@ local function sample(map,state,cfg)
     return m,m.result and 3 or state=="Small" and 1 or state=="Score" and 4 or 2
 end
 
+-- Dashboard samples are independent of the editor's draft and live match.
+function L.panelSample(state)
+    return sample(maps[1],state,{separateAnnouncements=true})
+end
+
 -- Dock records are replaced, never mutated, so Cancel preserves the saved layout.
 local defaultsDock={
     [2]={parent=1,side="Right",align="Start",offset=0,gap=4},
@@ -1036,9 +1041,7 @@ local function dragHandle(handle,index)
 end
 
 local function mover(f,i)
-    f.ui=P.UI.canvas(f,true)
-    f.ui.readOnly=true
-    f.ui.hit=function() end
+    f.ui=P.UI.sampleCanvas(f)
     f:SetFrameStrata("DIALOG")
     local border=CreateFrame("Frame",nil,f)
     border:SetAllPoints(f)

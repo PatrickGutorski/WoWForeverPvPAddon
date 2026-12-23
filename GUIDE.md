@@ -44,7 +44,7 @@ Hover an encounter for its subzone, coordinates and fatal spell when available. 
 
 **Left-click a current name** to target that player with an exact-name macro. Right-click a row to manage KoS or view encounters. No action bar slot is needed. Combat locks previously assigned names and positions. Those rows can remain as last seen until combat ends. New contacts can appear during combat and become clickable after combat if still visible. A name match cannot reveal a hidden player or guarantee range.
 
-**Settings → Threat Tracker → Tracking** controls encounter logging and click targeting. When enemy nameplates are off, choose Enable outside combat for broader coverage. **Enemy alerts** controls warnings and three independent sounds. Choose **Panel** under Threat Tracker to set visibility, filters and the row limit. Choose **Edit HUD** to arrange a sample. The sample stays visible until you finish editing, even when no enemies are nearby. Sample names cannot target anyone. A faded entry during play normally lasts up to 15 seconds after contact.
+**Settings → Threat Tracker → Tracking** controls encounter logging and click targeting. When enemy nameplates are off, choose Enable outside combat for broader coverage. Use **Warnings** for stealth detection and **Sounds** for the three independent sound alerts. Choose **Panel** to set filters and the row limit. Switch the sample between **Nearby** and **Empty** to check how the tracker looks with and without enemies. Choose **Edit HUD** to arrange a sample. The sample stays visible until you finish editing, even when no enemies are nearby. Sample names cannot target anyone. A faded entry during play normally lasts up to 15 seconds after contact.
 
 A purple ability icon and countdown show stealth warnings for 15 seconds. A question mark before the countdown means the tracker inferred a possible disappearance. Hover for the ability name. The countdown measures warning time. It does not reveal invisible players or tell you whether stealth is still active. Possible warnings require a recent close-range check on a rogue or druid and can be disabled. Stealth warnings also appear in KoS-only mode. Sounds default to off.
 
@@ -54,11 +54,13 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 ## Controls
 
-Click the helmet on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Only the selected category expands in the sidebar. Battle Alerts and Threat Tracker remember the last section you opened until you reload the UI. **Tools** puts match export, session reset and diagnostics on one page. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
+Click the helmet on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Battle Alerts and Threat Tracker show tabs below the sample and remember the last tab you opened until you reload the UI. **Tools** puts match export, session reset and diagnostics on one page. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
 ### Panel visibility
 
-Under **Settings**, choose **Battle HUD**, **Battle Alerts → Panel** or **Threat Tracker → Panel**. Each page has an enable switch and five area switches. The current area is marked. Changes apply immediately across characters. Disabling a panel preserves its area choices.
+Under **Settings**, choose **Battle HUD**, **Battle Alerts** or **Threat Tracker**. Each page has an enable switch in the header and five area checkboxes on the right. The current area is marked. Changes apply immediately across characters. Disabling a panel preserves its area choices.
+
+The sample on the left uses simulated data. Try **Small**, **Score** or **Objectives** without changing your saved battleground view. To remember a view, switch to it during a battle. Use **Edit HUD** in the sidebar to move or resize panels.
 
 | Area | Battle HUD | Battle Alerts | Threat Tracker |
 |---|---|---|---|
@@ -110,7 +112,7 @@ Objective timers appear in gold beside the name, with a thin progress bar undern
 
 In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name.
 
-**Settings → Battle Alerts → Ping sounds** lets you enable a short ping for player calls, game objective updates or both. Both switches default to off. Adjust **Ping volume** in 25% steps and select **Play ping** to check the sound. Pings use the Sound Effects channel.
+**Settings → Battle Alerts → Ping sounds** lets you enable a short ping for player calls, game objective updates or both. Both switches default to off. Adjust **Ping volume** in 25% steps and select **Play** to check the sound. Pings use the Sound Effects channel.
 
 **Battle Alerts** combines player calls with battleground countdowns, captures, assaults, flag changes and Alterac Valley Herald reports. Click the announcement icon to mute or unmute audio without hiding calls. A red X marks muted audio. Unmuting with both categories off enables pings for both. If volume is zero, unmuting restores it to 100%. Alerts appear newest first. In Objectives view, the feed sits below the estimate or the last objective. Each readable call stays visible for 5 seconds with its own countdown, even when several players call the same base. Hover for the original message. In **Inline** mode, the header and mute button stay visible after the last alert expires in Small, Score and Objectives views. Use **Settings → Battle Alerts → Panel** to turn the feed off. Change placement in **Edit HUD → Alerts**. It defaults to on. **Attached** and **Separate** keep the panel visible during active battles even when empty, including in Small and Score views. Calls stay in memory and never change ownership or capture times.
 
