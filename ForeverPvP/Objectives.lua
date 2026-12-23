@@ -1286,9 +1286,14 @@ function O.drawAnnouncements(c,m,y,compact)
     return y+(compact and 4 or 10)
 end
 
-local function inlineAnnouncements(c,m,y)
+-- Arathi's 12px guidance sits centered in a 22px row with 2px below it.
+-- Measure from the visible content so bars and text get the same clearance.
+local announcementGap=7
+local function inlineAnnouncements(c,m,y,bottom)
     if P.cfg.separateAnnouncements then return y end
-    return O.drawAnnouncements(c,m,y)
+    local top=bottom+announcementGap
+    local finish=O.drawAnnouncements(c,m,top)
+    return finish==top and y or finish
 end
 
 function O.draw(c,m,y,scoreOnly)
@@ -1300,10 +1305,14 @@ function O.draw(c,m,y,scoreOnly)
     if scoreOnly then return y end
     c:art("Strip",12,y+3,innerWidth,1,"track",-2,.85)
     y=y+11
-    if scene=="Frost" then return inlineAnnouncements(c,m,valley(c,m,y)) end
+    if scene=="Frost" then
+        y=valley(c,m,y)
+        return inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
+    end
     for i,n in ipairs(m.nodes) do
         y=nodeRow(c,m,n,y,symbol(scene,i),resource)
     end
+    local bottom=y-rowStep+barTop+2
     if resource then
         local result,seconds,reason,needed=O.forecast(m,a,b)
         local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
@@ -1327,6 +1336,7 @@ function O.draw(c,m,y,scoreOnly)
             end
         end
         c:hit(12,y+3,innerWidth,23,share,share and "Announce|n"..reason or reason or "A forecast needs both scores and enough information about the battle.")
+        bottom=y+3+23
         y=y+28
         if needed then
             local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
@@ -1335,14 +1345,16 @@ function O.draw(c,m,y,scoreOnly)
             local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
                 or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
             c:hit(12,y,innerWidth,22,share,"Announce|n"..tip)
+            bottom=y+(22+12)/2
             y=y+24
         end
     elseif scene=="Pines" and a and b and math.max(a,b)==2 then
         c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
         c:hit(12,y,innerWidth,20,function(btn) flagReport(m,btn) end,"Announce|nFlag score and captures needed")
+        bottom=y+(20+12)/2
         y=y+24
     end
-    return inlineAnnouncements(c,m,y)
+    return inlineAnnouncements(c,m,y,bottom)
 end
 
 -- Seed once, oldest first, so practice uses the normal countdown and expiry.

@@ -2070,6 +2070,18 @@ do
             click(nil,352+(j-1)*205,-153-(i-1)*31)
             assert(P.window:IsShown() and buttons["End preview"].visible)
             assert((announcementCount()==4)==(i==7 or i==8),map)
+            if i==8 then
+                local bottom,header
+                for _,l in ipairs(P.hud.ui.pools.text) do
+                    if l.visible and l.text=="Announcements" then header=l.y
+                    elseif l.visible and l.text=="Snowfall Graveyard" then bottom=l.y-l.height
+                    elseif l.visible and type(l.text)=="string" and
+                        (l.text:find("to win at this score") or l.text:find("Next capture wins")) then
+                        bottom=l.y-(l.height+l.font)/2
+                    end
+                end
+                assert(bottom and header and bottom-header==7,map)
+            end
             assert(P.preview.map==map and (not label or shown(label)),map.." "..tostring(label))
             local centered=false
             for _,t in ipairs(P.hud.ui.pools.tex) do
