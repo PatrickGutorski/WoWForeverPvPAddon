@@ -501,6 +501,7 @@ end
 -- Secure buttons are independent of the frequently redrawn HUD. Never
 -- anchor protected frames to it or change their attributes in combat.
 local slots,used={},0
+local reportLayer,reportButtons,reportCount=nil,{},0
 local function background(f,r,g,b)
     local t=f:CreateTexture(nil,"BACKGROUND")
     t:SetAllPoints()
@@ -665,9 +666,16 @@ end
 function O.callsActive()
     return slots[1] and slots[1].active
 end
-function O.beginCalls() used=0 end
+function O.beginCalls() used,reportCount=0,0 end
 function O.endCalls()
     if InCombatLockdown and InCombatLockdown() then return end
+    for i=reportCount+1,#reportButtons do
+        local b=reportButtons[i]
+        if b.buildReport then
+            b:Hide()
+            b.buildReport,b.tip=nil,nil
+        end
+    end
     for i=used+1,#slots do
         local s=slots[i]
         if s.active then s.attack.menu:Hide(); s.defense.menu:Hide(); s.toggle:Hide(); s.active=false; s.match=nil end
@@ -1031,15 +1039,61 @@ local function factionScore(c,x,y,side,value,progress)
     c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
     c:bar(x,y+24,width,3,progress,colors[side])
 end
-local function announce(m,button,message)
-    if button~="LeftButton" or not message or m.ended or m.result then return end
-    if m~=P.d.live then return end
-    local send=(C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    if send then
-        local ok,result=pcall(send,message,"INSTANCE_CHAT")
-        if ok and result~=false then return end
+-- Dynamic reports use the same /i action as the wheel. Build the message
+-- at click time so a timer never posts the value from the previous redraw.
+local function makeReportButton()
+    if not reportLayer then
+        reportLayer=CreateFrame("Frame",nil,UIParent,"SecureHandlerStateTemplate")
+        reportLayer:SetAllPoints(UIParent)
+        reportLayer:SetFrameStrata("MEDIUM")
+        reportLayer:SetFrameLevel(70)
+        -- Protected macros cannot be updated in combat. Expose the draft
+        -- click underneath instead of leaving a stale timer over the HUD.
+        RegisterStateDriver(reportLayer,"visibility","[combat] hide; show")
     end
-    deliver(m,{message=message})
+    local b=CreateFrame("Button",nil,reportLayer,"SecureActionButtonTemplate")
+    P.UI.highlight(b)
+    b:RegisterForClicks("LeftButtonDown","LeftButtonUp")
+    b:SetScript("PreClick",function(self,button)
+        if InCombatLockdown() then return end
+        local text=button=="LeftButton" and self.buildReport and self.buildReport()
+        self:SetAttribute("type1",text and "macro" or nil)
+        self:SetAttribute("macrotext1",text and "/i "..text or nil)
+    end)
+    b:SetScript("PostClick",function(self)
+        if InCombatLockdown() then return end
+        self:SetAttribute("type1",nil)
+        self:SetAttribute("macrotext1",nil)
+    end)
+    return b
+end
+local function reportHit(c,m,x,y,w,h,build,tip)
+    if c.readOnly then return end
+    if not build then return c:hit(x,y,w,h,nil,tip) end
+    local function current()
+        if m==P.d.live and not m.ended and not m.result then return build(m) end
+    end
+    c:hit(x,y,w,h,function(button)
+        local text=button=="LeftButton" and current()
+        if text then deliver(m,{message=text}) end
+    end,tip.."|nPress Enter to send a chat draft.")
+    if not RegisterStateDriver or InCombatLockdown() or m~=P.d.live then return end
+    local hud=P.hud
+    local left,top=hud:GetLeft(),hud:GetTop()
+    if not left or not top then return end
+    reportCount=reportCount+1
+    local b=reportButtons[reportCount] or makeReportButton()
+    reportButtons[reportCount]=b
+    b.buildReport,b.tip=current,tip
+    local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    if b.reportX~=left+x or b.reportY~=top-y or b.reportScale~=scale then
+        b.reportX,b.reportY,b.reportScale=left+x,top-y,scale
+        b:SetScale(scale)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left+x,top-y)
+    end
+    b:SetSize(w,h)
+    b:Show()
 end
 local function objectiveHit(c,m,n,x,y,width,tip,height)
     if c.readOnly then return end
@@ -1047,27 +1101,27 @@ local function objectiveHit(c,m,n,x,y,width,tip,height)
     if not n.ends or n.ends<=time() or m.ended or m.result then
         return c:hit(x,y,width,height or buttonSize,nil,tip)
     end
-    c:hit(x,y,width,height or buttonSize,function(button)
+    reportHit(c,m,x,y,width,height or buttonSize,function()
         if n.state~=state or not n.ends then return end
         local remaining=n.ends-time()
         if remaining<=0 then return end
         local side=state=="Contested" and n.side and (" by "..n.side) or ""
-        announce(m,button,n.name.." "..state:lower()..side.." - "..clock(remaining).." remaining")
+        return n.name.." "..state:lower()..side.." - "..clock(remaining).." remaining"
     end,"Announce")
 end
-local function fortReport(m,button)
-    announce(m,button,"Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers")
+local function fortReport(m)
+    return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"
 end
 local function currentScores(m)
     if not m.bars then return end
     local a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
     return tonumber(a),tonumber(b)
 end
-local function flagReport(m,button)
+local function flagScore(m)
     local a,b=currentScores(m)
     if not a or not b or a>=3 or b>=3 then return end
     local need=3-((m.team or P.team)==1 and a or b)
-    announce(m,button,"Alliance "..a.." - Horde "..b..". We need "..need..(need==1 and " capture" or " captures").." to win.")
+    return "Alliance "..a.." - Horde "..b..". We need "..need..(need==1 and " capture" or " captures").." to win."
 end
 local function scoreHeader(c,m,scene,y,a,b)
     local left,right=A,H
@@ -1079,7 +1133,7 @@ local function scoreHeader(c,m,scene,y,a,b)
         if scene=="Frost" then
             local count,progress=remainingForts(m,side)
             factionScore(c,x,y,side,count=="—" and count or count.."/4",progress)
-            c:hit(x,y,columnWidth,28,function(btn) fortReport(m,btn) end,"Announce|n"..side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
+            reportHit(c,m,x,y,columnWidth,28,fortReport,"Announce|n"..side..(col==1 and " • You" or " • Enemy").."|nFortifications remaining. + means some are unknown.")
             for j=1,4 do
                 local index=homeRows[side][j]
                 local node=m.nodes[index]
@@ -1092,7 +1146,7 @@ local function scoreHeader(c,m,scene,y,a,b)
         elseif scene=="Pines" then
             factionScore(c,x,y,side,points and points.."/3",points and points/3 or 0)
             if a and b and a<3 and b<3 then
-                c:hit(x,y,columnWidth,28,function(btn) flagReport(m,btn) end,"Announce|nFlag score and captures needed")
+                reportHit(c,m,x,y,columnWidth,28,flagScore,"Announce|nFlag score and captures needed")
             end
             for i=1,3 do
                 local pos=x+(i-1)*26
@@ -1155,7 +1209,7 @@ function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
     c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
-    c:hit(10,27,125,19,function(btn) fortReport(m,btn) end,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
+    reportHit(c,m,10,27,125,19,fortReport,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
 local function avRow(c,m,index,x,y,w)
@@ -1316,7 +1370,7 @@ function O.draw(c,m,y,scoreOnly)
         c:label(125,y+3,223,23,text,13,tint,"RIGHT")
         local share
         if result and not c.readOnly then
-            share=function(button)
+            share=function()
                 local outcome,eta,_,target=O.forecast(m,currentScores(m))
                 if not outcome then return end
                 local message="Estimated "..clock(eta).." left ("..outcome..")."
@@ -1324,10 +1378,10 @@ function O.draw(c,m,y,scoreOnly)
                     message=message..(scene=="Isles" and " Aim for about " or " We need ")..target
                         ..(target==1 and " base" or " bases").." to win."
                 end
-                announce(m,button,message)
+                return message
             end
         end
-        c:hit(12,y+3,innerWidth,23,share,share and "Announce|n"..reason or reason or "A forecast needs both scores and enough information about the battle.")
+        reportHit(c,m,12,y+3,innerWidth,23,share,share and "Announce|n"..reason or reason or "A forecast needs both scores and enough information about the battle.")
         bottom=y+3+23
         y=y+28
         if needed then
@@ -1336,13 +1390,13 @@ function O.draw(c,m,y,scoreOnly)
             c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
             local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
                 or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
-            c:hit(12,y,innerWidth,22,share,"Announce|n"..tip)
+            reportHit(c,m,12,y,innerWidth,22,share,"Announce|n"..tip)
             bottom=y+(22+12)/2
             y=y+24
         end
     elseif scene=="Pines" and a and b and math.max(a,b)==2 then
         c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
-        c:hit(12,y,innerWidth,20,function(btn) flagReport(m,btn) end,"Announce|nFlag score and captures needed")
+        reportHit(c,m,12,y,innerWidth,20,flagScore,"Announce|nFlag score and captures needed")
         bottom=y+(20+12)/2
         y=y+24
     end

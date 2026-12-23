@@ -2362,8 +2362,24 @@ local function simulateMatch(code)
 end
 -- Simulate protected frames. Only verify macro attributes, never run chat.
 local create=CreateFrame
-local choices,launchers={},{}
+local choices,launchers,reports={},{},{}
 local locked=false
+RegisterStateDriver=function(frame,key,condition)
+    assert(not locked and key=="visibility" and condition=="[combat] hide; show")
+    frame.hideInCombat=true
+end
+local function reportClick(b,button)
+    assert(b.menu.hideInCombat==true)
+    b.scripts.PreClick(b,button)
+    local text=b:GetAttribute("macrotext1")
+    assert(b:GetAttribute("type1")==(text and "macro" or nil))
+    if text then
+        assert(text:sub(1,3)=="/i ")
+        messages[#messages+1]=text:sub(4)
+    end
+    b.scripts.PostClick(b,button)
+    assert(not b:GetAttribute("type1") and not b:GetAttribute("macrotext1"))
+end
 InCombatLockdown=function() return locked end
 SecureHandlerWrapScript=function(frame,event,control,body)
     assert(not locked)
@@ -2390,7 +2406,7 @@ CreateFrame=function(kind,name,parent,template)
     f.template=template
     if template=="SecureActionButtonTemplate" then
         f.menu=parent
-        choices[#choices+1]=f
+        if parent.hideInCombat==true then reports[#reports+1]=f else choices[#choices+1]=f end
     end
     if template=="SecureHandlerClickTemplate" then launchers[#launchers+1]=f end
     return f
@@ -2403,7 +2419,7 @@ assert(P.layout.frames[1]:IsShown() and #choices==0 and not P.hud:IsShown())
 cmd("edit")
 do
     local function timerHit()
-        for _,h in ipairs(P.hud.ui.pools.hits) do
+        for _,h in ipairs(reports) do
             if h.visible and h.tip=="Announce" then return h end
         end
     end
@@ -2413,12 +2429,25 @@ do
     local node=P.d.live.nodes[3]
     local ends=node.ends
     node.ends=time()+17
-    h.action("RightButton")
+    reportClick(h,"RightButton")
     assert(#messages==0)
-    h.action("LeftButton")
+    reportClick(h,"LeftButton")
     assert(table.remove(messages)=="Lumber Mill contested by Horde - 00:17 remaining")
+    local draft
+    ChatFrameUtil={OpenChat=function(text) draft=text end}
+    locked=true
+    P.render()
+    for _,hit in ipairs(P.hud.ui.pools.hits) do
+        if hit.visible and type(hit.tip)=="string" and hit.tip:find("^Announce|nPress") then
+            hit.action("LeftButton")
+            break
+        end
+    end
+    assert(draft=="/i Lumber Mill contested by Horde - 00:17 remaining")
+    locked=false
+    ChatFrameUtil=nil
     node.ends=time()
-    h.action("LeftButton")
+    reportClick(h,"LeftButton")
     P.render()
     assert(#messages==0 and not timerHit())
     node.ends=ends
@@ -2666,11 +2695,11 @@ for _,button in ipairs(launchers) do assert(not button.visible) end
 assert(#messages==0)
 do
     local function share(tip)
-        for _,h in ipairs(P.hud.ui.pools.hits) do
+        for _,h in ipairs(reports) do
             if h.visible and type(h.tip)=="string" and (h.tip==tip or tip~="Announce" and h.tip:find(tip,1,true)==1) then
-                h.action("RightButton")
+                reportClick(h,"RightButton")
                 assert(#messages==0)
-                h.action("LeftButton")
+                reportClick(h,"LeftButton")
                 assert(#messages==1)
                 return table.remove(messages)
             end

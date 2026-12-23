@@ -122,15 +122,18 @@ local function enter(self)
     else GameTooltip:SetText(self.tip,1,1,1,1,true) end
     GameTooltip:Show()
 end
-local function hotspot(f)
-    local b=CreateFrame("Button",nil,f)
-    b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+function UI.highlight(b)
     local t=b:CreateTexture(nil,"HIGHLIGHT")
     t:SetAllPoints()
     t:SetColorTexture(.55,.84,1,.09)
     b:SetScript("OnEnter",enter)
     b:SetScript("OnLeave",fade)
     b:SetScript("OnHide",fade)
+end
+local function hotspot(f)
+    local b=CreateFrame("Button",nil,f)
+    b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    UI.highlight(b)
     b:SetScript("OnClick",function(self,btn)
         if self.action then fade(self); self.action(btn) end
     end)
