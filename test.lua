@@ -1128,7 +1128,7 @@ local function firstPlayer()
 end
 assert(firstPlayer()=="Test1" and last.rows[1].name=="Test1")
 do
-    local expected={Test1="f2f6ff",["2"]="b8a6ff",["18"]="60e8c1",["3"]="ff8995",
+    local expected={Test1="f2f6ff",["2"]="ff994d",["18"]="60e8c1",["3"]="ff8995",
         ["50"]="83bfff",["44"]="60e8c1",["110"]="ffd080"}
     for _,l in ipairs(P.window.ui.pools.text) do
         if l.visible and l.y==buttons.Test1.y and expected[l.text] then
@@ -2212,7 +2212,7 @@ do
                 assert(sampleShown("Healing") and sampleShown("Damage") and sampleShown("Deaths") and sampleShown("Final blows"))
                 local damage,healing=buttons["124,820"],buttons["12,460"]
                 assert(damage.font==18 and healing.font==18 and damage.y==healing.y)
-                assert(buttons["8"].rgb=="b8a6ff")
+                assert(buttons["8"].rgb=="ff994d")
                 assert(damage.rgb=="83bfff" and healing.rgb=="60e8c1")
                 assert(damage.y>buttons.Damage.y and buttons.Damage.y==buttons.Healing.y)
                 assert(damage.x+damage.width<healing.x and damage.width==healing.width)

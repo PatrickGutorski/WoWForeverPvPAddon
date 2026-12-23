@@ -12,7 +12,7 @@ local palette={
 }
 -- Use scoreboard field names for both standalone values and inline WoW color codes.
 UI.statColors={
-    killingBlows=palette.violet, honorableKills=palette.mint, deaths=palette.red,
+    killingBlows="ff994d", honorableKills=palette.mint, deaths=palette.red,
     damageDone=palette.blue, healingDone=palette.mint, honorGained=palette.gold, repGained="d6baff"
 }
 local colors={}
