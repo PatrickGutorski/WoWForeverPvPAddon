@@ -660,17 +660,24 @@ local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
 local mapFilter,gear
 local G={}
-G.tools={name="Tools",banner="Frost",icon="Ledger",tabs={"Tools"},note="Export matches, start a new session or review diagnostics."}
+G.tools={name="Tools",banner="Frost",icon="Ledger",note="Export matches, start a new session or review diagnostics."}
 G.settingsGroups={
-    {name="Battle HUD",panel=1,banner="Basin",icon=UI.panelIcons[1],tabs={"Battle HUD"},note="Choose what appears on your HUD and where it is visible."},
-    {name="Battle Alerts",panel=2,banner="Watch",icon=UI.panelIcons[2],tabs={"Panel","Ping sounds"}},
-    {name="Threat Tracker",panel=3,banner="Pines",icon=UI.panelIcons[3],tabs={"Panel","Tracking","Enemy alerts"}},
-    {name="Equipment",banner="Dusk",icon="Gear",tabs={"Gear preferences"},note="Choose what to compare and which filters to keep."},
+    {name="Battle HUD",panel=1,banner="Basin",icon=UI.panelIcons[1],note="Choose what appears on your HUD and where it is visible."},
+    {name="Battle Alerts",panel=2,banner="Watch",icon=UI.panelIcons[2],sections={
+        {name="Panel",note="Choose where alerts appear and how they fit into the HUD."},
+        {name="Ping sounds",note="Choose which updates play a ping and adjust the volume."},
+    }},
+    {name="Threat Tracker",panel=3,banner="Pines",icon=UI.panelIcons[3],sections={
+        {name="Panel",note="Set the row limit, enemy filter and visibility by area."},
+        {name="Tracking",note="Manage encounter history and click targeting."},
+        {name="Enemy alerts",note="Choose which enemy warnings and sounds you receive."},
+    }},
+    {name="Equipment",banner="Dusk",icon="Gear",note="Choose what to compare and which filters to keep."},
     G.tools,
 }
 local view={world=1,result=1,team=1,relation=1,event=1,settings=G.settingsGroups[1]}
-function G.settingsTab()
-    return view.settings.selected or view.settings.tabs[1]
+function G.settingsSection(group)
+    return group.selected or (group.sections and group.sections[1]) or group
 end
 local sidebarWidth=204
 local navWidth=sidebarWidth-20
@@ -1725,30 +1732,19 @@ function G.panelSettings(group)
 end
 
 local function settings()
-    local tab=G.settingsTab()
     local group=view.settings
-    -- Keep the original 4:1 landscape proportions and fade into the tab area.
+    local section=G.settingsSection(group)
+    local title=group.sections and group.name.."  •  "..section.name or group.name
     c:card(X,14,W,94,"dark",-7)
     c:art(group.banner,X+W-376,14,376,94,"white",-6)
     c:art("MapFade",X+W-376,14,152,94,"dark",-5):SetTexCoord(1,0,0,1)
-    if #group.tabs==1 then
-        c:label(X+16,29,530,32,tab,20)
-        c:label(X+16,62,530,26,group.note,13,"sub")
-    else
-        c:label(X+16,20,530,34,group.name.." settings",20)
-        for i,title in ipairs(group.tabs) do
-            local button=c:button(X+16+(i-1)*176,62,168,34,title,function()
-                group.selected=title
-                offset=0
-                P.refresh()
-            end,title==tab)
-            button.tip=title
-        end
-    end
-    if group.panel and tab==group.tabs[1] then return G.panelSettings(group) end
+    c:badge(group.icon,X+18,37,48,"mint")
+    c:label(X+82,29,470,32,title,20)
+    c:label(X+82,62,470,26,section.note,13,"sub")
+    if group.panel and (not group.sections or section.name=="Panel") then return G.panelSettings(group) end
     local options={}
     if group.panel==3 then
-        options=P.world.settings(tab)
+        options=P.world.settings(section.name)
     elseif group==G.tools then
         options={
             {"History","Match export","Copy your match history into a spreadsheet.","Export CSV",function() run("export") end},
@@ -1756,7 +1752,7 @@ local function settings()
             {"Ledger","Diagnostics",fmt("%d of 60 summaries saved  •  %d unavailable game events",
                 #P.d.performance,#P.unavailable),"Open report",G.diagnostics},
         }
-    elseif tab=="Ping sounds" then
+    elseif section.name=="Ping sounds" then
         G.pingControls()
         options={
             {UI.panelIcons[2],"Player calls","Ping for player calls in battleground chat.",P.cfg.playerPing and "On" or "Off",function() P.cfg.playerPing=not P.cfg.playerPing end},
@@ -1764,7 +1760,7 @@ local function settings()
             {UI.panelIcons[2],"Ping sound","Mute or unmute alert pings. Also available on the HUD.",P.announcementsMuted() and "Off" or "On",P.toggleAnnouncementAudio},
             {UI.panelIcons[2],"Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
         }
-    elseif tab=="Gear preferences" then
+    elseif group.name=="Equipment" then
         for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
             local key=v[1]
             options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
@@ -2390,26 +2386,49 @@ function P.refresh()
         c:label(22,y-26,84,20,title,11,"dim")
         c:art("Strip",108,y-16,sidebarWidth-130,1,"track")
     end
-    local function navigation(index,y,name,icon,active,action,tip)
-        if active then G.selection(10,y,navWidth,36) end
-        c:icon(icon,24,y+9,18,active and "mint" or "sub")
-        c:label(54,y,navWidth-48,36,name,14,active and "text" or "sub")
-        nav[index]=c:hit(10,y,navWidth,36,action,tip)
+    local rowHeight,childHeight=32,26
+    local y=98
+    local function navigation(index,name,icon,active,action,tip,expandable)
+        if active then G.selection(10,y,navWidth,rowHeight) end
+        c:icon(icon,24,y+7,18,active and "mint" or "sub")
+        c:label(54,y,navWidth-(expandable and 68 or 48),rowHeight,name,14,active and "text" or "sub")
+        if expandable then
+            local arrow=c:icon("Right",176,y+10,12,active and "mint" or "dim")
+            if active then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
+        end
+        nav[index]=c:hit(10,y,navWidth,rowHeight,action,tip)
+        y=y+rowHeight
     end
-    heading(98,"PvP")
-    for row,i in ipairs({1,2,5,6,7,8,9}) do
+    heading(y,"PvP")
+    for _,i in ipairs({1,2,5,6,7,8,9}) do
         local icon=i==6 and "Battle" or i==7 and "Field" or i==9 and "Ledger" or pages[i]
         local active=page==i or i==2 and (page==3 or page==4)
-        navigation(i,98+(row-1)*36,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
+        navigation(i,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)
     end
-    heading(376,"SETTINGS")
-    c:button(14,588,navWidth-8,38,"Edit HUD",function() L.open(page==11 and view.settings.panel or 1) end,true).tip="Edit HUD"
+    y=y+26
+    heading(y,"SETTINGS")
     for i,group in ipairs(G.settingsGroups) do
-        navigation(10+i,376+(i-1)*40,group.name,group.icon,page==11 and view.settings==group,function()
+        local active=page==11 and view.settings==group
+        navigation(10+i,group.name,group.icon,active,function()
             view.settings=group
             show(11)
-        end,group.name)
+        end,group.name,group.sections)
+        if active and group.sections then
+            c:art("Strip",33,y,1,#group.sections*childHeight,"track")
+            for _,section in ipairs(group.sections) do
+                local selected=section==G.settingsSection(group)
+                if selected then c:art("Disc",30,y+10,7,7,"mint") end
+                c:label(54,y,132,childHeight,section.name,13,selected and "mint" or "sub")
+                c:hit(42,y,152,childHeight,function()
+                    group.selected=section
+                    offset=0
+                    P.refresh()
+                end,section.name)
+                y=y+childHeight
+            end
+        end
     end
+    c:button(14,594,navWidth-8,38,"Edit HUD",function() L.open(page==11 and view.settings.panel or 1) end,true).tip="Edit HUD"
 
     X,W=sidebarWidth+248,720
     if not gear and page==1 then

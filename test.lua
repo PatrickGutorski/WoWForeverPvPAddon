@@ -156,22 +156,61 @@ cmd("settings")
 do
     P.pressEditor=assert(loadfile("test-layout.lua"))(P,cmd)
 end
--- Every settings group keeps the tabs clear of the artwork.
+-- Only the active settings group expands. Every header keeps the same
+-- icon and two lines of text clear of the landscape and has no tab hits.
 do
     local ui=P.window.ui
-    for i,art in ipairs({"Basin","Watch","Pines","Dusk","Frost"}) do
-        P.nav[10+i].action()
-        local banner
+    local function checkSettings(title,art,icon,children)
+        local banner,badge
         for _,t in ipairs(ui.pools.tex) do
             if t.visible and t.y==-14 and t.texturePath:find(art..".tga",1,true) then banner=t end
+            if t.visible and t.x>=228 and t.y>=-108 and t.texturePath:find(icon..".tga",1,true) then badge=t end
         end
-        assert(banner and banner.width==4*banner.height,art)
+        assert(badge and banner and banner.width==4*banner.height,title)
+        local lines,child=0,0
         for _,label in ipairs(ui.pools.text) do
             if label.visible and label.x>=228 and label.y>=-108 then
-                assert(label.x+label.width<=banner.x,label.text)
+                lines=lines+1
+                assert(label.x>=badge.x+badge.width and label.x+label.width<=banner.x,label.text)
+                if lines==1 then assert(label.text==title,label.text) end
             end
         end
+        local bottom=0
+        for _,hit in ipairs(ui.pools.hits) do
+            if hit.visible and hit.x<204 then
+                assert(-hit.y>=bottom and -hit.y+hit.height<=642,title)
+                bottom=-hit.y+hit.height
+                if hit.x>30 then
+                    child=child+1
+                    assert(hit.tip==children[child],title)
+                end
+            elseif hit.visible then
+                assert(-hit.y>=108,title)
+            end
+        end
+        assert(lines==2 and child==#children,title)
     end
+    local alerts={"Panel","Ping sounds"}
+    local threats={"Panel","Tracking","Enemy alerts"}
+    P.nav[11].action()
+    checkSettings("Battle HUD","Basin","BattleHUD",{})
+    P.nav[12].action()
+    checkSettings("Battle Alerts  •  Panel","Watch","BattleAlerts",alerts)
+    P.setting("Ping sounds")
+    checkSettings("Battle Alerts  •  Ping sounds","Watch","BattleAlerts",alerts)
+    P.nav[13].action()
+    checkSettings("Threat Tracker  •  Panel","Pines","ThreatTracker",threats)
+    for _,name in ipairs({"Tracking","Enemy alerts","Panel"}) do
+        P.setting(name)
+        checkSettings("Threat Tracker  •  "..name,"Pines","ThreatTracker",threats)
+    end
+    P.nav[12].action()
+    checkSettings("Battle Alerts  •  Ping sounds","Watch","BattleAlerts",alerts)
+    P.setting("Panel")
+    P.nav[14].action()
+    checkSettings("Equipment","Dusk","Gear",{})
+    P.nav[15].action()
+    checkSettings("Tools","Frost","Ledger",{})
     P.nav[11].action()
 end
 toggleUI()
@@ -390,7 +429,7 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     end
     assert(P.window.width==1196 and P.window.body.width==1196 and P.window.characterButton.visible and buttons["Playing now"].visible)
 end
-assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[7].y)==36)
+assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[7].y)==32)
 -- A dropdown opens without cycling, survives periodic refreshes, and
 -- selects any period directly on every filtered page.
 do
