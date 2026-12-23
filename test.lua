@@ -5,7 +5,7 @@ widget.__index=function(t,k) return widget[k] or noop end
 function CreateFrame(_,name) return setmetatable({name=name or "",scripts={}},widget) end
 function widget:CreateTexture()
     local t=CreateFrame()
-    if self.template=="SecureHandlerClickTemplate" then
+    if self.template=="SecureHandlerClickTemplate" or self.name=="ForeverPvPMinimapButton" then
         self.textures=rawget(self,"textures") or {}
         table.insert(self.textures,t)
     end
@@ -152,6 +152,7 @@ local function fixture(code)
     P.render()
 end
 local b=P.minimap
+assert(b.textures[4].texturePath:find("BattleHUD.tga",1,true))
 b.scripts.OnClick(b,"LeftButton")
 assert(P.window:IsShown())
 b.scripts.OnClick(b,"LeftButton")
@@ -1578,7 +1579,7 @@ do
     local west=game.nodes[8]
     local deadline=now+301
     assert(west.ends==deadline and west.side=="Alliance" and shown("05:01"))
-    assert(not shown("Game") and shown("West FW") and shown("under attack"))
+    assert(not shown("Game") and shown("West FW") and shown("Under attack"))
     event("CHAT_MSG_RAID_BOSS_EMOTE",yell)
     P.render()
     assert(announcementCount()==1)
@@ -1709,7 +1710,7 @@ do
     assert(buttons["Snowfall Graveyard"].rgb=="ffffff")
     assert(O.report(game,"TP 2 incoming","Scout"))
     P.render()
-    assert(shown("2 incoming") and shown("Battle Alerts") and buttons["2 incoming"].y<buttons["Snowfall Graveyard"].y)
+    assert(shown("2 Incoming") and shown("Battle Alerts") and buttons["2 Incoming"].y<buttons["Snowfall Graveyard"].y)
     game.team=1; P.render()
     assert(shown("Alliance") and shown("Horde"))
     P.view=1; P.render()
@@ -1939,7 +1940,13 @@ do
         local slider=P.window.pingSlider
         for _,n in ipairs({25,50,75,100}) do
             slider.scripts.OnValueChanged(slider,n)
+            local after,reset=C_Timer.After
+            C_Timer.After=function(delay,fn) assert(delay==.4); reset=fn end
             press("Play ping")
+            C_Timer.After=after
+            assert(buttons.Play.rgb=="0b1220")
+            reset()
+            assert(buttons.Play.rgb=="f2f6ff")
             assert(played[#played]==n..(n==100 and ".wav" or ".ogg"))
         end
         slider.scripts.OnValueChanged(slider,0)
@@ -2095,7 +2102,7 @@ do
     assert(panel.ui.pools.text[2].text=="Farm" and panel.ui.pools.text[3].text=="Alliance control")
     assert(O.report(P.d.live,"Farm 3 incoming","Scout"))
     P.render()
-    assert(panel.ui.pools.text.used==7 and panel.ui.pools.text[3].text=="3 incoming")
+    assert(panel.ui.pools.text.used==7 and panel.ui.pools.text[3].text=="3 Incoming")
     local labels=panel.ui.pools.text
     assert(labels[1].font==12 and labels[2].font==12 and labels[3].font==13 and labels[4].font==11)
     local arrival=GetTime and GetTime() or time()
@@ -2182,7 +2189,7 @@ assert(shown("On my way") and shown("Battle started") and shown("Attack"))
 advance(1); P.render()
 assert(announcementCount()==3 and not shown("Rowan") and shown("4s"))
 advance(3); P.render()
-assert(announcementCount()==1 and shown("1s") and shown("3 incoming"))
+assert(announcementCount()==1 and shown("1s") and shown("3 Incoming"))
 advance(1); P.render()
 assert(not shown("Battle Alerts"))
 fixture("ab")
@@ -2385,25 +2392,25 @@ P.cfg.showAnnouncements=true
 -- Common addon messages go through the same instance-chat path as typed calls.
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm 3 incoming.","Scout")
 advance(.21)
-assert(shown("3 incoming"))
+assert(shown("3 Incoming"))
 event("CHAT_MSG_INSTANCE_CHAT_LEADER","BG Defender: On my way to Farm.","Helper")
 advance(.21)
-assert(shown("3 incoming") and shown("On my way") and not shown("Helper"))
+assert(shown("3 Incoming") and shown("On my way") and not shown("Helper"))
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm is safe.","Scout")
 advance(.21)
-assert(shown("3 incoming") and shown("Clear"))
+assert(shown("3 Incoming") and shown("Clear"))
 assert(O.report(match,"3 incoming at Blacksmith (from Lumber Mill)","Scout"))
 assert(O.report(match,"SAFE LM","Scout"))
 P.render()
-assert(shown("3 incoming"))
+assert(shown("3 Incoming"))
 assert(O.report(match,"All clear at BS","Scout"))
 P.render()
-assert(shown("3 incoming") and shown("Clear"))
+assert(shown("3 Incoming") and shown("Clear"))
 for _,msg in ipairs({"2 INC @ Stables!","INCOMING 3 - Lumber Mill","INC 5+ GM","3 INC BS","[BG Defender] {skull} Help at Farm!","3 ST"}) do
     assert(O.report(match,msg,"Scout"),msg)
 end
 P.render()
-assert(shown("Help") and shown("5+ incoming"))
+assert(shown("Help") and shown("5+ Incoming"))
 for _,base in ipairs({"ST","LM","GM","BS","Farm"}) do assert(O.report(match,base.." safe","Scout")) end
 assert(not O.report(match,"BG Defender: Farm is not safe.","Scout"))
 assert(not O.report(match,"3 incoming at nowhere (from Stables)","Scout"))
@@ -2415,16 +2422,16 @@ assert(not O.report(match,"please don't attack farm","Kira"))
 assert(not O.report(match,"incoming elsewhere","Kira"))
 event("CHAT_MSG_INSTANCE_CHAT",secret,secret)
 P.render()
-assert(shown("3 incoming") and shown("Clear") and not shown("0s") and shown("5+ incoming") and shown("00:28"))
+assert(shown("3 Incoming") and shown("Clear") and not shown("0s") and shown("5+ Incoming") and shown("00:28"))
 advance(2)
 event("CHAT_MSG_INSTANCE_CHAT","ST - 4 incoming","Other")
 advance(.21)
-assert(shown("4 incoming") and not shown("7 incoming"))
-assert(shown("5s") and shown("3s") and buttons["4 incoming"].y>buttons["5+ incoming"].y)
+assert(shown("4 Incoming") and not shown("7 Incoming"))
+assert(shown("5s") and shown("3s") and buttons["4 Incoming"].y>buttons["5+ Incoming"].y)
 advance(3); P.render()
-assert(announcementCount()==1 and shown("2s") and not shown("3 incoming"))
+assert(announcementCount()==1 and shown("2s") and not shown("3 Incoming"))
 advance(2); P.render()
-assert(not shown("4 incoming") and not shown("Battle Alerts"))
+assert(not shown("4 Incoming") and not shown("Battle Alerts"))
 locked=true
 match.nodes[1].state="Horde"
 P.render()
@@ -2484,10 +2491,10 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
     end
     event("CHAT_MSG_INSTANCE_CHAT","BG Defender: "..target.." 2 incoming.","Other")
     advance(.21)
-    assert(shown("2 incoming"))
+    assert(shown("2 Incoming"))
     event("CHAT_MSG_INSTANCE_CHAT_LEADER",target.." clear","Other")
     advance(.21)
-    assert(shown("Clear") and shown("2 incoming"))
+    assert(shown("Clear") and shown("2 Incoming"))
     assert(O.report(other,"Attack "..target.." - 3 defenders","Other"))
     P.render()
     assert(shown("ATK 3"))

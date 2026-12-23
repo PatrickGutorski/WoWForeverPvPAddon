@@ -153,6 +153,31 @@ assert(hasSetting("Track encounters") and not hasSetting("Visible rows"))
 assert(hasSetting("Threat Tracker"))
 click(P.window.ui,"Enemy alerts")
 assert(hasSetting("Stealth warnings") and hasSetting("Stealth sound"))
+do
+    local ui=P.window.ui
+    local labels,icons={},0
+    for _,label in ipairs(ui.pools.text) do
+        if label.visible and label.text=="Play" then labels[#labels+1]=label end
+    end
+    for _,t in ipairs(ui.pools.tex) do
+        if t.visible and type(t.texturePath)=="string" and t.texturePath:match("Play%.tga$") then icons=icons+1 end
+    end
+    assert(#labels==3 and icons==3)
+    local button
+    for _,h in ipairs(ui.pools.hits) do
+        if h.visible and h.width==84 and h.y==labels[1].y then button=h end
+    end
+    local enabled=P.cfg.sound_enemy
+    button.action()
+    assert(played[#played]==3175 and P.cfg.sound_enemy==enabled)
+    assert(labels[1].rgb=="0b1220" and labels[2].rgb=="f2f6ff" and labels[3].rgb=="f2f6ff")
+    local first=delayed
+    button.action()
+    first()
+    assert(labels[1].rgb=="0b1220")
+    delayed()
+    assert(labels[1].rgb=="f2f6ff")
+end
 P.nav[14].action()
 assert(hasSetting("Remember filters"))
 P.nav[15].action()

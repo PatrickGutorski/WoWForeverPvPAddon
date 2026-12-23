@@ -1701,6 +1701,28 @@ function G.panelSettings(group)
     c:button(X+W-194,486,174,40,"Edit position",function() L.open(i) end,true).tip="Edit "..group.name
 end
 
+-- Store feedback by sound, since dashboard redraws reuse button frames.
+G.previewPress={}
+function G.playButton(x,y,w,key,play)
+    local down=G.previewPress[key]
+    local mid=x+w/2
+    c:card(x,y,w,31,down and "mint" or "raised",-3)
+    c:icon("Play",mid-23,y+8+(down and 1 or 0),15,down and "bg" or "mint")
+    c:label(mid-3,y+(down and 1 or 0),36,31,"Play",13,down and "bg" or "text")
+    local function press()
+        local token={}
+        G.previewPress[key]=token
+        play()
+        P.refresh()
+        C_Timer.After(.4,function()
+            if G.previewPress[key]~=token then return end
+            G.previewPress[key]=nil
+            if P.window:IsShown() and page==11 then P.refresh() end
+        end)
+    end
+    c:hit(x,y,w,31,press)
+    return press
+end
 local function settings()
     local group=view.settings
     local section=G.settingsSection(group)
@@ -1754,9 +1776,12 @@ local function settings()
             c:card(x+(on and 22 or 3),top+3,13,13,on and "bg" or "sub",-2)
             if o[6] then
                 c:hit(X,y,W-204,49,action)
-                c:button(X+W-200,y+9,84,31,"Play",function() P.world.play(o[6]) end)
+                G.playButton(X+W-200,y+9,84,o[6],function() P.world.play(o[6]) end)
                 c:hit(X+W-112,y,112,49,action)
             else c:hit(X,y,W,49,action) end
+        elseif o[5]==P.playPingSample then
+            local press=G.playButton(X+W-162,y+9,144,"ping",o[5])
+            c:hit(X,y,W-164,49,press)
         elseif action then
             c:hit(X,y,W-164,49,action)
             c:button(X+W-162,y+9,144,31,o[4],action)
@@ -2456,7 +2481,7 @@ local function minimapButton()
     layer("WheelDisc",32,-3,.03,.05,.09)
     layer("WheelDisc",30,-2,1,.76,.32)
     layer("WheelDisc",26,-1,.06,.10,.18)
-    layer("Battle",22,0,1,.90,.63)
+    layer(UI.panelIcons[1],24,0,1,.90,.63)
     b:SetHighlightTexture("Interface/Minimap/UI-Minimap-ZoomButton-Highlight")
     local function place(angle)
         b:ClearAllPoints()

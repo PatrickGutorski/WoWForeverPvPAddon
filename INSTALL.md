@@ -16,7 +16,7 @@ Forever PvP targets World of Warcraft Forever 1.60.1.
    ```
 
 5. Restart the client. At character selection, select **AddOns** and enable **Forever PvP**.
-6. Log in and click the crossed-swords minimap icon. Use `/fpvp minimap` to restore the icon if needed.
+6. Log in and click the helmet minimap icon. Use `/fpvp minimap` to restore the icon if needed.
 
 Copy the entire addon folder, including all media files. Development files such as `design`, `previews`, and `test.lua` are not required. No other addon is required.
 

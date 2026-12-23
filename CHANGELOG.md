@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The minimap button now uses the Battle HUD helmet.
+- Added a play icon and a brief highlight to sound preview buttons.
+- Capitalized Battle Alerts event descriptions and incoming counts.
+
 ## 0.3.98
 
 - Removed the Players dashboard page and its repeat-player statistics. Match scoreboards and World PvP encounters remain available.

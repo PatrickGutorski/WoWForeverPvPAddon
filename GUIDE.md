@@ -10,7 +10,7 @@ Use /reload after updating from 0.3.49. Restart WoW when updating from older ver
 2. Open the extracted project folder and copy the **ForeverPvP** folder into your World of Warcraft Forever client's **Interface/AddOns** folder.
 3. Check that the addon manifest is at `Interface/AddOns/ForeverPvP/ForeverPvP.toc`. Avoid an extra nested project or `ForeverPvP` folder.
 4. Start or restart the client. At character selection, open **AddOns** and enable **Forever PvP**.
-5. Log in and click the crossed-swords minimap icon to open the journal. If the icon is hidden, enter `/fpvp minimap` to restore it.
+5. Log in and click the helmet minimap icon to open the journal. If the icon is hidden, enter `/fpvp minimap` to restore it.
 
 The repository also includes `ForeverPvP.zip`: extract it and copy its `ForeverPvP` folder to the same location. Keep all files inside the addon folder, including its media assets. The `design` and `previews` folders and `test.lua` are development files and do not need to be installed.
 
@@ -54,7 +54,7 @@ Gold shows honor gained and mint shows rank points gained. Each hourly rate uses
 
 ## Controls
 
-Click the crossed swords on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Only the selected category expands in the sidebar. Battle Alerts and Threat Tracker remember the last section you opened until you reload the UI. **Tools** puts match export, session reset and diagnostics on one page. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
+Click the helmet on the minimap to open or close the journal. Right-click to hide or restore the addon panels without changing saved settings. The minimap icon stays visible. Panels with active secure buttons may stay visible until combat ends. Use `/fpvp settings` or choose a group under **Settings** in the main sidebar. Only the selected category expands in the sidebar. Battle Alerts and Threat Tracker remember the last section you opened until you reload the UI. **Tools** puts match export, session reset and diagnostics on one page. Drag the icon around the rim to save its position. Use `/fpvp minimap` to show it and restore its default position at the lower left.
 
 ### Panel visibility
 

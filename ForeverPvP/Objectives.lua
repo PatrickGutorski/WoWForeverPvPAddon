@@ -735,7 +735,7 @@ local function reportTag(rest)
     local count=rest:match("^(%d%d?%+?) inc$") or rest:match("^(%d%d?%+?) incoming$")
         or rest:match("^inc (%d%d?%+?)$") or rest:match("^incoming (%d%d?%+?)$")
         or rest:match("^([1-9]%+?)$")
-    if count then return count.." incoming" end
+    if count then return count.." Incoming" end
 end
 local lanes={mid="Mid",ramp="Ramp",gy="GY",graveyard="GY",tunnel="Tun",tun="Tun",fr="FR",roof="Roof"}
 local sides={our="our",their="their",enemy="their",ally="Ally",alliance="Ally",horde="Horde"}
@@ -777,7 +777,8 @@ local function addReport(m,row,age)
     reports[m]=list
 end
 local function gameReport(m,text,summary,side,age,name)
-    return addReport(m,{game=true,name=name,tag=summary or text,tint=colors[side] or "mint",tip=text},age)
+    local tag=(summary or text):gsub("^%l",string.upper)
+    return addReport(m,{game=true,name=name,tag=tag,tint=colors[side] or "mint",tip=text},age)
 end
 function O.message(m,event,text,summary)
     local name,action,side=objectiveMessage(m,event,text)
