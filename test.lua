@@ -1221,6 +1221,7 @@ do
     hit(f.ui,"Filter by Priest")()
     assert(f.width==1040 and has("YOU") and not has("Mage (1)"))
     hit(f.ui,"Show all classes")()
+    assert(P.db.settings.teamClassFilter==nil)
     P.teamRows={}
     for side=0,1 do
         for _,class in ipairs({"WARRIOR","HUNTER","MAGE"}) do
@@ -1248,9 +1249,18 @@ do
         if t.visible and t.height==6 and t.drawOrder==-1 then widths[#widths+1]=t.width end
     end
     assert(#widths==6 and widths[3]==3*widths[1] and widths[4]==2*widths[3])
+    local function reopen()
+        hit(f.ui,"Close")()
+        hit(P.hud.ui,"Team composition")()
+    end
     hit(f.ui,"Filter by Hunter")()
+    assert(P.db.settings.teamClassFilter=="HUNTER")
+    reopen()
     assert(has("Hunter (3)") and has("Hunter (6)") and not has("MAGE1") and has("8 / 10"))
     hit(f.ui,"Clear class filter")()
+    assert(P.db.settings.teamClassFilter==nil)
+    reopen()
+    assert(has("MAGE1") and has("Hunter (3)"))
     P.teamRows={{side=1,name="A",class="MAGE"},{side=1,name="B",class="MAGE"},{side=0,name="C",class="ROGUE"}}
     P.render()
     assert(has("+2") and buttons["+2"].x==402 and buttons["+2"].rgb=="83bfff")

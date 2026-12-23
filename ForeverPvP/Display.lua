@@ -353,6 +353,7 @@ local function composition()
     local function selectClass(j)
         if compact then compact=false; resize() end
         filter=j
+        P.cfg.teamClassFilter=classes[j]
         if j then folded["class"..j]=nil end
         offset={0,0}
         rebuild()
@@ -528,7 +529,8 @@ local function composition()
             frame:SetScript("OnHide",function() match,seen,teams,lines=nil,nil,nil,nil end)
         end
         resize()
-        match,offset,filter,lines=P.d.live,{0,0},nil,nil
+        match,offset,lines=P.d.live,{0,0},nil
+        filter=classIndex[P.cfg.teamClassFilter]
         P.cfg.teamFolded=P.cfg.teamFolded or {}
         folded=P.cfg.teamFolded
         frame:Show()

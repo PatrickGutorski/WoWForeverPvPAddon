@@ -190,7 +190,7 @@ In the debug report, summaries counts historical summary builds and pages counts
 
 Click the crossed swords in the battleground HUD to compare Alliance and Horde. All class bars use the same scale. A blue **+2** above the Alliance bar means Alliance has two more players of that class. Red numbers show a Horde lead. Ties and missing roster or class data hide the difference. A dash means the scoreboard hasn't reported a faction or enough class information yet. A zero means no players of that class appear in the current roster. The faction headers show reported players and team capacity when known.
 
-Click a class in the center to show only that class on both sides. Click it again or choose **Show all classes** to clear the filter. Click a roster heading to fold or unfold that class on both sides, or use **Expand all** and **Collapse all**. Filtering and folding leave the totals and bars unchanged. Scroll over either roster or drag its scrollbar to move it independently.
+Click a class in the center to show only that class on both sides. The addon remembers your selection across matches and UI reloads. Click the selected class again or choose **Show all classes** to clear the saved filter. Click a roster heading to fold or unfold that class on both sides, or use **Expand all** and **Collapse all**. Filtering and folding leave the totals and bars unchanged. Scroll over either roster or drag its scrollbar to move it independently.
 
 Choose **Overview** for a compact comparison and drag the banner to move the window. Choose **Full roster** to return, or click a class in the overview to open its player lists.
 
