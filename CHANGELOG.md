@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.93
+
+- Pin the HUD, separate Announcements panel or Nearby Enemies panel from its dotted drag bar. Unpin in Settings to restore the bar.
+- Align announcement spacing across all four battlegrounds.
+- Make post-match damage and healing totals easier to compare with larger numbers and color-coded cards.
+
 ## 0.3.92
 
 - Click timed objectives and flags to share countdowns in battleground chat.
