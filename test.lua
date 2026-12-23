@@ -639,6 +639,19 @@ do
             assert(not P.window.sourceRail:IsShown() and onCard("Recent battles") and onCard("Battles / hour"))
             assert(onCard("1,672") and onCard("Lifetime win rate"))
             assert(onCard("872 / 800"))
+            local function checkRewards(enabled)
+                local columns={}
+                for _,label in ipairs(P.window.ui.pools.text) do
+                    if label.visible and label.y==-463 then columns[label.text]=label.x end
+                end
+                assert(not columns["Honor / hour"] and columns.Honor<columns["Rank points"])
+                if enabled then
+                    assert(columns.Honor<columns.Reputation and columns.Reputation<columns["Rank points"])
+                else
+                    assert(not columns.Reputation)
+                end
+            end
+            checkRewards(false)
             local function selectPeriod(i)
                 local f=P.window
                 f.periodButton.scripts.OnClick(f.periodButton,"LeftButton")
@@ -658,6 +671,7 @@ do
             end
             P.refresh()
             P.UI.bar=bar
+            checkRewards(true)
             local dividers=0
             for _,t in ipairs(P.window.ui.pools.tex) do
                 if t.visible and t.width==1 and t.y==-71 then dividers=dividers+1 end

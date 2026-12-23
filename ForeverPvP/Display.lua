@@ -916,24 +916,27 @@ local function battle(m,y,history)
         c:label(X+x,y+6,w,17,title,11,"sub","CENTER")
         c:label(X+x,y+23,w,24,value or "—",14,color,"CENTER")
     end
+    c:art("Strip",X+538,y+11,1,32,"track")
     if history then
         c:label(X+310,y+5,220,22,combat(m),13,"sub")
         c:label(X+310,y+27,220,19,"Queue "..clock(m.wait and m.wait>0 and m.wait).."   •   "..signed(m.rp).." RP",12,"sub")
+        local gain=repText(m)
+        if gain then
+            c:label(X+552,y+5,116,22,statText("honorGained",digits(m.honorGained)).." honor",13,"sub","CENTER")
+            c:label(X+552,y+27,116,19,gain,12,statColors.repGained,"CENTER")
+        else
+            stat(552,116,"Honor",digits(m.honorGained),statColors.honorGained)
+        end
     else
         stat(308,68,"KB",m.killingBlows,statColors.killingBlows)
         stat(376,72,"HK",m.honorableKills,statColors.honorableKills)
         stat(448,74,"Deaths",m.deaths or m.observedDeaths,statColors.deaths)
-        stat(686,98,"Rank points",signed(m.rp),"mint")
-        local rate=m.duration and m.duration>0 and m.honorGained and math.floor(m.honorGained*3600/m.duration)
-        stat(790,112,"Honor / hour",rate and digits(rate),statColors.honorGained)
-    end
-    c:art("Strip",X+538,y+11,1,32,"track")
-    local gain=repText(m)
-    if gain then
-        c:label(X+552,y+5,116,22,statText("honorGained",digits(m.honorGained)).." honor",13,"sub","CENTER")
-        c:label(X+552,y+27,116,19,gain,12,statColors.repGained,"CENTER")
-    else
-        stat(552,116,"Honor",digits(m.honorGained),statColors.honorGained)
+        local width=P.cfg.showReputation and 116 or 174
+        stat(552,width,"Honor",digits(m.honorGained),statColors.honorGained)
+        if P.cfg.showReputation then
+            stat(552+width,width,"Reputation",m.repGained and "+"..digits(m.repGained),statColors.repGained)
+        end
+        stat(900-width,width,"Rank points",signed(m.rp),"mint")
     end
     c:icon("Right",X+W-32,y+18,18,"mint")
     c:hit(X,y,W,height,function() openMatch(m) end,"Open the full scoreboard and equipment")
