@@ -116,8 +116,18 @@ do
     end
 end
 UnitNameUnmodified=const("Player Example")
-event("PLAYER_LOGIN")
-assert(P.d.log==nil and P.analytics.log==nil)
+do
+    local active={matches={},favorites={},log={{kind="Honor"}}}
+    local match={map="Arathi Basin",events={{text="Flag returned"}}}
+    local alt={matches={match},encounters={{result="Victory"}},ledger={{kind="honor"}},log={{kind="Death"}}}
+    ForeverPvPDB={version=1,characters={["Player-Realm"]=active,Alt=alt},settings={}}
+    event("PLAYER_LOGIN")
+    assert(P.d==active and active.log==nil and P.analytics.log==nil)
+    assert(P.db.characters.Alt==alt and alt.log==nil)
+    assert(alt.matches[1]==match and match.events[1].text=="Flag returned")
+    assert(alt.encounters[1].result=="Victory" and alt.ledger[1].kind=="honor")
+    P.db.characters.Alt=nil
+end
 event("CHAT_MSG_COMBAT_HONOR_GAIN","Honor gained")
 event("DUEL_INBOUNDS")
 assert(P.duel==now)

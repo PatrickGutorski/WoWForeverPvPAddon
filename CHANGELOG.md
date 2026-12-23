@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- At login, remove old Field Log entries from all saved characters. Match history, World PvP encounters, balance changes and settings are preserved.
+
 ## 0.3.97
 
 - Removed Field Log and its filters. The addon no longer saves individual honor messages, duel results or unattributed deaths.

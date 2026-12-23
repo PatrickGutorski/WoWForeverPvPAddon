@@ -632,6 +632,10 @@ local function login()
     P.guid=read(UnitGUID,"player")
     P.key=UnitName("player").."-"..GetRealmName()
     local chars=P.db.characters
+    -- Retire only the old Field Log, including for offline characters.
+    for _,character in pairs(chars) do
+        if type(character)=="table" then character.log=nil end
+    end
     chars[P.key]=chars[P.key] or {matches={},favorites={}}
     P.d=chars[P.key]
     P.d.displayName=characterName(UnitName("player"),P.d)
