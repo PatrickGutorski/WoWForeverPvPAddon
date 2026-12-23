@@ -64,11 +64,11 @@ for i in 0..<6 {
  }
 }
 label("PvP",22,91,11,dim);rule(108,91,54)
-for (i,t) in ["Overview","Maps","History","Scoreboard","Players","Gear","Settings"].enumerated(){
- let y=CGFloat(124+i*40+(i==6 ? 36:0))
- if i==5 {box(10,y-18,164,36,active);box(10,y-13,3,26,mint)}
- if i==6 {label("ACCOUNT",22,y-42,11,dim);rule(108,y-42,54)}
- icon(t,24,y-9,18,i==5 ? mint:sub);label(t,54,y,14,i==5 ? white:sub)
+for (i,t) in ["Overview","Maps","History","Scoreboard","Gear","Settings"].enumerated(){
+ let y=CGFloat(124+i*40+(i==5 ? 36:0))
+ if i==4 {box(10,y-18,164,36,active);box(10,y-13,3,26,mint)}
+ if i==5 {label("ACCOUNT",22,y-42,11,dim);rule(108,y-42,54)}
+ icon(t,24,y-9,18,i==4 ? mint:sub);label(t,54,y,14,i==4 ? white:sub)
 }
 let sources=["All gear","Favorites","PvP ranks","Battlegrounds"]
 func sourceGrid(_ top:CGFloat){

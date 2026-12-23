@@ -642,19 +642,16 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Maps","History","Scoreboard","Players","World PvP",false,"Gear","PvP Quests",false,"Settings"}
+local pages={"Overview","Maps","History","Scoreboard",[6]="World PvP",[8]="Gear",[9]="PvP Quests",[11]="Settings"}
 local hints={
     "",
     "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
     "Choose a battle to see both teams, your equipment and key moments from the match.",
     "Choose a battle and team in the sidebar. Hover over a player for damage and healing per minute.",
-    "See who you keep meeting. Same names are grouped together, including your own.",
-    "Review open-world encounters and manage your Kill on Sight list.",
-    false,
-    "Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
-    "Track weekly Field of Honor quests and find Wizzik Dustfizz.",
-    false,
-    "Customize your HUD and addon preferences."
+    [6]="Review open-world encounters and manage your Kill on Sight list.",
+    [8]="Earn rank points in battles and quests. Reaching a rank unlocks rewards for purchase.",
+    [9]="Track weekly Field of Honor quests and find Wizzik Dustfizz.",
+    [11]="Customize your HUD and addon preferences."
 }
 local periods={"Session","Today","7 days","30 days","All time"}
 local page,period,offset,selected=1,5,0,nil
@@ -675,7 +672,7 @@ G.settingsGroups={
     {name="Equipment",banner="Dusk",icon="Gear",note="Choose what to compare and which filters to keep."},
     G.tools,
 }
-local view={world=1,result=1,team=1,relation=1,settings=G.settingsGroups[1]}
+local view={world=1,result=1,team=1,settings=G.settingsGroups[1]}
 function G.settingsSection(group)
     return group.selected or (group.sections and group.sections[1]) or group
 end
@@ -1612,19 +1609,6 @@ end
 local function worldPage()
     P.world.dashboard(c,X,W,character(),list,G.banner,stamp,view.world)
 end
-local function players()
-    local s=A.summary(period,profile)
-    local data=A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
-    local all={}
-    for _,a in ipairs(data) do
-        if view.relation==1 or (view.relation==2 and a.ally>0) or (view.relation==3 and a.enemy>0) then all[#all+1]=a end
-    end
-    G.banner(mapFilter and scenic(mapFilter),mapFilter or "All battlegrounds",periods[period].."   •   "..#all.." players")
-    list(#all,120,55,1,function(i,y)
-        local a=all[i]
-        entry(y,"Characters",a.name,a.ally.." on your team   •   "..a.enemy.." against you",a.n.." appearances","blue")
-    end)
-end
 function G.pingControls()
     local f=P.window
     local slider=f.pingSlider
@@ -1895,7 +1879,7 @@ function G.questPage()
     c:label(X,586,W,26,"New quests unlock weekly. “Not in log” includes weeks that may still be locked.   —   Reward unconfirmed.",13,"sub")
 end
 
-local renderers={overview,mapView,history,detail,players,worldPage,false,false,G.questPage,false,settings}
+local renderers={overview,mapView,history,detail,[6]=worldPage,[9]=G.questPage,[11]=settings}
 local nav={}
 P.nav=nav
 -- Historical pages are driven by their data. Live equipment and
@@ -1906,10 +1890,6 @@ local function source()
     if page==1 or page==2 or page==3 then return A.summary(period,profile) end
     if page==4 then return A.detailRevision or 0 end
     if page==6 then return P.world.revision end
-    if page==5 then
-        local s=A.summary(period,profile)
-        return A.players(mapFilter and (s.byMap[mapFilter] or A.empty) or s)
-    end
     if page==11 then return P.cfg.hidden end
 end
 -- Keep the menu separate from the page canvas so an automatic dashboard
@@ -2101,18 +2081,17 @@ function G.sidebar(f)
         c:label(railX+12,y,178,34,map,13,active and "mint" or "text","LEFT",true)
         c:hit(railX,y,204,34,function()
             offset=0
-            if page<=3 then
-                local tab=page==3 and 2 or gear and gear.tab or 1
-                if page==3 then page=2; mapFilter=nil end
-                gear={detail=true,tab=tab,scene=scene,map=map,back=0}
-            else mapFilter=map end
+            local tab=page==3 and 2 or gear and gear.tab or 1
+            if page==3 then page=2; mapFilter=nil end
+            gear={detail=true,tab=tab,scene=scene,map=map,back=0}
             P.refresh()
         end,map)
         y=y+35
     end
     y=y+8
-    if page==3 or gear and gear.tab==2 then options("Result",{"All results","Victories","Defeats"},"result","Scoreboard",{"History","Ranks","Close"})
-    elseif page==5 then options("Relationship",{"Everyone","Allies","Opponents"},"relation","Players",{"Characters","Gear","Battle"}) end
+    if page==3 or gear and gear.tab==2 then
+        options("Result",{"All results","Victories","Defeats"},"result","Scoreboard",{"History","Ranks","Close"})
+    end
 end
 
 local function portrait(ui,x,y,d,size)
@@ -2363,7 +2342,7 @@ function P.refresh()
         y=y+rowHeight
     end
     heading(y,"PvP")
-    for _,i in ipairs({1,2,5,6,8,9}) do
+    for _,i in ipairs({1,2,6,8,9}) do
         local icon=i==6 and "Battle" or i==9 and "Ledger" or pages[i]
         local active=page==i or i==2 and (page==3 or page==4)
         navigation(i,pages[i],icon,active,function() show(i) end,hints[i]~="" and hints[i] or nil)

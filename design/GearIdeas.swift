@@ -36,11 +36,11 @@ box(x,y-16,32,32,tint,4);box(x+1,y-15,30,30,card,3);icon(name,x+6,y-10,20,tint)
 box(0,0,900,h,bg)
 box(0,0,144,h,nav)
 icon("Battle",14,18,23,mint);label("Forever PvP",43,29,15,white,true)
-for (i,title) in ["Overview","Maps","History","Scoreboard","Players","Ledger","Ranks","Gear"].enumerated(){
-let y=CGFloat(78+i*36+(i>4 ? 21:0))
-let on=b ? i==1:i==7
+for (i,title) in ["Overview","Maps","History","Scoreboard","Ledger","Ranks","Gear"].enumerated(){
+let y=CGFloat(78+i*36+(i>3 ? 21:0))
+let on=b ? i==1:i==6
 if on {box(8,y-16,128,32,0x163e44,4)}
-icon(["Overview","Maps","History","Scoreboard","Characters","Ledger","Ranks","Gear"][i],17,y-8,16,on ? mint:sub)
+icon(title,17,y-8,16,on ? mint:sub)
 label(title,43,y,13,on ? mint:sub,on)
 }
 label(b ? "Maps   /   Arathi Basin":"Gear",167,31,21,white,true)

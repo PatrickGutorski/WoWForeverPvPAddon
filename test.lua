@@ -379,7 +379,7 @@ assert(P.d.matches[2].result=="Partial")
 cmd("export")
 assert(P.copy.edit.text:find("Warsong Gulch"))
 assert(P.nav[6] and P.nav[9] and not P.nav[10] and P.nav[11])
-assert(not P.nav[3] and not P.nav[4] and not P.nav[7])
+assert(not P.nav[3] and not P.nav[4] and not P.nav[5] and not P.nav[7])
 do
     C_QuestLog={
         IsQuestFlaggedCompleted=function(id) return id==96912 end,
@@ -418,7 +418,7 @@ local function openHistory()
     end
     error("Missing Maps history")
 end
-for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",[8]="Gear",[11]="Settings"}) do
+for idx,title in pairs({[1]="Overview",[2]="Maps",[6]="World PvP",[8]="Gear",[11]="Settings"}) do
     local nav=P.nav[idx]
     nav.scripts.OnClick(nav,"LeftButton")
     if idx==11 then
@@ -447,13 +447,14 @@ for idx,title in pairs({[1]="Overview",[2]="Maps",[5]="Players",[6]="World PvP",
     end
     assert(P.window.width==1196 and P.window.body.width==1196 and P.window.characterButton.visible and buttons["Playing now"].visible)
 end
-assert(buttons["PvP"].visible and math.abs(P.nav[8].y-P.nav[6].y)==32)
+assert(buttons["PvP"].visible and not buttons["Players"] and not buttons["Relationship"])
+assert(P.nav[2].y-P.nav[6].y==32 and P.nav[6].y-P.nav[8].y==32)
 -- A dropdown opens without cycling, survives periodic refreshes, and
 -- selects any period directly on every filtered page.
 do
     local function click(button) button.scripts.OnClick(button,"LeftButton") end
     local f=P.window
-    for i,page in ipairs({1,2,3,5,1}) do
+    for i,page in ipairs({1,2,3,2,1}) do
         if page==3 then openHistory() else click(P.nav[page]) end
         click(f.periodButton)
         local menu=f.periodMenu
@@ -503,7 +504,7 @@ do
         assert(label.visible and label.y==-39 and label.height==16)
     end
     assert(f.rankInfo.tip:find("500 rank points remaining") and f.rankInfo.tip:find("1h 00m"))
-    for _,i in ipairs({2,5,6,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
+    for _,i in ipairs({2,6,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
     for _,b in ipairs(f.ui.pools.hits) do
         if b.visible and b.tip=="Favorites" then b.action(); break end
     end
@@ -1324,9 +1325,8 @@ event("UPDATE_BATTLEFIELD_SCORE")
 assert(P.completed.damageDone==5210 and #P.d.matches==4)
 assert(P.analytics.summary(5)~=oldSummary and P.analytics.summary(5).best.damageDone==P.completed)
 local unchanged=P.analytics.summary(5)
-local names=P.analytics.players(unchanged)
 event("UPDATE_BATTLEFIELD_SCORE")
-assert(P.analytics.summary(5)==unchanged and P.analytics.players(unchanged)==names)
+assert(P.analytics.summary(5)==unchanged)
 local old=requests
 bg=false; P.tick()
 assert(requests==old)
@@ -2617,15 +2617,15 @@ do
     local full=A.summary(5)
     assert(full.n==2000 and full.w==1000 and full.hour==600 and full.q==2000)
     assert(full.best.damageDone==last and full.byMap[maps[1]].n==500 and #A.maps(full)==4)
-    assert(full.matches[1]==last and full.players==nil)
-    local players=A.players(full)
-    assert(players[1].ally==50 and players[1].enemy==50 and A.players(full)==players)
+    assert(full.matches[1]==last and A.players==nil)
+    -- Late rosters refresh the scoreboard without rebuilding match totals.
+    local revision=A.detailRevision
     last.rows={{name="Late",faction=1}}
     A.changed(last)
-    assert(A.summary(5)==full and #A.players(full)==2)
+    assert(A.summary(5)==full and full.matches[1].rows[1].name=="Late" and A.detailRevision==revision+1)
     P.view=3
     P.window:Show()
-    for _,page in ipairs({2,3,5,6}) do
+    for _,page in ipairs({2,3,6}) do
         visit(page)
         P.render() -- warm the HUD session cache before measuring idle refreshes
         local pages,builds=P.metrics.pages,P.metrics.summaries

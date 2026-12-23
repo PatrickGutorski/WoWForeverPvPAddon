@@ -101,53 +101,18 @@ function A.session()
     summaries[1]=nil
 end
 -- Final rewards and the roster can arrive after the match is saved.
-local fields={"result","duration","honorGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","team","wait"}
+local fields={"result","duration","honorGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","wait"}
 local last={}
-local function samePlayers(a,b)
-    if a==b then return true end
-    if not a or not b or #a~=#b then return false end
-    for i,r in ipairs(a) do
-        if r.name~=b[i].name or r.faction~=b[i].faction then return false end
-    end
-    return true
-end
 function A.changed(m)
     local changed=last.match~=m
     for _,key in ipairs(fields) do
         if m[key]~=last[key] then changed=true; last[key]=m[key] end
     end
-    if changed then summaries={}
-    elseif not samePlayers(last.rows,m.rows) then
-        for _,s in pairs(summaries) do
-            s.players=nil
-            local map=s.byMap[m.map]
-            if map then map.players=nil end
-        end
-    end
-    last.match,last.rows=m,m.rows
+    if changed then summaries={} end
+    last.match=m
     A.detailRevision=(A.detailRevision or 0)+1
 end
 
-function A.players(s)
-    if s.players then return s.players end
-    local people,all={},{}
-    for _,m in ipairs(s.matches) do
-        for _,r in ipairs(m.rows or {}) do if r.name then
-            local a=people[r.name]
-            if not a then
-                a={name=r.name,n=0,ally=0,enemy=0}
-                people[r.name]=a; all[#all+1]=a
-            end
-            a.n=a.n+1
-            if r.faction and m.team then
-                if r.faction==m.team then a.ally=a.ally+1 else a.enemy=a.enemy+1 end
-            end
-        end end
-    end
-    table.sort(all,function(a,b) return a.n>b.n or a.n==b.n and a.name<b.name end)
-    s.players=all
-    return all
-end
 -- Resolve the client's statistic IDs once, then read only two counters per map.
 -- Lifetime counters overlap our saved matches. Never add the two sources.
 local statisticIDs,retry={},0

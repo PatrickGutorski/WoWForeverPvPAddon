@@ -26,7 +26,7 @@ The cards on **Overview** open the relevant reports. Honor and rank points per h
 
 **Overview** shows your last three battles and four battleground cards. For **All time**, the battle count and win/loss records on Overview and individual maps use WoW Statistics when available, including battles played before installation. Losses are games played minus wins. Shorter periods use saved matches. Games, wins and win rates on the cards are lifetime statistics. The selected time range controls hourly rates, recent battles and the time estimate for the next rank. Honor per hour and battles per hour use matches with readable honor and positive duration. Rank points per hour includes completed matches with known rank gains, including zero. All three exclude queue time.
 
-**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics or match history. Players filters repeat appearances by map and relationship.
+**Maps** compares results for the selected time range, including average queue, win rate and currency rates. Select one battleground for its statistics or match history.
 
 Once you have results, choose a map or personal best to open the corresponding history or scoreboard. Filter the scoreboard by team and use Back to return to the same list. Hover over players for damage and healing per minute of the full match. A dash means information is unavailable.
 
@@ -172,7 +172,7 @@ Enable **Settings → Battle HUD → Reputation bar** to show progress within yo
 
 ### Dashboard performance
 
-Match history is the source for dashboard statistics. The addon builds totals, map records and personal bests together on first use for each time range. It reuses these summaries until a match finishes, a late score changes a result, or the time range changes. The Players page groups roster entries only when opened. Caches are kept in memory and rebuilt after a reload.
+Match history is the source for dashboard statistics. The addon builds totals, map records and personal bests together on first use for each time range. It reuses these summaries until a match finishes, a late score changes a result, or the time range changes. Caches are kept in memory and rebuilt after a reload.
 
 The HUD continues to update the clock, objectives and honor live. Combat statistics update on scoreboard events. A fallback reads cached scores after three seconds without an initial event or seven seconds without another event.
 

@@ -130,7 +130,7 @@ SlashCmdList.FOREVERPVPCONTROL("settings")
 P.nav[13].action()
 click(P.window.ui,"Tracking")
 P.window.scripts.OnMouseWheel(P.window,-6)
-P.nav[5].action()
+P.nav[2].action()
 for _,h in ipairs(P.window.ui.pools.hits) do
     assert(not h.visible or (h.tip~="Kill on Sight" and h.tip~="Encounters"))
 end
