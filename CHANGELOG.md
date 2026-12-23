@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.100
+
+- Switch between a movable Overview and Full roster. Team composition remembers your view and class filter across matches and UI reloads.
+- Compare classes on a shared scale. A faction-colored +2 shows which side has two more players of that class. Missing roster data appears as a dash.
+- Select a class to filter both teams, scroll each roster independently, or expand and collapse all groups.
+
 ## 0.3.99
 
 - The minimap button now uses the Battle HUD helmet.
