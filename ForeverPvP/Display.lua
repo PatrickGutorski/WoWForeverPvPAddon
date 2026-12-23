@@ -429,7 +429,7 @@ local function composition()
         local x=rosterX[s]
         local column=lines[s]
         local width=#column>visible and 343 or 355
-        local rankWidth=t.rankCount>0 and 54 or 0
+        local rankWidth=t.rankCount>0 and 36 or 0
         c:card(x,106,355,444,"nav")
         if t.total==0 then
             crest(c,s,x+149,250,56,.55)
@@ -467,7 +467,6 @@ local function composition()
                 c:label(x+23,y,endX-x-31-(p.own and 45 or 0),rowHeight,p.name,13,p.own and "gold" or "text")
                 if p.own then c:label(endX-50,y,42,rowHeight,"YOU",10,"gold","RIGHT") end
                 if t.rankCount>0 then
-                    if p.rank then c:icon("Ranks",x+width-52,y+4,14,"gold") end
                     c:label(x+width-36,y,26,rowHeight,val(p.rank),14,p.rank and "gold" or "sub","RIGHT")
                 end
                 c:hit(x,y,width,rowHeight,nil,p.name.."|n"..title.." • "..(p.rank and "Rank "..p.rank or "Rank unavailable"))
