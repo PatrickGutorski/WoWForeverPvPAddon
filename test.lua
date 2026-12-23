@@ -2853,6 +2853,13 @@ do
     assert(shown("Icewing") and not shown("Click an objective timer to announce it in chat"))
     assert(share("Announce|nAlliance"):find("Fortifications remaining"))
     assert(share("Click to announce timer in instance chat"):find("contested"))
+    local names={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
+        "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
+    for _,node in ipairs(P.d.live.nodes) do
+        node.state,node.ends,node.span="Contested",time()+60,120
+    end
+    P.render()
+    for _,name in ipairs(names) do assert(shown(name),name) end
 end
 -- Replay an event storm using the deferred timer mock.
 simulateMatch("ab")

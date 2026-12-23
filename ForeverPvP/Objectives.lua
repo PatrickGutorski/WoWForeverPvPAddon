@@ -1248,14 +1248,16 @@ local function avRow(c,m,index,x,y,w)
     local width=w-buttonSize-buttonGap
     local showChat=objectiveHit(c,m,n,x,y,width,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
     local nameWidth=width-(showChat and timerWidth+3 or timer and 38 or 0)
-    local text=avNames[index]
-    if nameWidth<80 then
-        text=({[1]="DB N",[2]="DB S",[4]="SHB",[6]="TP",[7]="E FW",[8]="W FW",
-            [9]="Aid",[11]="SHGY",[15]="Relief"})[index] or text
-    end
     -- Contested bars show the attacker. Only confirmed control colors the name.
     local owner=ownerColor(n)
-    c:label(x,y,nameWidth,buttonSize,text,11,destroyed and "dim" or owner or "white")
+    local label=c:label(x,y,nameWidth,buttonSize,avNames[index],11,destroyed and "dim" or owner or "white")
+    if timer and label.IsTruncated and label:IsTruncated() then
+        local font,_,flags=label:GetFont()
+        for size=10,8,-1 do
+            label:SetFont(font,size,flags)
+            if not label:IsTruncated() then break end
+        end
+    end
     if timer and showChat then chatTimer(c,n,x+width,y,buttonSize,timer)
     elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"gold","RIGHT") end
     if contested and n.ends then
