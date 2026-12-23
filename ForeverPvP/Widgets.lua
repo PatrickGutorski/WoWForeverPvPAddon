@@ -47,19 +47,38 @@ end
 -- HUD and journal share textures. Sample the opaque interior on the HUD
 -- so the alpha masks around the journal corners stay outside its bounds.
 local inset={Strip=.25,Card=.25,Tile=.25,Dusk=.025,Pines=.025,Basin=.025,Frost=.025,Isles=.025}
+local function panelSize(w,h) return w>=64 and h>=64 end
 local function texture(f) return f:CreateTexture(nil,"ARTWORK") end
 function UI:art(file,x,y,w,h,color,layer,alpha)
     local t=nextRegion(self,"tex",texture)
     place(t,x,y,w,h)
     t:SetDrawLayer("ARTWORK",layer or 1)
     t:SetTexture(media..file..".tga")
-    local edge=self.square and inset[file] or 0
+    -- Large background fills use the opaque center. UI:card adds the corners.
+    local fill=panelSize(w,h) and (file=="Strip" or file=="Tile" or file=="Card")
+    local edge=(self.square or fill) and inset[file] or 0
     t:SetTexCoord(edge,1-edge,edge,1-edge)
     t:SetVertexColor(rgb(color or "white"))
     t:SetAlpha(alpha or 1)
     return t
 end
+-- Keep panel corners at a fixed size. Only stretch the opaque interior of
+-- Tile.tga (64 x 64, 10 px radius). Include a small margin around its curve.
+local corner,uv=9,12/64
+local function panelEdge(ui,x,y,w,color,level,top,bottom)
+    ui:art("Tile",x,y,corner,corner,color,level):SetTexCoord(0,uv,top,bottom)
+    ui:art("Tile",x+corner,y,w-2*corner,corner,color,level):SetTexCoord(uv,1-uv,top,bottom)
+    ui:art("Tile",x+w-corner,y,corner,corner,color,level):SetTexCoord(1-uv,1,top,bottom)
+end
 function UI:card(x,y,w,h,color,level)
+    if not self.square and panelSize(w,h) then
+        color,level=color or "card",level or -5
+        panelEdge(self,x,y,w,color,level,0,uv)
+        panelEdge(self,x,y+h-corner,w,color,level,1-uv,1)
+        local middle=self:art("Tile",x,y+corner,w,h-2*corner,color,level)
+        middle:SetTexCoord(uv,1-uv,uv,1-uv)
+        return middle
+    end
     local style=w>h*5 and "Strip" or w>h*1.5 and "Card" or "Tile"
     return self:art(style,x,y,w,h,color or "card",level or -5)
 end

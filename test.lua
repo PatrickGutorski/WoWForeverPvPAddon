@@ -83,6 +83,19 @@ do
     function P.UI:finish()
         finish(self)
         local f=self.frame
+        -- Catch new dashboard panels that bypass UI:card and stretch a mask directly.
+        if P.window and self==P.window.ui then
+            local textures=self.pools.tex or {}
+            for i=1,textures.used or 0 do
+                local t=textures[i]
+                local style=t.width>=64 and t.height>=64 and tostring(t.texturePath):match("(%w+)%.tga$")
+                if style=="Tile" or style=="Card" or style=="Strip" then
+                    local l,r,top,bottom=unpack(t.uv)
+                    assert((l>0 and r<1) or (top>0 and bottom<1),
+                        "Stretched dashboard corners at "..t.x..","..(-t.y)..". Use UI:card")
+                end
+            end
+        end
         local pool=self.pools.text or {}
         for i=1,pool.used or 0 do
             local t=pool[i]
@@ -1418,6 +1431,35 @@ for _,style in ipairs({"Tile","Card","Strip","Dusk","Frost","Basin","Pines","Isl
                 assert(bytes:byte(pos)==255,style.." has a transparent corner")
             end
         end
+    end
+end
+-- Settings cards and future dashboard panels must not scale their corner masks.
+do
+    local canvas=P.UI.canvas(CreateFrame())
+    for _,size in ipairs({{480,322},{448,322},{944,90},{200,500},{300,300},{64,64}}) do
+        local w,h=unpack(size)
+        canvas:begin()
+        canvas:card(10,20,w,h)
+        canvas:finish()
+        local area,corners=0,0
+        local textures=canvas.pools.tex
+        for i=1,textures.used do
+            local t=textures[i]
+            assert(t.x>=10 and t.x+t.width<=10+w and -t.y>=20 and -t.y+t.height<=20+h)
+            for j=1,i-1 do
+                local u=textures[j]
+                assert(t.x+t.width<=u.x or u.x+u.width<=t.x or
+                    -t.y+t.height<=-u.y or -u.y+u.height<=-t.y)
+            end
+            area=area+t.width*t.height
+            local l,r,top,bottom=unpack(t.uv)
+            if (l==0 or r==1) and (top==0 or bottom==1) then
+                corners=corners+1
+                assert(t.width==9 and t.height==9)
+                assert((l==0)==(t.x==10) and (top==0)==(-t.y==20))
+            end
+        end
+        assert(corners==4 and area==w*h)
     end
 end
 -- Objective state is populated while the player uses Small, too.
