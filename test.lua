@@ -352,14 +352,18 @@ local function shown(text)
     end
 end
 local function checkReputationStrip(rate)
-    local found,divider
+    local found,divider,repRow,timeRow
     for _,h in ipairs(P.hud.ui.pools.hits) do
         if h.visible and type(h.tip)=="string" and h.tip:find(rate.." rep per hour",1,true) then found=true end
     end
     for _,t in ipairs(P.hud.ui.pools.tex) do
-        if t.visible and t.width==368 and t.height==2 and t.y==-95 then divider=true end
+        if t.visible and t.width==368 then
+            if t.height==20 and t.y==-54 then repRow=true end
+            if t.height==20 and t.y==-75 then timeRow=true end
+            if t.height==2 and t.y==-95 then divider=true end
+        end
     end
-    assert(found and divider and not shown(rate.."/h"))
+    assert(repRow and timeRow and found and divider and not shown(rate.."/h"))
 end
 C_Reputation={GetFactionDataByID=function(id)
     if id==890 then return C_Reputation.standing end
@@ -1617,7 +1621,7 @@ end
 toggleRep()
 assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==170 and shown("Battle Alerts"))
 checkBanner(74)
-assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-57)
+assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-54 and buttons["3,000 / 12,000"].height==20)
 local repHit
 for _,h in ipairs(P.hud.ui.pools.hits) do
     if h.visible and type(h.tip)=="string" and h.tip:find(rep.name,1,true) then repHit=h end
@@ -1637,7 +1641,7 @@ assert(factionID==889 and shown("Maximum standing") and not shown("Exalted"))
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
-    if w==226 then assert(x==12 and y==57 and h==14 and trackAlpha==.78); colors[color]=true end
+    if w==226 then assert(x==12 and y==58 and h==12 and trackAlpha==.78); colors[color]=true end
     return originalBar(self,x,y,w,h,progress,color,trackAlpha)
 end
 rep.nextReactionThreshold=21000
