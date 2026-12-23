@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.110
+
+- Battle results now appear inside the crossed-swords badge. Click anywhere on a Recent battles or Match history card to open the scoreboard.
+- Recent battles gives Honor, Reputation and Rank points separate columns. Battleground cards center hourly honor and rank point rates with their icons.
+- At Exalted, the addon stops tracking gains for that faction and hides its gains from the HUD, history and dashboard totals. Earlier records stay saved.
+
 ## 0.3.109
 
 - Objective timers now show a chat bubble in battle and in **Edit HUD**. Outside combat, click the name or timer to share the countdown in instance chat. A green check confirms your message appeared.

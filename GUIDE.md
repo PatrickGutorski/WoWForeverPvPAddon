@@ -1,4 +1,4 @@
-# Forever PvP 0.3.109
+# Forever PvP 0.3.110
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
