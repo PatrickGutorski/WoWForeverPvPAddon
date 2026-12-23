@@ -519,11 +519,17 @@ end
 local function detachedAnnouncements()
     local f=P.announcementPanel
     local m=P.preview or P.d.live
-    if P.uiHidden or not P.cfg.separateAnnouncements or not m or (not P.preview and m.result) then
+    local placing=P.window.placingCalls==true and P.window:IsShown()
+    local outside=not m or (not P.preview and m.result)
+    if P.uiHidden or not P.cfg.separateAnnouncements or (outside and not placing) then
         f:Hide()
         return
     end
-    local placing=P.window.placingCalls==true and P.window:IsShown()
+    if outside then
+        -- Keep placement samples separate from live reports and practice state.
+        m={map="Arathi Basin"}
+        if P.cfg.showAnnouncements~=false then O.previewAnnouncements(m) end
+    end
     if f.placing~=placing then
         f.placing=placing
         f:SetFrameStrata(placing and "FULLSCREEN_DIALOG" or "HIGH")
@@ -531,7 +537,7 @@ local function detachedAnnouncements()
     local ui=f.ui
     ui:begin()
     local height=not m.result and O.drawAnnouncements(ui,m,0,true) or 0
-    if height==0 and P.cfg.showAnnouncements~=false then
+    if height==0 and (placing or P.cfg.showAnnouncements~=false) then
         height=O.announcementHeaderHeight
         ui:card(0,0,O.announcementWidth,height)
         O.announcementHeader(ui,0,true)
@@ -2019,7 +2025,10 @@ local function settings()
             {"Overview","Announcement placement","Drag the separate panel by its dotted grip.",P.cfg.separateAnnouncements and "Separate panel" or "Below objectives",function()
                 P.cfg.separateAnnouncements=not P.cfg.separateAnnouncements
             end},
-            {"Gear","Announcement position","Unpin to show the separate panel’s drag bar.",P.cfg.callLock and "Pinned" or "Unpinned",function() P.cfg.callLock=not P.cfg.callLock end},
+            {"Gear","Announcement position",
+                P.cfg.separateAnnouncements and "Unpin to show the separate panel’s drag bar." or "Choose Separate panel to enable pinning.",
+                P.cfg.separateAnnouncements and (P.cfg.callLock and "Pinned" or "Unpinned") or "Disabled",
+                P.cfg.separateAnnouncements and function() P.cfg.callLock=not P.cfg.callLock end},
         }
     elseif tab=="Activity & export" then
         options={
@@ -2920,7 +2929,7 @@ local function diagnostics()
         for _,k in ipairs(keys) do values[#values+1]=row[k] or 0 end
         out[#out+1]=table.concat(values,",")
     end
-    copyReport("Forever PvP 0.3.93  •  Performance per minute, newest first",out)
+    copyReport("Forever PvP 0.3.94  •  Performance per minute, newest first",out)
 end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)

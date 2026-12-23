@@ -117,9 +117,12 @@ do
     local scale,mode,rep,lock=cfg.scale,cfg.bgView,cfg.showReputation,cfg.lock
     local live,practice,count,activeView=P.d.live,P.preview,#P.d.matches,P.view
     local function press(title)
-        local label=buttons[title]
-        for _,h in ipairs(P.window.ui.pools.hits) do
-            if h.visible and h.x==label.x-58 and h.y==label.y+10 then h.action(); return end
+        for _,label in ipairs(P.window.ui.pools.text) do
+            if label.visible and label.text==title and label.y<=-120 then
+                for _,h in ipairs(P.window.ui.pools.hits) do
+                    if h.visible and h.x==label.x-58 and h.y==label.y+10 then h.action(); return end
+                end
+            end
         end
         error("Missing gameplay control: "..title)
     end
@@ -174,12 +177,27 @@ do
     assert(buttons["Fit to panel"].visible and buttons["Below objectives"].visible)
     assert(sampleHas("Announcements") and sampleHas("Arathi Basin") and sampleHas("3 incoming"))
     assert((f.height-f.y)*f.scale<=622)
+    local panel=P.announcementPanel
+    assert(not panel:IsShown() and buttons.Disabled.visible)
+    for _,h in ipairs(P.window.ui.pools.hits) do
+        assert(not (h.visible and h.x==buttons["Announcement position"].x-58 and h.y==buttons["Announcement position"].y+10))
+    end
     press("Announcement placement")
+    assert(panel:IsShown() and panel.dragBar:IsShown() and panel.ui.pools.text.used==12)
+    panel.dragBar.pin.scripts.OnClick()
+    assert(panel:IsShown() and not panel.dragBar:IsShown() and cfg.callLock)
+    press("Announcement placement")
+    assert(not panel:IsShown() and buttons.Disabled.visible)
+    press("Announcement placement")
+    assert(panel:IsShown() and not panel.dragBar:IsShown() and cfg.callLock)
+    press("Announcement position")
+    assert(panel:IsShown() and panel.dragBar:IsShown())
     assert(f.width==P.objectives.announcementWidth and sampleHas("3 incoming") and not sampleHas("Arathi Basin"))
     press("Announcements")
-    assert(not f:IsShown())
+    assert(not f:IsShown() and panel:IsShown() and panel.h==22)
     P.speakPlayer=speak
     tab("Gameplay HUD")
+    assert(not panel:IsShown())
     local w=P.world
     local pending,alert,preview=w.pending,w.alert,w.preview
     P.nav[13].action()
@@ -2201,7 +2219,7 @@ do
     click("Announcements")
     cmd("live")
     toggleCalls("Announcement placement")
-    assert(not panel:IsShown())
+    assert(panel:IsShown() and panel.placing)
     P.d.live={map="Arathi Basin",events={},duration=30,opening=true}
     P.render()
     assert(panel:IsShown() and panel.h==22 and panel.ui.pools.text.used==1)
@@ -2233,7 +2251,7 @@ do
     GetTime=oldTime
     assert(panel.ui.pools.text.used==1)
     P.d.live.result="Win"; P.render()
-    assert(not panel:IsShown())
+    assert(panel:IsShown() and panel.placing)
     P.d.live=nil
     click("Tools")
     click("HUD debug")

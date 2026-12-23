@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.94
+
+- Move and pin the separate Announcements panel outside battlegrounds while its settings are open.
+- Disable the position control when announcements appear below objectives, preserving the saved pin preference.
+
 ## 0.3.93
 
 - Pin the HUD, separate Announcements panel or Nearby Enemies panel from its dotted drag bar. Unpin in Settings to restore the bar.
