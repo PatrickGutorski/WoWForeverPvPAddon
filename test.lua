@@ -554,6 +554,16 @@ do
     assert(f.profileUI.pools.tex[1].texturePath:find("HordeSky.tga",1,true))
     assert(P.hud.ui.pools.tex[1].texturePath:find("Pines.tga",1,true))
     assert(P.d==live and not menu:IsShown() and buttons["Offline • saved"].visible and buttons["7,654"].visible)
+    assert(buttons["Next reward   •   Battle standard"].visible and buttons["500 RP to Rank 7   •   ~1h 00m in battle"].visible)
+    for _,label in ipairs(f.ui.pools.text) do
+        assert(not (label.visible and label.text==other.displayName))
+    end
+    local artwork
+    for _,t in ipairs(f.ui.pools.tex) do
+        if t.visible and t.texturePath:find("Dusk.tga",1,true) and t.y==-12 then artwork=t end
+    end
+    assert(artwork and artwork.width==4*artwork.height and artwork.x+artwork.width<f.periodButton.x)
+    assert(f.periodButton.y-f.periodButton.height/2==artwork.y-artwork.height/2)
     assert(buttons["9,876"].visible and buttons["17"].visible and buttons["50.0%"].visible)
     for _,value in ipairs({"500 / 1,000","50.0%"}) do
         local label=buttons[value]

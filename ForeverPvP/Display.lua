@@ -1522,30 +1522,43 @@ local function overview()
     local s=A.summary(period,profile)
     local games,wins=mapTotals("All")
     local won,lost,winRate,battles=battleRecord(s,games,wins)
+    local function panel(x,y,w,h,color,layer,alpha)
+        c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
+    end
     local r=profile or P
     local nextRank=r.rank and r.rank+1
-    local progress="Rank progress unavailable"
+    local title,progress="Rank rewards","Rank progress unavailable"
     if nextRank and ranks[nextRank] then
-        progress="Next   •   Rank "..nextRank.."   •   "..ranks[nextRank]
+        title="Next reward   •   "..ranks[nextRank]
+        progress="Unlocks at Rank "..nextRank
         if r.threshold and r.step then
             local remaining=math.max(0,r.threshold-r.step)
-            progress=progress.."   •   "..digits(remaining).." RP left"
+            progress=digits(remaining).." RP to Rank "..nextRank
             if s.rpHour and s.rpHour>0 then
                 local minutes=math.ceil(60*remaining/s.rpHour)
                 progress=progress..fmt("   •   ~%dh %02dm in battle",math.floor(minutes/60),minutes%60)
             end
         end
-    elseif r.rank==14 then progress="Highest rank reached" end
-    c:art("Dusk",X,12,W,86,"white",-6):SetTexCoord(0,1,.12,.88)
-    c:art("Strip",X,12,W,86,"bg",-5,.54)
-    c:label(X+16,16,W-206,27,displayName(character(),profileKey or P.key),18,"text","LEFT",true)
-    c:label(X+16,43,W-206,22,progress,13,"gold","LEFT",true)
-    local periodGain=repText(s)
-    c:label(X+16,65,W-206,22,digits(battles).." battles   •   "..fmt("%.1f h",s.sec/3600).." timed   •   "..statText("honorGained",digits(s.h)).." honor   •   "..signed(s.rp).." RP"..(periodGain and "   •   "..statText("repGained",periodGain) or ""),12,"sub")
-    c:hit(X,12,W-184,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
-    local function panel(x,y,w,h,color,layer,alpha)
-        c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
+    elseif r.rank==14 then
+        title,progress="Rank 14","Highest rank reached"
     end
+
+    -- Dusk is 4:1. Keep the duel between the text and the period picker.
+    local artWidth=86*4
+    local artX=X+W-176-artWidth
+    panel(X,12,W,86,"nav",-7)
+    c:art("Dusk",artX,12,artWidth,86,"white",-6,.85)
+    c:art("MapFade",artX,12,96,86,"nav",-5):SetTexCoord(1,0,0,1)
+    c:art("MapFade",artX+artWidth-54,12,54,86,"nav",-5)
+    c:icon("Ranks",X+16,24,18,"gold")
+    c:label(X+43,18,artX-X-43,26,title,18,"text","LEFT",true)
+    c:label(X+16,45,artX-X-16,21,progress,13,"gold")
+    local periodGain=repText(s)
+    local totals={digits(battles).." battles",fmt("%.1f h timed",s.sec/3600),
+        statText("honorGained",digits(s.h)).." honor",signed(s.rp).." RP"}
+    if periodGain then totals[#totals+1]=statText("repGained",periodGain) end
+    c:label(X+16,68,artX-X+64,22,table.concat(totals,"   •   "),12,"sub","LEFT",true)
+    c:hit(X,12,W-176,86,function() show(8) end,"Open rank rewards. Estimates use the selected period and exclude queue time.")
     panel(X,109,W,64,"card",-5)
     local function summaryStat(i,icon,title,value,tint,target,tip)
         local x,w=grid(i,6)
@@ -2205,7 +2218,7 @@ end
 local function togglePeriod()
     if P.window.characterMenu then P.window.characterMenu:Hide() end
     local overview=page==1 and not gear
-    local menu=openDropdown("periodMenu","periodButton",overview and W-161 or railX-X,145,#periods,overview and 72 or 76)
+    local menu=openDropdown("periodMenu","periodButton",overview and W-161 or railX-X,145,#periods,overview and 77 or 76)
     if not menu then return end
     local ui=menu.ui
     ui:begin()
@@ -2583,10 +2596,10 @@ function P.refresh()
     if not gear and page==1 then
         X,W=sidebarWidth+24,944
         local x=X+W-161
-        G.dropdownPanel(c,x,34,145,32,"raised")
-        c:label(x+12,34,100,32,periods[period],13)
-        c:icon("Right",x+118,43,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
-        f.periodButton=c:hit(x,34,145,32,togglePeriod)
+        G.dropdownPanel(c,x,39,145,32,"raised")
+        c:label(x+12,39,100,32,periods[period],13)
+        c:icon("Right",x+118,48,14,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
+        f.periodButton=c:hit(x,39,145,32,togglePeriod)
     elseif gear and not gear.detail or not gear and (page==11 or page==9) then
         X,W=sidebarWidth+24,944
     else
