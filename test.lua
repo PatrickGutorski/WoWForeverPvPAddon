@@ -2259,6 +2259,98 @@ do
     P.d.live=nil
     C_UIWidgetManager,elapsed,P.view,C_AreaPoiInfo=manager,oldElapsed,view,poi
 end
+-- Recover flags on late entry without replaying pickup messages.
+do
+    local savedCount,savedPos,savedAuras=GetNumBattlefieldFlagPositions,C_PvP.GetBattlefieldFlagPosition,C_UnitAuras
+    local savedTime,savedView,savedLive=now,P.view,P.d.live
+    local markers={}
+    GetNumBattlefieldFlagPositions=function() return #markers end
+    C_PvP.GetBattlefieldFlagPosition=function(i,map)
+        if map==123 then return .4,.6,markers[i] end
+    end
+    local function join(map)
+        local m={map=map,at=now,events={},team=1,duration=720,bars=map==wg.map and "1 / 1" or "700 / 500"}
+        P.d.live,P.view=m,2
+        O.update(m,true)
+        assert(m.joinedLate)
+        return m
+    end
+    local function check(m,index,state,color,barColor,sweeps)
+        P.render()
+        local n=m.nodes[index]
+        assert(n.state==state,n.name.." "..n.state)
+        local ui=P.hud.ui.pools
+        assert(ui.sweeps.used==sweeps,n.name.." sweeps")
+        for _,label in ipairs(ui.text) do
+            if label.visible and label.x==36 and label.text==n.name then
+                assert(label.rgb==color,n.name)
+                for _,bar in ipairs(ui.tex) do
+                    if bar.visible and bar.x==36 and bar.y==label.y-22 and bar.drawOrder==-1 then
+                        assert(bar.tint==barColor and bar.alpha==(state=="Home" and .5 or 1))
+                        return
+                    end
+                end
+            end
+        end
+        error("Missing flag bar "..n.name)
+    end
+    local blue,red,white="83bfff","ff8995","ffffff"
+    markers={137218,137200}
+    local m=join(wg.map)
+    check(m,1,"Carried",blue,red,2)
+    check(m,2,"Carried",red,blue,2)
+    send(m,"NEUTRAL","The Alliance flag was returned to its base!")
+    O.update(m,true)
+    check(m,1,"Home",blue,white,1)
+    markers={}
+    m=join(wg.map)
+    assert(m.nodes[1].state=="Unknown")
+    now=now+5
+    O.update(m,true)
+    check(m,1,"Home",blue,white,0)
+    check(m,2,"Home",red,white,0)
+    markers={"HordeFlag"}
+    O.update(m,true)
+    check(m,2,"Carried",red,blue,1)
+    m=join(di.map)
+    check(m,5,"Carried",red,red,1)
+    markers={137200}
+    O.update(m,true)
+    check(m,5,"Carried",blue,blue,1)
+    markers={}
+    O.update(m,true)
+    now=now+5
+    O.update(m,true)
+    check(m,5,"Home",white,white,0)
+    GetNumBattlefieldFlagPositions=function() error("unavailable") end
+    m=join(di.map)
+    now=now+6
+    O.update(m,true)
+    assert(m.nodes[5].state=="Unknown")
+    C_UnitAuras={GetUnitAuraBySpellID=function(unit,id)
+        if unit=="player" and (id==1284560 or id==23333) then return {spellId=id} end
+    end}
+    O.update(m,true)
+    check(m,5,"Carried",blue,blue,1)
+    m=join(wg.map)
+    check(m,2,"Carried",red,blue,1)
+    m.markers={{name="Alliance flag",description="At base"}}
+    O.update(m,true)
+    check(m,1,"Home",blue,white,1)
+    C_UnitAuras=nil
+    local oldRow=C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo
+    local icon={iconState=2,state1Tooltip="Center flag at base",state2Tooltip="Center flag carried by Scout"}
+    C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo=const({shownState=1,rightIcons={icon}})
+    m=join(di.map)
+    O.update(m,false,{[12]=true})
+    check(m,5,"Carried",red,red,1)
+    icon.iconState=1
+    O.update(m,false,{[12]=true})
+    check(m,5,"Home",white,white,0)
+    C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo=oldRow
+    GetNumBattlefieldFlagPositions,C_PvP.GetBattlefieldFlagPosition,C_UnitAuras=savedCount,savedPos,savedAuras
+    now,P.view,P.d.live=savedTime,savedView,savedLive
+end
 -- A missed defense and a stale Mine owner, as in the 30 / 240 screenshot.
 local live={map="Arathi Basin",at=now,events={},team=1}
 P.d.live=live

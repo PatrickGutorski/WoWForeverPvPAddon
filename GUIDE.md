@@ -1,4 +1,4 @@
-# Forever PvP 0.3.111
+# Forever PvP 0.3.112
 
 For World of Warcraft Forever 1.60.1. Copy the ForeverPvP folder into the Forever client's Interface/AddOns folder and enable it at character select. Restart the client if the addon isn't listed.
 
@@ -108,7 +108,7 @@ When you join a battle in progress, the HUD reads current scores and objectives 
 
 Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Long names can shrink to fit beside the timer.
 
-In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name. Both battlegrounds keep the last valid score and pause estimates when score updates are missing or move backward. In Warsong Gulch and Darkspear Islands, a white highlight sweeps across the flag bar while a player carries the flag.
+In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name. Both battlegrounds keep the last valid score and pause estimates when score updates are missing or move backward. In Warsong Gulch and Darkspear Islands, a white highlight sweeps across the flag bar while a player carries the flag. On late entry the addon checks live flag markers, visible carrier buffs and objective tooltips. With a loaded score and five seconds of readable map updates without a matching carrier, it assumes the flag is home. Hidden carriers or dropped flags can make this inference inaccurate. Battleground announcements take priority.
 
 **Settings → Battle Alerts → Ping sounds** lets you enable a short ping for player calls, game objective updates or both. Both switches default to off. Adjust **Ping volume** in 25% steps and select **Play ping** to check the sound. Pings use the Sound Effects channel.
 

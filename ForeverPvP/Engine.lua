@@ -327,7 +327,9 @@ local function battlefield(m)
                 if not explicit and basin and type(texture)=="number" and texture>=15 and texture<=40 then
                     textures[#textures+1]={name=name,index=texture}
                 end
-                if owner then list[#list+1]={name=name,state=owner,side=side,explicit=explicit} end
+                if (scene=="Pines" or scene=="Isles") and name:lower():find("flag") then
+                    list[#list+1]={name=name,description=desc,side=side}
+                elseif owner then list[#list+1]={name=name,state=owner,side=side,explicit=explicit} end
             end
         end
     end
@@ -767,8 +769,9 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
         local id=field(clean(a),"widgetID")
         if id then
             if widgetMap~=m.map then widgetMap,widgetScene=m.map,P.objectives.scene(m.map) end
-            if widgetScene=="Pines" then schedule(m,"widgetScores")
-            elseif widgetScene=="Isles" or widgetScene=="Basin" then schedule(m,"widgetScores",id) end
+            if widgetScene=="Pines" or widgetScene=="Isles" or widgetScene=="Basin" then
+                schedule(m,"widgetScores",id)
+            end
         end
     elseif event=="UPDATE_BATTLEFIELD_SCORE" then
         metrics.scores=metrics.scores+1

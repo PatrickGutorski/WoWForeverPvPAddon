@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.112
+
+- Joining Warsong Gulch or Darkspear Islands mid-match now restores flag states from live markers, visible carrier buffs and objective tooltips. A steady absence of carrier markers can also indicate a flag at home.
+- Recovered flags use the same faction colors, carried highlight and half-opacity home bar as announced flags. Warsong icons keep their owning faction colors.
+
 ## 0.3.111
 
 - Arathi Basin and Darkspear Islands ignore temporary 0–0 scores on late entry. Darkspear measures complete scoring intervals for each faction and pauses predictions when ownership is unknown and a score stops updating.

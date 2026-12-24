@@ -102,6 +102,7 @@ local function prepare(m)
     return scene
 end
 local function set(node,state,side,seconds)
+    node.flagSnapshot,node.noMarkerSince=nil,nil
     node.avContestedSeen=nil
     node.state=state
     node.side=side
@@ -324,7 +325,7 @@ function O.markers(m,seen)
         end
     end
     for _,p in ipairs(m.markers or {}) do
-        local i=not p.conflictID and identify(scene,p.name:lower())
+        local i=p.state and not p.conflictID and identify(scene,p.name:lower())
         local node=i and m.nodes[i]
         -- Allow one refresh for POIs to catch up with an announcement.
         if node and not (seen and seen[i]) and
@@ -485,6 +486,132 @@ local function sample(m,a,b)
         s.nextTickA,s.nextTickB=s.tickA,s.tickB
     end
 end
+-- Recover pickups that happened before our chat subscription. Only update
+-- unknown or inferred rows. Once chat confirms a row it takes precedence.
+local flagTextures={[137200]=A,[137201]=A,[137218]=H,[137219]=H,AllianceFlag=A,HordeFlag=H}
+local function recoverFlags(m,scene,ids,freshMap)
+    if not m.joinedLate then return end
+    local wsg=scene=="Pines"
+    local first,last=wsg and 1 or 5,wsg and 2 or 5
+    local function pending(n)
+        return n.state=="Unknown" or n.flagSnapshot or (not wsg and n.state=="Carried" and not n.side)
+            or (n.state=="Resetting" and not n.ends)
+    end
+    if not pending(m.nodes[first]) and not pending(m.nodes[last]) then return end
+    local carrying,home={},{}
+    local function observe(name,description,side)
+        local text=(name.." "..(description or "")):lower()
+        if not text:find("flag") then return end
+        local i=5
+        if wsg then
+            i=identify(scene,text)
+            if not i and text:find("flagge der allianz") then i=1 end
+            if not i and text:find("flagge der horde") then i=2 end
+        end
+        if not i then return end
+        if contains(text,{"at base","at the base","at its base","returned","at home","in der basis"}) then
+            home[i]=true
+        elseif contains(text,{"carried","picked up","getragen","aufgenommen"}) then
+            if wsg then carrying[i]=i==1 and H or A
+            else carrying[i]=faction(text) or side end
+        end
+    end
+    if freshMap then
+        for _,point in ipairs(m.markers or {}) do
+            observe(point.name,point.description,point.side)
+        end
+    end
+    local widgets=C_UIWidgetManager or {}
+    for id in pairs(ids) do
+        local row=read(widgets.GetDoubleStateIconRowVisualizationInfo,id)
+        if row and read(function() return row.shownState end)==1 then
+            for _,side in ipairs({A,H}) do
+                local icons=read(function() if side==A then return row.leftIcons else return row.rightIcons end end)
+                for k=1,16 do
+                    local icon=icons and read(element,icons,k)
+                    if not icon then break end
+                    local tip=read(function()
+                        if icon.iconState==1 then return icon.state1Tooltip end
+                        if icon.iconState==2 then return icon.state2Tooltip end
+                    end)
+                    if type(tip)=="string" then observe(tip,nil,side) end
+                end
+            end
+        end
+        local pair=read(widgets.GetDoubleIconAndTextWidgetVisualizationInfo,id)
+        if pair and read(function() return pair.shownState end)==1 then
+            local l,r=read(function() return pair.leftTooltip,pair.rightTooltip end)
+            if type(l)=="string" then observe(l) end
+            if type(r)=="string" then observe(r) end
+        end
+    end
+    local count=read(GetNumBattlefieldFlagPositions)
+    local map=read(C_Map and C_Map.GetBestMapForUnit,"player")
+    local complete=map and type(count)=="number" and count>=0 and count<=last-first+1
+    if complete then
+        for k=1,count do
+            local x,y,texture
+            if C_PvP and C_PvP.GetBattlefieldFlagPosition then
+                x,y,texture=read(C_PvP.GetBattlefieldFlagPosition,k,map)
+            else x,y,texture=read(GetBattlefieldFlagPosition,k) end
+            local team=flagTextures[texture]
+            if not team or not x or not y then complete=false
+            elseif wsg then carrying[team==A and 1 or 2]=team==A and H or A
+            else carrying[5]=team end
+        end
+    end
+    -- A carrier aura also works when the map hides the marker or uses a
+    -- neutral texture. Limit group scans to the regular map refresh.
+    local aura=C_UnitAuras and C_UnitAuras.GetUnitAuraBySpellID
+    if freshMap and aura then
+        local function check(unit)
+            if wsg then
+                if read(aura,unit,23335) then carrying[1]=H end -- Silverwing
+                if read(aura,unit,23333) then carrying[2]=A end -- Warsong
+            elseif read(aura,unit,1284560) then
+                local team=read(UnitFactionGroup,unit)
+                if team==A or team==H then carrying[5]=team end
+            end
+        end
+        check("player")
+        check("target")
+        check("focus")
+        check("arena1")
+        check("arena2")
+        for k=1,math.min(40,read(GetNumGroupMembers) or 0) do check("raid"..k) end
+        local plates=read(C_NamePlate and C_NamePlate.GetNamePlates)
+        for k=1,40 do
+            if carrying[first] and carrying[last] then break end
+            local plate=plates and read(element,plates,k)
+            if not plate then break end
+            local unit=read(function() return plate.namePlateUnitToken end)
+            if unit then check(unit) end
+        end
+    end
+    for i=first,last do
+        local n=m.nodes[i]
+        if pending(n) then
+            local side=carrying[i]
+            local state
+            if side==A or side==H then state="Carried"
+            elseif n.state=="Carried" and not n.flagSnapshot then n.noMarkerSince=nil
+            elseif home[i] then state="Home"
+            elseif freshMap and complete and m.bars then
+                -- Wait out loading snapshots. An unavailable or unreadable
+                -- flag feed is never equivalent to a count of zero.
+                n.noMarkerSince=n.noMarkerSince or time()
+                if time()-n.noMarkerSince>=5 then state="Home" end
+            elseif freshMap then n.noMarkerSince=nil end
+            if state then
+                if state=="Carried" then n.noMarkerSince=nil else side=nil end
+                if state~=n.state or side~=n.side then
+                    set(n,state,side)
+                    n.flagSnapshot=true
+                end
+            end
+        end
+    end
+end
 function O.update(m,freshMap,widgetIDs)
     local scene=prepare(m)
     if not scene then return end
@@ -497,11 +624,12 @@ function O.update(m,freshMap,widgetIDs)
         end
     end
     local resource=scene=="Isles" or scene=="Basin"
-    local ids=resource and (widgetIDs or {})
+    local ids=(resource or (scene=="Pines" and m.joinedLate)) and (widgetIDs or {})
     local a,b=O.scores(m,ids)
     if scene=="Pines" then
         if a and b and a>=0 and b>=0 and a<=3 and b<=3 then flagTotals(m,a,b)
         else flagTotals(m) end
+        recoverFlags(m,scene,ids,freshMap)
         return
     end
     if resource then
@@ -514,6 +642,7 @@ function O.update(m,freshMap,widgetIDs)
     -- Apply scores before icons so the first nonzero score overrides an
     -- opening placeholder on the same refresh.
     if a and b then m.bars=a.." / "..b end
+    if scene=="Isles" then recoverFlags(m,scene,ids,freshMap) end
     local seen={}
     if ids then
         for id in pairs(ids) do O.widget(m,id,seen) end
