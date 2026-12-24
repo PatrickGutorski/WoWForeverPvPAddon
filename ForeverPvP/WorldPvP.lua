@@ -199,15 +199,51 @@ local function enemyName(u,known)
     if known and known.name and known.name:sub(1,#first+1)==first.." " then return known.name end
     return first
 end
+-- Only use the current match's roster to identify an observed unit. A
+-- scoreboard entry alone is not evidence that the player is nearby.
+local cachedRows,byGUID,byName=nil,{},{}
+local function roster()
+    local rows=P.d.live and P.teamMatch==P.d.live and P.teamRows
+    if rows~=cachedRows then
+        cachedRows,byGUID,byName=rows,{},{}
+        for _,r in ipairs(rows or {}) do
+            if r.guid then byGUID[r.guid]=r end
+            if r.name and r.name~="—" and r.name~="" then
+                if byName[r.name]==nil then byName[r.name]=r else byName[r.name]=false end
+            end
+        end
+    end
+    return rows
+end
+local function opponent(r)
+    local m=P.d.live
+    return not r.own and r.side~=(m.faction or m.team or P.team)
+end
+local function observedEnemy(u,id)
+    if P.d.live then
+        local r=roster() and byGUID[id]
+        if r then return opponent(r),r end
+        if not read(UnitIsPlayer,u) then return false end
+        local hostile=read(UnitIsEnemy,"player",u)
+        if hostile~=nil then return hostile end
+        if read(UnitCanAttack,"player",u) then return true end
+    elseif not read(UnitIsPlayer,u) then return false end
+    return read(UnitFactionGroup,u)==(P.team==1 and "Horde" or "Alliance")
+end
 local function observe(u)
     W.units[u]=nil
-    if not read(UnitIsPlayer,u) or read(UnitIsVisible,u)==false then return end
-    local faction=read(UnitFactionGroup,u)
-    if faction~=(P.team==1 and "Horde" or "Alliance") then return end
+    if read(UnitIsVisible,u)==false then return end
     local id=read(UnitGUID,u)
-    if not id then return end
+    if not id and P.d.live and roster() and read(UnitIsPlayer,u) then
+        local row=byName[enemyName(u)]
+        id=row and row.guid
+    end
+    if not id or id==P.guid then return end
+    local enemy,r=observedEnemy(u,id)
+    if not enemy then return end
     local watch=W.list(P.d)[id]
     local name=enemyName(u,W.near[id] or watch)
+    if not name and r and r.name~="—" then name=r.name end
     if not name then return end
     local now=time()
     local e=W.near[id] or {guid=id}
@@ -216,8 +252,9 @@ local function observe(u)
     -- Sort by the start of this sighting so the row stays under the cursor.
     if fresh then e.firstSeen=now end
     W.units[u],W.near[id]=id,e
+    e.pingOnly=nil
     e.at,e.name,e.zone=now,name,read(GetRealZoneText)
-    e.class=select(2,read(UnitClass,u)) or e.class
+    e.class=select(2,read(UnitClass,u)) or (r and r.class) or e.class
     e.level=read(UnitLevel,u) or e.level
     e.dead=read(UnitIsDeadOrGhost,u)
     e.targeting=read(UnitIsUnit,u.."target","player")
@@ -245,7 +282,7 @@ local function observe(u)
 end
 -- CHAT_MSG_PING supplies formatted sender text separately. Only the body
 -- can identify a target. Never infer one from the sender or current target.
-local kits={attack="Attack",warning="Warning",assist="Assist",onmyway="OnMyWay",
+local kits={attack="Attack",warning="Warning",threatening="Threat",assist="Assist",onmyway="OnMyWay",
     nonthreat="NonThreat",threat="Threat"}
 local function chatPing(text)
     if type(text)~="string" or text=="" then return end
@@ -257,17 +294,28 @@ local function chatPing(text)
     local body=text:gsub("|H.-|h",""):gsub("|h",""):gsub("|A.-|a"," "):gsub("|T.-|t"," ")
         :gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|cn.-:",""):gsub("|r",""):gsub("%s+"," "):lower()
     local target,first,last
-    for _,enemy in pairs(W.near) do
-        if enemy.name and enemy.name~="" then
-            local name=enemy.name:lower():gsub("(%W)","%%%1")
-            local from,to=body:find("%f[%w'\128-\255]"..name.."%f[^%w'\128-\255]")
-            if from then
-                if target then return end
-                target,first,last=enemy,from,to
-            end
-        end
+    local function match(enemy)
+        if not enemy.name or enemy.name=="" or enemy.name=="—" then return end
+        local name=enemy.name:lower():gsub("(%W)","%%%1")
+        local from,to=body:find("%f[%w'\128-\255]"..name.."%f[^%w'\128-\255]")
+        if not from then return end
+        if target and target.guid~=enemy.guid then return true end
+        target,first,last=enemy,from,to
     end
-    if not target then return end
+    for _,enemy in pairs(W.near) do if match(enemy) then return end end
+    for _,r in ipairs(roster() or {}) do
+        if match(r) then return end
+    end
+    if not target or not target.guid then return end
+    local id=target.guid
+    local r=P.d.live and byGUID[id]
+    if r and not opponent(r) then return end
+    target=W.near[id]
+    if not target then
+        if not r then return end
+        target={guid=id,name=r.name,class=r.class,at=time(),firstSeen=time(),pingOnly=true}
+        W.near[id]=target
+    elseif target.dead then return end
     if not kit then
         body=body:sub(1,first-1).." "..body:sub(last+1)
         local words=" "..body:gsub("[^%a]+"," ").." "
@@ -386,7 +434,8 @@ function W.scan()
             e.lost=nil
         end
         if e.warning and (now-e.warned>=15 or P.cfg.stealth==false or e.possible and P.cfg.infer==false) then e.warning=nil end
-        if now-e.at>=60 and not e.warning then W.near[guid]=nil end
+        if e.ping and now>=e.ping.expires then e.ping=nil end
+        if not e.ping and (e.pingOnly or (now-e.at>=60 and not e.warning)) then W.near[guid]=nil end
     end
 end
 function W.rows()
@@ -394,8 +443,11 @@ function W.rows()
     local now=time()
     local rows={}
     local list=W.list(P.d)
+    local current=roster()
     for guid,e in pairs(W.near) do
-        if not e.dead and (now-e.at<15 or e.warning) then
+        local member=current and byGUID[guid]
+        local ping=e.ping and e.ping.expires>now
+        if not e.dead and (not member or opponent(member)) and ((not e.pingOnly and now-e.at<15) or e.warning or ping) then
             e.reason=list[guid] and list[guid].reason
             if e.reason or e.warning or not P.cfg.onlyKos then
                 e.priority=(e.reason and 2 or 0)+(e.warning and 1 or 0)

@@ -556,6 +556,47 @@ do
     P.nav[13].action()
     click(P.window.ui,"Panel")
     click(P.window.ui,"Battlegrounds • Threat Tracker")
+    -- Late join, no usable faction, and units with a different home faction
+    -- from the side they are playing for in the current battleground.
+    do
+        local faction,hostile=UnitFactionGroup,UnitIsEnemy
+        local oldMatch,oldRows=P.teamMatch,P.teamRows
+        UnitFactionGroup=function() return nil end
+        UnitIsEnemy=function(_,unit) return unit=="nameplate1" end
+        emit("PLAYER_ENTERING_WORLD")
+        P.teamMatch,P.teamRows=P.d.live,nil
+        add(1)
+        check(true,false,true)
+        assert(label("Shadow Fang"))
+        emit("PLAYER_ENTERING_WORLD")
+        P.teamRows={
+            {guid="Player-1",name="Shadow Fang",side=1},
+            {guid="Player-2",name="Frostbite",side=0},
+            {guid="Player-70",name="Ember Vale",side=0,class="MAGE"},
+            {guid="Player-71",name="Other Enemy",side=0},
+        }
+        players.nameplate2="Player-2"
+        add(1)
+        local getGUID=UnitGUID
+        UnitGUID=function(u) if u~="nameplate2" then return getGUID(u) end end
+        add(2)
+        UnitGUID=getGUID
+        assert(not W.near["Player-1"] and W.near["Player-2"])
+        emit("CHAT_MSG_PING","Threatening alert: Shadow Fang")
+        assert(not W.near["Player-1"])
+        emit("CHAT_MSG_PING","Threatening alert: Ember Vale")
+        assert(label("Ember Vale") and W.near["Player-70"].ping.kit=="Threat")
+        assert(not W.near["Player-71"])
+        now=now+8
+        scan()
+        assert(not W.near["Player-70"])
+        P.teamMatch={}
+        emit("CHAT_MSG_PING","Threatening alert: Ember Vale")
+        assert(not W.near["Player-70"])
+        P.teamMatch,P.teamRows=oldMatch,oldRows
+        UnitFactionGroup,UnitIsEnemy=faction,hostile
+        emit("PLAYER_ENTERING_WORLD")
+    end
     add(1)
     check(true,false,true)
     emit("PARTY_KILL",P.guid,"Player-1")
