@@ -305,6 +305,8 @@ do
         if scene=="ab" then
             assert(buttons.Stables.rgb=="83bfff" and buttons.Farm.rgb=="ff8995")
             assert(buttons["Lumber Mill"].rgb=="ffffff")
+        elseif scene=="wsg" then
+            assert(buttons["Alliance flag"].rgb=="83bfff" and buttons["Horde flag"].rgb=="ffffff")
         elseif scene=="di" then
             assert(buttons["Shipwreck Cove"].rgb=="ff8995" and buttons.Camp.rgb=="83bfff")
             assert(buttons.Ruins.rgb=="ffffff" and buttons[P.d.live.nodes[5].name].rgb=="ffffff")
@@ -2062,6 +2064,21 @@ send(wg,"HORDE","The Alliance flag was picked up by Test!")
 assert(wg.nodes[1].state=="Carried")
 send(wg,"NEUTRAL","The Alliance flag was returned to its base!")
 assert(wg.nodes[1].state=="Home")
+do
+    local game={map=wg.map,opening=true}
+    O.update(game)
+    assert(game.bars=="0 / 0")
+    for i=1,2 do send(game,"ALLIANCE","Scout captured the Horde flag!") end
+    O.update(game)
+    assert(game.bars=="1 / 0")
+    send(game,"NEUTRAL","The flags are now placed at their bases.")
+    send(game,"HORDE","Scout captured the Alliance flag!")
+    assert(game.bars=="1 / 1")
+    local late={map=wg.map,joinedLate=true}
+    send(late,"HORDE","Scout captured the Alliance flag!")
+    O.update(late)
+    assert(not late.bars)
+end
 bg=false; P.tick()
 -- A missed defense and a stale Mine owner, as in the 30 / 240 screenshot.
 local live={map="Arathi Basin",at=now,events={},team=1}
@@ -2870,6 +2887,21 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
             other.team=faction
             P.render()
             assert(launchers[2-faction].enemy and not launchers[1+faction].enemy)
+            for i,flag in ipairs({"Alliance flag","Horde flag"}) do
+                local home,carrier="83bfff","ff8995"
+                if i==2 then home,carrier=carrier,home end
+                for _,step in ipairs({{"returned",home},{"picked up",carrier},{"dropped","ffffff"},
+                    {"captured","ffffff"},{"returned",home}}) do
+                    send(other,i==1 and "HORDE" or "ALLIANCE","The "..flag.." was "..step[1].."!")
+                    P.render()
+                    local rgb
+                    for _,label in ipairs(P.hud.ui.pools.text) do
+                        if label.visible and label.x==36 and label.text==flag then rgb=label.rgb end
+                    end
+                    assert(rgb==step[2],flag.." "..step[1].." "..tostring(rgb))
+                    assert(launchers[i].enemy==(i==2-faction))
+                end
+            end
             local macros={}
             for _,button in ipairs(choices) do
                 if button.macrotext1 then macros[button.macrotext1]=true end
@@ -2938,8 +2970,19 @@ do
     assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
     assert(share("Click to announce timer in instance chat"):find("Ruins contested"))
     simulateMatch("wsg")
-    P.d.live.bars="2 / 1"
-    P.render()
+    local manager=C_UIWidgetManager
+    local game=P.d.live
+    game.bars=nil
+    local pair={shownState=1,leftText="1",rightText="|cffffffff2 / 3|r",leftTooltip="Horde",rightTooltip="Alliance"}
+    C_UIWidgetManager={GetTopCenterWidgetSetID=const(1),GetAllWidgetsBySetID=const({{widgetID=9}}),
+        GetDoubleIconAndTextWidgetVisualizationInfo=function(id) if id==9 then return pair end end}
+    event("UPDATE_UI_WIDGET",{widgetID=9})
+    advance(.21)
+    assert(game.bars=="2 / 1" and shown("2/3") and shown("1/3"))
+    pair.shownState=0
+    O.update(game)
+    assert(game.bars=="2 / 1")
+    C_UIWidgetManager=manager
     assert(share("Announce|nFlag score"):find("1 capture to win"))
     assert(share("Click to announce timer in instance chat"):find("Horde flag dropped"))
     simulateMatch("av")

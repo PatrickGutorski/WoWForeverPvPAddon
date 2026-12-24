@@ -100,6 +100,21 @@ local function faction(s)
     if s:find("alliance") or s:find("allianz") then return A end
     if s:find("horde") then return H end
 end
+local function currentScores(m)
+    if not m.bars then return end
+    local a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
+    return tonumber(a),tonumber(b)
+end
+-- Widget refreshes and capture announcements can arrive in either order.
+-- Keep independent totals so a single capture never counts twice.
+local function flagTotals(m,a,b)
+    local oldA,oldB=currentScores(m)
+    if not oldA and not m.opening and not (a and b) then return end
+    local captures=m.flagCaptures or {}
+    a=math.max(oldA or 0,captures[A] or 0,a or 0)
+    b=math.max(oldB or 0,captures[H] or 0,b or 0)
+    m.bars=a.." / "..b
+end
 local function flag(m,scene,s,side)
     local i=scene=="Isles" and 5 or nil
     if not i then
@@ -114,7 +129,15 @@ local function flag(m,scene,s,side)
         local node=m.nodes[i]
         if contains(s,{"dropped","fallen gelassen","fallengelassen"}) then set(node,"Dropped",nil,10); return node.name,"dropped"
         elseif contains(s,{"returned","reset","respawned","zurückgebracht"}) then set(node,"Home"); return node.name,"returned"
-        elseif contains(s,{"captured","erobert"}) then set(node,"Resetting",nil,scene=="Pines" and 21 or nil); return node.name,"captured"
+        elseif contains(s,{"captured","erobert"}) then
+            if scene=="Pines" and m.opening and not m.joinedLate and node.state~="Resetting" then
+                local scorer=i==1 and H or A
+                m.flagCaptures=m.flagCaptures or {}
+                m.flagCaptures[scorer]=math.min(3,(m.flagCaptures[scorer] or 0)+1)
+                flagTotals(m)
+            end
+            set(node,"Resetting",nil,scene=="Pines" and 21 or nil)
+            return node.name,"captured"
         elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then set(node,"Carried",side); return node.name,"picked up" end
     end
 end
@@ -314,6 +337,11 @@ local function worldScores(pattern)
     end
     return scores[A],scores[H]
 end
+local function flagPoints(label)
+    if type(label)~="string" then return end
+    local text=label:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+    return tonumber(text:match("%f[%d]([0-3])%s*/%s*3%f[%D]") or text:match("^%s*([0-3])%s*$"))
+end
 function O.scores(m,seen)
     local scene=O.scene(m.map)
     local goal=scene=="Pines" and 3 or 2000
@@ -332,12 +360,25 @@ function O.scores(m,seen)
             local l,r,limit=read(function() return bar.leftBarValue,bar.rightBarValue,bar.leftBarMax end)
             if l and r and (scene=="Frost" or (not limit or limit==goal) and l<=goal and r<=goal) then scores.left,scores.right=l,r end
         end
+        if scene=="Pines" then
+            local pair=read(w.GetDoubleIconAndTextWidgetVisualizationInfo,wid)
+            if pair then
+                local shown,left,right,lt,rt=read(function()
+                    return pair.shownState,pair.leftText,pair.rightText,pair.leftTooltip,pair.rightTooltip
+                end)
+                local a,b=flagPoints(left),flagPoints(right)
+                if shown==1 and a and b then
+                    if faction((lt or ""):lower())==H or faction((rt or ""):lower())==A then a,b=b,a end
+                    return a,b
+                end
+            end
+        end
         local single=read(w.GetIconAndTextWidgetVisualizationInfo,wid)
         if single then
             local label,tooltip,shown=read(function() return single.text,single.tooltip,single.shownState end)
             if shown==1 and label then
                 local who=faction((label.." "..(tooltip or "")):lower())
-                local points=label:match(pattern)
+                local points=scene=="Pines" and flagPoints(label) or label:match(pattern)
                 if who and points then scores[who]=tonumber(points) end
             end
         end
@@ -401,6 +442,11 @@ function O.update(m,freshMap)
     end
     local seen={}
     local a,b=O.scores(m,seen)
+    if scene=="Pines" then
+        if a and b and a>=0 and b>=0 and a<=3 and b<=3 then flagTotals(m,a,b)
+        else flagTotals(m) end
+        return
+    end
     if a and b then m.bars=a.." / "..b end
     if freshMap then O.markers(m,seen) end
     if scene=="Basin" and a==0 and b==0 then
@@ -1146,11 +1192,6 @@ end
 local function fortReport(m)
     return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"
 end
-local function currentScores(m)
-    if not m.bars then return end
-    local a,b=m.bars:match("(%d+)%s*/%s*(%d+)")
-    return tonumber(a),tonumber(b)
-end
 local function flagScore(m)
     local a,b=currentScores(m)
     if not a or not b or a>=3 or b>=3 then return end
@@ -1209,11 +1250,17 @@ end
 local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
 end
-local function nodeRow(c,m,n,y,icon,resource)
+local function nodeRow(c,m,n,y,icon,flagHome)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
     local owner=ownerColor(n)
     local status=owner and "" or n.state
+    if flagHome then
+        -- Only the opposing faction can carry a Warsong flag.
+        if n.state=="Home" then owner=colors[flagHome]
+        elseif n.state=="Carried" then owner=colors[flagHome==A and H or A] end
+        tint=owner or "sub"
+    end
     local fill=1
     if unclaimed(m,n) then
         status,tint,fill="","dim",0
@@ -1229,7 +1276,7 @@ local function nodeRow(c,m,n,y,icon,resource)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
-    c:label(left,y,split-left,21,n.name,11,resource and owner or "white")
+    c:label(left,y,split-left,21,n.name,11,owner or "white")
     local showChat=objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
         or n.state=="Contested" and "Assault in progress. Start time unknown."
         or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
@@ -1395,7 +1442,8 @@ function O.draw(c,m,y,scoreOnly)
         return O.inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
     end
     for i,n in ipairs(m.nodes) do
-        y=nodeRow(c,m,n,y,symbol(scene,i),resource)
+        local flagHome=scene=="Pines" and (i==1 and A or H)
+        y=nodeRow(c,m,n,y,symbol(scene,i),flagHome)
     end
     local bottom=y-rowStep+barTop+2
     if resource then
