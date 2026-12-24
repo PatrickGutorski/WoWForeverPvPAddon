@@ -3091,6 +3091,13 @@ do
                 for _,label in ipairs(P.hud.ui.pools.text) do
                     if label.visible and label.x==36 and label.text=="Center flag" then
                         assert(label.rgb==rgb)
+                        if action=="returned" or action=="picked up" then
+                            local bar
+                            for _,t in ipairs(P.hud.ui.pools.tex) do
+                                if t.visible and t.x==36 and t.y==label.y-22 and t.drawOrder==-1 then bar=t end
+                            end
+                            assert(bar and bar.tint==rgb and bar.alpha==(action=="returned" and .5 or 1),action)
+                        end
                         return
                     end
                 end

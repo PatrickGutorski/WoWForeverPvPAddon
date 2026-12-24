@@ -1323,7 +1323,7 @@ local function nodeRow(c,m,n,y,icon,flagHome)
         or n.name.." • "..status)
     if showChat then chatTimer(c,n,right,y,21,status)
     else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
-    local atHome=flagHome and n.state=="Home"
+    local atHome=n.state=="Home"
     c:bar(left,y+barTop,right-left,2,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
     callButton(c,m,n,right+buttonGap,y,buttonSize)
     return y+rowStep
