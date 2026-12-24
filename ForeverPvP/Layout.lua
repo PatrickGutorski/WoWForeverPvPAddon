@@ -64,6 +64,11 @@ local maps={
 }
 local states={"Small","Score","Objectives","Battle Alerts","Waiting","Estimated",
     "Countdown","Starting","AFK","Inactive","Win","Loss","Partial","Unknown","Outside battle"}
+local flagStates={unpack(states)}
+table.insert(flagStates,4,"Flag carried")
+local function hasFlag(map)
+    return map[1]=="wsg" or map[1]=="di"
+end
 -- Saved IDs predate Score. View 3 is the match summary.
 L.views={[1]="Small",[4]="Score",[2]="Objectives"}
 function L.nextView(current)
@@ -82,7 +87,7 @@ local function sample(map,state,cfg)
         m.estimatedStart=state=="Estimated"
         m.previewSeconds=m.estimatedStart and 60 or state=="Countdown" and 45 or state=="Starting" and 8 or nil
     else
-        O.preview(m)
+        O.preview(m,state=="Flag carried")
         m.debugAnnouncements=state=="Battle Alerts"
         if state=="Objectives" or m.debugAnnouncements then O.previewAnnouncements(m) end
         if state=="AFK" then m.warning="AFK est. 00:45"
@@ -322,7 +327,7 @@ local function openPicker(key)
     if key==L.picking then closePicker(); return end
     L.picking=key
     local map=key=="Map"
-    local values=map and maps or states
+    local values=map and maps or hasFlag(maps[L.map]) and flagStates or states
     local cols=map and 1 or 2
     local rows=math.ceil(#values/cols)
     local w=map and 188 or 358
@@ -344,7 +349,8 @@ local function openPicker(key)
         ui:hit(x,y,span,29,function()
             if map then
                 L.map=n
-                if L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
+                if L.state=="Flag carried" and not hasFlag(maps[n]) then L.state="Objectives"
+                elseif L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
             else L.state=name end
             L.refresh()
         end)

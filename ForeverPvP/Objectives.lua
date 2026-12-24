@@ -1552,7 +1552,7 @@ function O.previewAnnouncements(m)
     O.report(m,calls[3],nil,0)
 end
 
-function O.preview(m)
+function O.preview(m,flagCarried)
     m.opening=true
     local scene=prepare(m)
     m.team=1
@@ -1562,12 +1562,17 @@ function O.preview(m)
         n[3].ends=time()+28
         set(n[4],A); set(n[5],H)
     elseif scene=="Isles" then
-        set(n[1],H); set(n[2],A); set(n[3],A); set(n[4],"Contested",H,60); set(n[5],"Carried",A)
+        set(n[1],H); set(n[2],A); set(n[3],A); set(n[4],"Contested",H,60)
+        if flagCarried then set(n[5],"Carried",A) else set(n[5],"Home") end
         m.bars="1100 / 980"
         local now=time()
         m.sample={at=now-30,last=now,a=1100,b=980,firstA=1040,firstB=950,left=2,right=1}
     elseif scene=="Pines" then
-        set(n[1],"Home"); set(n[2],"Dropped",nil,10)
+        if flagCarried then
+            set(n[1],"Carried",H); set(n[2],"Carried",A)
+        else
+            set(n[1],"Home"); set(n[2],"Dropped",nil,10)
+        end
     elseif scene=="Frost" then
         set(n[2],"Destroyed"); set(n[7],"Destroyed")
         set(n[6],"Contested",A,avSeconds); n[6].ends=time()+42

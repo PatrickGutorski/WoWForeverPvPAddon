@@ -154,7 +154,7 @@ local function fixture(code)
     local maps={ab={"Arathi Basin","1240 / 980"},di={"Darkspear Islands"},av={"Alterac Valley"},wsg={"Warsong Gulch","2 / 1"}}
     local map=maps[code]
     local m={map=map[1],bars=map[2],events={},duration=812,instance=select(8,GetInstanceInfo())}
-    P.objectives.preview(m)
+    P.objectives.preview(m,code=="di")
     P.objectives.previewAnnouncements(m)
     P.d.live,P.view=m,2
     P.render()
