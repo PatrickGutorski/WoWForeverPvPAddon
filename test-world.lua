@@ -189,27 +189,70 @@ end
 P.nav[13].action()
 assert(hasSetting("Stealth sound") and not hasSetting("Track encounters"))
 assert(not W.search:IsShown())
-local function press(ui,text)
-    for _,label in ipairs(ui.pools.text) do
-        if label.visible and label.text==text then
-            for _,hit in ipairs(ui.pools.hits) do
-                if hit.visible and hit.x==label.x and hit.y==label.y then hit.action(); return end
-            end
-        end
-    end
-    error("Missing button "..text)
-end
 add(2)
 W.draw()
-W.panel.ui.pools.hits[1].action("RightButton")
-press(W.menu.ui,"View encounters")
-assert(W.filter=="Player-2" and not W.search:IsShown())
-press(P.window.ui,"+ KoS")
-press(P.window.ui,"Rival")
-assert(W.search:IsShown() and W.list(P.d)["Player-2"].reason=="Rival")
-press(P.window.ui,"Manage")
-press(P.window.ui,"Remove from KoS")
-assert(not next(W.list(P.d)))
+do
+    local function choose(ui,title)
+        for _,label in ipairs(ui.pools.text) do
+            if label.visible and label.text==title then
+                for _,hit in ipairs(ui.pools.hits) do
+                    if hit.visible and hit.y==label.y then hit.action("LeftButton"); return end
+                end
+            end
+        end
+        error("Missing reason menu item "..title)
+    end
+    local function context()
+        W.panel.ui.pools.hits[1].action("RightButton")
+        assert(W.menu:IsShown())
+        for _,reason in ipairs(W.reasons) do
+            local found=false
+            for _,label in ipairs(W.menu.ui.pools.text) do
+                if label.visible and label.text==reason then found=true end
+            end
+            assert(found,reason)
+        end
+    end
+    local watch=W.list(P.d)
+    local count=#P.d.encounters
+    context()
+    choose(W.menu.ui,"Ganking")
+    assert(watch["Player-2"].reason=="Ganking" and not W.menu:IsShown() and hasSetting("Stealth sound"))
+    context()
+    choose(W.menu.ui,"Revenge")
+    assert(watch["Player-2"].reason=="Revenge")
+    context()
+    choose(W.menu.ui,"Remove from KoS")
+    assert(not next(watch))
+    context()
+    choose(W.menu.ui,"View encounters")
+    assert(W.filter=="Player-2" and not W.search:IsShown())
+    click(P.window.ui,"Add to Kill on Sight")
+    assert(W.dropdown:IsShown())
+    choose(W.dropdown.ui,"Rival")
+    assert(not W.dropdown:IsShown() and W.filter=="Player-2" and watch["Player-2"].reason=="Rival")
+    click(P.window.ui,"Kill on Sight")
+    assert(W.search:IsShown() and hasSetting("Rival"))
+    local query=W.search:GetText()
+    click(P.window.ui,"Change Kill on Sight reason")
+    choose(W.dropdown.ui,"Corpse camping")
+    assert(hasSetting("Corpse camping") and W.search:GetText()==query)
+    click(P.window.ui,"Change Kill on Sight reason")
+    W.dropdown.scripts.OnEvent(W.dropdown)
+    assert(not W.dropdown:IsShown())
+    local other={guid="Player-99",name="Enemy Other",at=watch["Player-2"].at-30}
+    W.mark(P.d,other,"Griefing")
+    P.refresh()
+    assert(hasSetting("Griefing") and hasSetting("Corpse camping"))
+    click(P.window.ui,"Change Kill on Sight reason")
+    W.searchChanged()
+    assert(not W.dropdown:IsShown())
+    click(P.window.ui,"Remove from KoS")
+    assert(not watch["Player-2"] and watch[other.guid].reason=="Griefing")
+    assert(not hasSetting("Corpse camping") and hasSetting("Griefing"))
+    click(P.window.ui,"Remove from KoS")
+    assert(not next(watch) and #P.d.encounters==count and W.search:IsShown())
+end
 inside=true
 local previous=#P.d.encounters
 event("PLAYER_DEAD")

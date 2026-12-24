@@ -1955,9 +1955,8 @@ local function detail()
         end
     end,"The game did not provide a roster, or the stored roster expired.")
 end
-function P.world.navigate(tab,editing,guid)
-    if not editing then P.world.edit=nil end
-    if (editing and P.world.edit.owner==P.d) or guid then profile,profileKey=nil,nil end
+function P.world.navigate(tab,guid)
+    if guid then profile,profileKey=nil,nil end
     P.world.filter=guid
     view.world=tab
     show(6)
@@ -2467,7 +2466,7 @@ function G.sidebar(f)
         heading(title,icon)
         for i,label in ipairs(labels) do
             menuRow(railX,y,204,label,view[key]==i,function()
-                if key=="world" then P.world.edit,P.world.filter=nil,nil end
+                if key=="world" then P.world.filter=nil end
                 view[key]=i
                 offset=0
                 P.refresh()
@@ -2751,10 +2750,10 @@ local function profileHeader(f)
 end
 
 function P.refresh()
-    if page~=6 or gear or (P.world.edit and P.world.edit.owner~=character()) then
-        P.world.edit,P.world.filter=nil,nil
-    end
-    if page~=6 or gear or view.world~=2 or P.world.edit then P.world.search:Hide() end
+    -- Dashboard hit regions are pooled and may now belong to another player.
+    P.world.dropdown:Hide()
+    if page~=6 or gear then P.world.filter=nil end
+    if page~=6 or gear or view.world~=2 then P.world.search:Hide() end
     if P.window.pingSlider then P.window.pingSlider:Hide() end
     displayed=source()
     P.last=time()
@@ -2974,6 +2973,7 @@ function P.setup()
     f.periodMenu=false
     f.characterMenu=false
     f:SetScript("OnHide",function()
+        P.world.dropdown:Hide()
         if f.slotMenu then f.slotMenu:Hide() end
         if f.classMenu then f.classMenu:Hide() end
         if f.periodMenu then f.periodMenu:Hide() end
@@ -2983,7 +2983,7 @@ function P.setup()
     body:SetPoint("TOPLEFT",0,-profileHeight)
     body:SetSize(dashboardWidth,642)
     f.body=body
-    P.world.setup(panel,fixedPanel)
+    P.world.setup(fixedPanel)
     L.setup(panel,drawHUD,drawCalls,openTeams)
     f.profileUI=UI.canvas(f,true)
     c=UI.canvas(body); f.ui=c
