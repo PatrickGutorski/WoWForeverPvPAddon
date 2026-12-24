@@ -3738,15 +3738,19 @@ do
             event("UPDATE_UI_WIDGET",{widgetID=9})
             advance(.21)
         end
+        locked=true
         refresh()
         assert(game.bars=="1124 / 995" and shown("1124") and shown("995"))
         assert(game.nodes[1].state=="Alliance")
         pair.shownState=0
         refresh()
+        assert(buttons[base].y==firstY,code.." objectives moved in combat")
+        locked=false
+        P.render()
         assert(game.bars=="1124 / 995" and not O.forecast(game,1124,995))
         if code=="di" then assert(shown("Waiting for score update")) end
         assert(not estimateIcon("Chat") and not estimateIcon("Check"))
-        assert(buttons[base].y==firstY,code.." objectives moved on stalled forecast")
+        assert(buttons[base].y==firstY+24,code.." stalled forecast should use one row")
         P.view=1
         P.render()
         for _,l in ipairs(P.hud.ui.pools.text) do
@@ -3757,7 +3761,11 @@ do
         refresh()
         assert(game.bars=="1124 / 995")
         pair.leftText,pair.rightText="1000","1250"
+        locked=true
         refresh()
+        assert(buttons[base].y==firstY+24,code.." objectives moved on recovery in combat")
+        locked=false
+        P.render()
         assert(game.bars=="1250 / 1000" and shown("1250") and shown("1000"))
         C_UIWidgetManager=manager
     end
