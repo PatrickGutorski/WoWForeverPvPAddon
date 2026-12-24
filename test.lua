@@ -407,7 +407,7 @@ do
                 centers[x+w+6]=9-y
                 checked=checked+1
             elseif scene=="av" and h==2 then
-                assert(x==12 or x==194)
+                assert(x==18 or x==200)
                 centers[x+w+6]=9-y
                 checked=checked+1
             end
@@ -417,7 +417,9 @@ do
         assert(scores==2 and checked>0,scene)
         local stripes=0
         for _,tex in ipairs(P.hud.ui.pools.tex) do
-            if tex.visible and tex.height==26 and tex.drawOrder==-5 and (tex.width==350 or tex.width==168) then
+            if tex.visible and tex.height==26 and tex.drawOrder==-5 and (tex.width==344 or tex.width==162) then
+                assert(tex.x==12 or (tex.width==162 and tex.x==194),scene)
+                assert(tex.x+tex.width==356 or tex.x+tex.width==174,scene)
                 stripes=stripes+1
                 local line=scene=="av" and stripes<=14 and (stripes-1)%7+1 or stripes
                 if scene=="av" and stripes==15 then line=8 end
@@ -440,7 +442,7 @@ do
         for x,center in pairs(centers) do
             local aligned=false
             for _,hit in ipairs(P.hud.ui.pools.hits) do
-                if hit.visible and hit.x+hit.width==x+26 and hit.width>=168 and hit.height==26 and hit.y-13==center then aligned=true end
+                if hit.visible and hit.x+hit.width==x+26 and hit.width>=162 and hit.height==26 and hit.y-13==center then aligned=true end
             end
             assert(aligned,"Announcement button must center on the entire objective row")
         end
@@ -2220,8 +2222,8 @@ do
     event("CHAT_MSG_MONSTER_YELL","The Snowfall Graveyard is under attack! If left unchecked, the Horde will take it!")
     P.view=3; P.render()
     assert(shown("04:49") and shown("05:01"))
-    assert(buttons["West Frostwolf"].y==buttons["04:49"].y and buttons["West Frostwolf"].x==194)
-    assert(buttons["Snowfall Graveyard"].y==buttons["05:01"].y and buttons["Snowfall Graveyard"].x==12)
+    assert(buttons["West Frostwolf"].y==buttons["04:49"].y and buttons["West Frostwolf"].x==200)
+    assert(buttons["Snowfall Graveyard"].y==buttons["05:01"].y and buttons["Snowfall Graveyard"].x==18)
     event("CHAT_MSG_MONSTER_YELL","The West Frostwolf Tower was saved by the Horde!")
     assert(not west.ends and west.state=="Horde" and game.nodes[12].ends)
     local tower={name="Iceblood Tower",state="Contested",explicit=true}
@@ -2617,10 +2619,10 @@ do
         local ui=P.hud.ui.pools
         assert(ui.sweeps.used==sweeps,n.name.." sweeps")
         for _,label in ipairs(ui.text) do
-            if label.visible and label.x==36 and label.text==n.name then
+            if label.visible and label.x==42 and label.text==n.name then
                 assert(label.rgb==color,n.name)
                 for _,bar in ipairs(ui.tex) do
-                    if bar.visible and bar.x==36 and bar.y==label.y-22 and bar.drawOrder==-1 then
+                    if bar.visible and bar.x==42 and bar.y==label.y-22 and bar.drawOrder==-1 then
                         assert(bar.tint==barColor and bar.alpha==(state=="Home" and .5 or 1))
                         return
                     end
@@ -2933,7 +2935,7 @@ do
                 end
                 if j==1 or j==4 then
                     for _,t in ipairs(sample.ui.pools.tex) do
-                        if t.visible and t.width==350 and t.height==26 then bottom=t.y-t.height end
+                        if t.visible and t.width==344 and t.height==26 then bottom=t.y-t.height end
                     end
                 end
                 assert(bottom and header and bottom-header==7,map)
@@ -3269,7 +3271,7 @@ do
     event("PLAYER_REGEN_ENABLED")
     local h=assert(timerHit())
     assert(h.type1=="macro" and h.macrotext1:find("^/i Lumber Mill contested"))
-    assert(h.width==19 and h.height==21 and h.reportGlow.width==350 and h.reportGlow.height==26)
+    assert(h.width==19 and h.height==21 and h.reportGlow.width==344 and h.reportGlow.height==26)
     assert(h:GetFrameLevel()>launchers[3].defense.row:GetFrameLevel())
     local node=P.d.live.nodes[3]
     local ends=node.ends
@@ -3349,7 +3351,7 @@ do
     local bindings={}
     local function prepare(menu)
         function menu:RegisterAutoHide(delay) self.delay=delay end
-        function menu:AddToAutoHide(row) assert(row==self.row and row.width==324) end
+        function menu:AddToAutoHide(row) assert(row==self.row and row.width==318) end
         function menu:UnregisterAutoHide() self.delay=nil end
         function menu:ClearBindings() bindings={} end
         function menu:SetBindingClick(priority,key,name,button)
@@ -3363,7 +3365,7 @@ do
     prepare(choices[8].menu)
     local first,second=launchers[1],launchers[2]
     local body=first.defense.row
-    assert(body==first.attack.row and body.width+first.width==350 and body.height==26)
+    assert(body==first.attack.row and body.width+first.width==344 and body.height==26)
     assert(not body.scripts.OnEnter)
     body.scripts.OnClick("LeftButton")
     assert(bindings.C==choices[6].name)
@@ -3553,7 +3555,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
         if launcher.visible then
             local row=launcher.defense.row
             local full=pair[1]~="av" or i==actionable
-            assert(row.width+launcher.width==(full and 350 or 168),pair[1].." row "..i)
+            assert(row.width+launcher.width==(full and 344 or 162),pair[1].." row "..i)
             assert(row.height==26 and row.strata=="LOW")
         end
     end
@@ -3590,7 +3592,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                     P.render()
                     local row,icon,bar
                     for _,label in ipairs(P.hud.ui.pools.text) do
-                        if label.visible and label.x==36 and label.text==flag then row=label end
+                        if label.visible and label.x==42 and label.text==flag then row=label end
                     end
                     assert(row and row.rgb==home,flag.." "..action)
                     local sweeps=P.hud.ui.pools.sweeps
@@ -3599,8 +3601,8 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                         assert(sweeps[1]:IsShown() and sweeps[1].y==row.y-22 and sweeps[1].height==2)
                     else assert(not sweeps[1]:IsShown()) end
                     for _,t in ipairs(P.hud.ui.pools.tex) do
-                        if t.visible and t.x<12 and math.abs(t.y-row.y)<1 and t.texturePath:find("Season.tga",1,true) then icon=t end
-                        if t.visible and t.x==36 and t.y==row.y-22 and t.drawOrder==-1 then bar=t end
+                        if t.visible and t.x<18 and math.abs(t.y-row.y)<1 and t.texturePath:find("Season.tga",1,true) then icon=t end
+                        if t.visible and t.x==42 and t.y==row.y-22 and t.drawOrder==-1 then bar=t end
                     end
                     assert(icon and icon.tint==home)
                     if action=="returned" then assert(bar and bar.tint=="ffffff" and bar.alpha==.5)
@@ -3750,7 +3752,7 @@ do
         assert(game.bars=="1124 / 995" and not O.forecast(game,1124,995))
         if code=="di" then assert(shown("Waiting for score update")) end
         assert(not estimateIcon("Chat") and not estimateIcon("Check"))
-        assert(buttons[base].y==firstY+24,code.." stalled forecast should use one row")
+        assert(buttons[base].y==firstY+19,code.." stalled forecast should use one row")
         P.view=1
         P.render()
         for _,l in ipairs(P.hud.ui.pools.text) do
@@ -3763,7 +3765,7 @@ do
         pair.leftText,pair.rightText="1000","1250"
         locked=true
         refresh()
-        assert(buttons[base].y==firstY+24,code.." objectives moved on recovery in combat")
+        assert(buttons[base].y==firstY+19,code.." objectives moved on recovery in combat")
         locked=false
         P.render()
         assert(game.bars=="1250 / 1000" and shown("1250") and shown("1000"))
@@ -3777,7 +3779,7 @@ do
                 send(game,side,"The flag was "..action.."!")
                 P.render()
                 for _,label in ipairs(P.hud.ui.pools.text) do
-                    if label.visible and label.x==36 and label.text=="Center flag" then
+                    if label.visible and label.x==42 and label.text=="Center flag" then
                         assert(label.rgb==rgb)
                         local sweeps=P.hud.ui.pools.sweeps
                         assert(sweeps.used==(action=="picked up" and 1 or 0))
@@ -3785,7 +3787,7 @@ do
                         if action=="returned" or action=="picked up" then
                             local bar
                             for _,t in ipairs(P.hud.ui.pools.tex) do
-                                if t.visible and t.x==36 and t.y==label.y-22 and t.drawOrder==-1 then bar=t end
+                                if t.visible and t.x==42 and t.y==label.y-22 and t.drawOrder==-1 then bar=t end
                             end
                             assert(bar and bar.tint==rgb and bar.alpha==(action=="returned" and .5 or 1),action)
                         end

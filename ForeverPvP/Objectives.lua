@@ -1320,9 +1320,10 @@ local function objectiveIcon(c,asset,x,y,tint,contested)
     if contested then c:icon("Clock",x+11,y-3,9,"gold") end
 end
 O.hudWidth=368
-local innerWidth=O.hudWidth-24
+local panelInset,rowInset=12,6
+local innerWidth=O.hudWidth-2*panelInset
 local columnWidth=(innerWidth-20)/2
-local rightColumn=O.hudWidth-12-columnWidth
+local rightColumn=O.hudWidth-panelInset-columnWidth
 local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
 local barHeight=P.UI.objectiveBarHeight
 -- Group by home territory, so a change of control never moves a button.
@@ -1471,7 +1472,7 @@ local function scoreHeader(c,m,scene,y,a,b)
     local left,right=A,H
     if scene=="Frost" then left,right=valleySides(m) end
     for col,side in ipairs({left,right}) do
-        local x=col==1 and 12 or rightColumn
+        local x=col==1 and panelInset or rightColumn
         local points=side==A and a or b
         local tint=colors[side]
         if scene=="Frost" then
@@ -1520,8 +1521,7 @@ local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
 end
 local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
-    local rowLeft=6
-    local width=O.hudWidth-12-rowLeft
+    local rowLeft,width=panelInset,innerWidth
     rowBackground(c,rowLeft,y,width,index)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
@@ -1548,8 +1548,8 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
         fill=0
     elseif n.state=="Carried" then status="Carried"
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
-    objectiveIcon(c,icon,12,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
-    local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
+    objectiveIcon(c,icon,rowLeft+rowInset,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
+    local left,split,right=rowLeft+rowInset+24,193,rowLeft+width-buttonSize-buttonGap
     c:label(left,y,split-left,21,n.name,11,owner or "white")
     local showChat=rowTimer(c,m,n,rowLeft,y,width,right)
     if showChat then chatTimer(c,n,right,y,21,status)
@@ -1568,16 +1568,16 @@ function O.avHeader(c,m)
     reportHit(c,m,10,27,125,19,fortReport,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
-local function avRow(c,m,index,x,y,w,stripe)
-    local rowLeft=x-6
-    rowBackground(c,rowLeft,y,w+6,stripe)
+local function avRow(c,m,index,rowLeft,y,w,stripe)
+    rowBackground(c,rowLeft,y,w,stripe)
+    local x=rowLeft+rowInset
     local n=m.nodes[index]
     local destroyed=n.state=="Destroyed"
     local contested=n.state=="Contested"
     local tint=colors[n.side or n.state] or "dim"
     local timer=contested and (n.ends and clock(n.ends-time()) or "…")
-    local width=w-buttonSize-buttonGap
-    local showChat=timer and rowTimer(c,m,n,rowLeft,y,w+6,x+width)
+    local width=w-rowInset-buttonSize-buttonGap
+    local showChat=timer and rowTimer(c,m,n,rowLeft,y,w,x+width)
     local nameWidth=width-(showChat and timerWidth+3 or timer and 38 or 0)
     -- Contested bars show the attacker. Only confirmed control colors the name.
     local owner=ownerColor(n)
@@ -1594,7 +1594,7 @@ local function avRow(c,m,index,x,y,w,stripe)
     if contested and n.ends then
         c:bar(x,y+barTop,width,barHeight,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
-    local bx=x+w-buttonSize
+    local bx=rowLeft+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
     else callButton(c,m,n,bx,y,buttonSize,rowLeft) end
 end
@@ -1605,7 +1605,7 @@ local function valley(c,m,y)
     local snowfall=first+8*rowStep
     for col=0,1 do
         local side=col==0 and own or enemy
-        local x=col==0 and 12 or rightColumn
+        local x=col==0 and panelInset or rightColumn
         for j,index in ipairs(homeRows[side]) do
             local top=first-22+(j>4 and j or j-1)*rowStep
             if j==1 or j==5 then
@@ -1616,7 +1616,7 @@ local function valley(c,m,y)
         end
     end
     -- Snowfall belongs to neither home column. Use the same plain row.
-    avRow(c,m,12,12,snowfall,innerWidth,8)
+    avRow(c,m,12,panelInset,snowfall,innerWidth,8)
     return snowfall+rowStep
 end
 O.announcementWidth=272
@@ -1785,8 +1785,12 @@ function O.draw(c,m,y,scoreOnly)
     local guidance
     if resource then y,guidance=estimate(c,m,scene,y,a,b,false,scoreOnly) end
     if scoreOnly then return y end
-    c:art("Strip",12,y+3,innerWidth,1,"track",-2,.85)
-    y=y+11
+    -- Match the gap on both sides of the divider to the visible content.
+    local gap=7
+    local trailing=resource and (guidance and 7 or 2) or 4
+    local divider=y-trailing+gap
+    c:art("Strip",panelInset,divider,innerWidth,1,"track",-2,.85)
+    y=divider+1+gap
     if scene=="Frost" then
         y=valley(c,m,y)
         return O.inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
