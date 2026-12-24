@@ -391,6 +391,41 @@ assert(label("Shadow Fang") and b:GetAttribute("macrotext1")=="/targetexact Shad
 shortOnly=false
 assert(groupScans==1 and not label("72%"))
 locked=true
+-- Only readable, unambiguous chat targets get a marker, even in combat.
+do
+    local widget=getmetatable(W.panel)
+    local oldTexture,oldAtlas=C_Texture,widget.SetAtlas
+    C_Texture={GetAtlasInfo=function(atlas) return {name=atlas} end}
+    function widget:SetAtlas(atlas) self:SetTexture(atlas) end
+    local function marker(kit)
+        for _,t in ipairs(W.panel.ui.pools.tex) do
+            if t.visible and t.texturePath=="Ping_Marker_Icon_"..kit then return t end
+        end
+    end
+    local y=label("Shadow Vale").y
+    local target=W.near["Player-20"]
+    emit("CHAT_MSG_PING","Attack here!","Shadow Vale")
+    emit("CHAT_MSG_PING","Attack Shadow Vales")
+    emit("CHAT_MSG_PING","Attack Shadow")
+    emit("CHAT_MSG_PING","Shadow Fang and Shadow Vale")
+    W.near["Player-99"]={name=target.name}
+    emit("CHAT_MSG_PING","Attack Shadow Vale")
+    W.near["Player-99"]=nil
+    assert(not target.ping and not W.near["Player-1"].ping)
+    emit("CHAT_MSG_PING","|A:Ping_Marker_Icon_Attack:16:16|a |cff00ff00|Hplayer:Shadow Vale|h[Shadow Vale]|h|r")
+    assert(marker("Attack").y==y-3 and label("Shadow Vale").y==y)
+    assert(b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+    assert(target.ping.expires==now+8)
+    emit("CHAT_MSG_PING","Assist Shadow Vale!")
+    assert(not marker("Attack") and marker("Assist").y==y-3)
+    target.ping.expires=now
+    W.draw()
+    assert(not marker("Assist"))
+    emit("CHAT_MSG_PING","[Shadow Vale]")
+    assert(target.ping.kit=="Unknown")
+    target.ping=nil
+    C_Texture,widget.SetAtlas=oldTexture,oldAtlas
+end
 b.scripts.PreClick(b,"LeftButton",false)
 assert(b:GetAttribute("shift-type1")=="macro")
 assert(b:GetAttribute("shift-macrotext1")=="/ping [@target,combat,harm,nodead] 1")

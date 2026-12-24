@@ -243,6 +243,44 @@ local function observe(u)
     end
     return e
 end
+-- CHAT_MSG_PING supplies formatted sender text separately. Only the body
+-- can identify a target. Never infer one from the sender or current target.
+local kits={attack="Attack",warning="Warning",assist="Assist",onmyway="OnMyWay",
+    nonthreat="NonThreat",threat="Threat"}
+local function chatPing(text)
+    if type(text)~="string" or text=="" then return end
+    local kit
+    for atlas in text:gmatch("|A:?([^:|]+)") do
+        local key=atlas:lower():match("ping.-[_%-]([%a]+)$")
+        kit=kit or kits[key]
+    end
+    local body=text:gsub("|H.-|h",""):gsub("|h",""):gsub("|A.-|a"," "):gsub("|T.-|t"," ")
+        :gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|cn.-:",""):gsub("|r",""):gsub("%s+"," "):lower()
+    local target,first,last
+    for _,enemy in pairs(W.near) do
+        if enemy.name and enemy.name~="" then
+            local name=enemy.name:lower():gsub("(%W)","%%%1")
+            local from,to=body:find("%f[%w'\128-\255]"..name.."%f[^%w'\128-\255]")
+            if from then
+                if target then return end
+                target,first,last=enemy,from,to
+            end
+        end
+    end
+    if not target then return end
+    if not kit then
+        body=body:sub(1,first-1).." "..body:sub(last+1)
+        local words=" "..body:gsub("[^%a]+"," ").." "
+        if words:find(" on my way ",1,true) then kit="OnMyWay"
+        else
+            for word in words:gmatch("%a+") do
+                if kits[word] then kit=kits[word]; break end
+            end
+        end
+    end
+    target.ping={kit=kit or "Unknown",expires=time()+8}
+    W.draw()
+end
 local tokens={PLAYER_TARGET_CHANGED="target",PLAYER_FOCUS_CHANGED="focus",UPDATE_MOUSEOVER_UNIT="mouseover"}
 function W.event(_,event,a,b,c)
     if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LEAVING_WORLD" or event=="ZONE_CHANGED_NEW_AREA"
@@ -253,6 +291,7 @@ function W.event(_,event,a,b,c)
     end
     if event:match("^UNIT_") and not W.units[a] then return end
     if not tracking() then return end
+    if event=="CHAT_MSG_PING" then chatPing(a); return end
     if tokens[event] then
         observe(tokens[event])
         if event=="PLAYER_TARGET_CHANGED" then W.draw() end
@@ -376,7 +415,7 @@ function W.start()
     local frame=CreateFrame("Frame")
     for event in pairs(tokens) do pcall(frame.RegisterEvent,frame,event) end
     for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","ZONE_CHANGED_NEW_AREA",
-        "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
+        "CHAT_MSG_PING","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
         "PARTY_KILL","UNIT_SPELLCAST_SUCCEEDED","UNIT_AURA","UNIT_FLAGS","UNIT_TARGET",
         "DUEL_REQUESTED","DUEL_FINISHED"}) do
         if not pcall(frame.RegisterEvent,frame,event) then table.insert(P.unavailable,event) end
