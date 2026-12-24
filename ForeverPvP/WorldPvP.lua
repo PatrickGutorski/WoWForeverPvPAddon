@@ -212,6 +212,9 @@ local function observe(u)
     local now=time()
     local e=W.near[id] or {guid=id}
     local fresh=not e.at or now-e.at>=15
+    -- Targeting and mouseover refresh e.at independently of the scan.
+    -- Sort by the start of this sighting so the row stays under the cursor.
+    if fresh then e.firstSeen=now end
     W.units[u],W.near[id]=id,e
     e.at,e.name,e.zone=now,name,read(GetRealZoneText)
     e.class=select(2,read(UnitClass,u)) or e.class
@@ -356,14 +359,14 @@ function W.rows()
         if not e.dead and (now-e.at<15 or e.warning) then
             e.reason=list[guid] and list[guid].reason
             if e.reason or e.warning or not P.cfg.onlyKos then
-                e.priority=(e.reason and 4 or 0)+(e.warning and 2 or 0)+(e.at==now and 1 or 0)
+                e.priority=(e.reason and 2 or 0)+(e.warning and 1 or 0)
                 rows[#rows+1]=e
             end
         end
     end
     table.sort(rows,function(a,b)
         if a.priority~=b.priority then return a.priority>b.priority end
-        if a.at~=b.at then return a.at>b.at end
+        if a.firstSeen~=b.firstSeen then return a.firstSeen>b.firstSeen end
         return a.guid<b.guid
     end)
     return rows

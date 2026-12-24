@@ -346,7 +346,27 @@ W.draw()
 assert(not b:IsShown() and not b:GetAttribute("macrotext1") and not W.panel:IsShown())
 P.layout.close(false)
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
-now=now+1
+-- Target and mouseover events arrive before the next scan. Neither should
+-- move the clicked row or reassign a different enemy under the pointer.
+do
+    local firstY,secondY=label("Shadow Fang").y,label("Shadow Vale").y
+    now=now+1
+    players.target=players.party1target
+    emit("PLAYER_TARGET_CHANGED")
+    assert(W.units.target=="Player-20")
+    assert(label("Shadow Fang").y==firstY and label("Shadow Vale").y==secondY)
+    assert(b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+    assert(W.targets[2]:GetAttribute("macrotext1")=="/targetexact Shadow Vale")
+    players.mouseover=players.target
+    emit("UPDATE_MOUSEOVER_UNIT")
+    players.target=nil
+    emit("PLAYER_TARGET_CHANGED")
+    assert(not W.units.target and label("Shadow Vale").y==secondY)
+    players.mouseover=nil
+    players.target=players.nameplate1
+    emit("PLAYER_TARGET_CHANGED")
+    assert(label("Shadow Fang").y==firstY)
+end
 shortOnly=true
 scan()
 W.draw()
