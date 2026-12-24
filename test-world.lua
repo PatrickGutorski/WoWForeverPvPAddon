@@ -620,6 +620,40 @@ do
         remove(2)
         scan()
         assert(not W.units.nameplate2 and W.plateStats.units==0)
+        -- Five plates, four restricted identities. Only two of those
+        -- four are hostile players. Nothing may bind to a recycled token.
+        do
+            local guid,player,hostile,name,rawName=UnitGUID,UnitIsPlayer,UnitIsEnemy,UnitName,UnitNameUnmodified
+            players={nameplate1="Player-1",nameplate2="Player-5",nameplate3="Player-6",
+                nameplate4="Player-7",nameplate5="Player-8"}
+            for i=1,5 do plates[i]={unitToken="nameplate"..i} end
+            UnitGUID=function(u) if u=="nameplate1" then return guid(u) elseif players[u] then return secret end end
+            UnitIsPlayer=function(u) return players[u]~=nil and u~="nameplate5" end
+            UnitIsEnemy=function(_,u) return u~="nameplate4" end
+            UnitNameUnmodified=function() return secret end
+            local isSecret=issecretvalue
+            issecretvalue=function(v) return v=="Display Only" or isSecret(v) end
+            UnitName=function(u) if u=="nameplate2" then return "Silver","Wind" end return "Display Only" end
+            emit("PLAYER_ENTERING_WORLD")
+            local contacts=scan()
+            assert(#contacts==2,"restricted WSG enemy plates missing")
+            assert(not next(W.near) and W.plateStats.temporary==2)
+            W.draw()
+            assert(label("Silver Wind") and label("Display Only") and not b:IsShown())
+            assert(W.temporary.nameplate3.name=="Enemy player")
+            issecretvalue=isSecret
+            P.cfg.onlyKos=true
+            assert(#W.rows()==0)
+            P.cfg.onlyKos=false
+            remove(3)
+            assert(#W.rows()==1)
+            plates[3]=nil
+            UnitGUID,UnitIsPlayer,UnitIsEnemy,UnitName,UnitNameUnmodified=guid,player,hostile,name,rawName
+            players.nameplate2="Player-2"
+            players.nameplate4,players.nameplate5=nil,nil
+            assert(#scan()==1 and W.near["Player-2"] and not next(W.temporary))
+            emit("PLAYER_ENTERING_WORLD")
+        end
         players,plates,P.d.live.map=oldPlayers,oldPlates,oldMap
         P.teamMatch={}
         emit("CHAT_MSG_PING","Threatening alert: Ember Vale")

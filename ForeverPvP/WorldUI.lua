@@ -288,7 +288,14 @@ local function row(ui,e,y,w,preview,active,assignedName)
     local kit=preview and e.samplePing or pingKit(e)
     if kit then width=width-24 end
     local name=ui:label(40,y,width,25,assignedName or e.name,13,color(e))
-    if name:GetStringWidth()>width then
+    if e.plate then
+        -- A restricted name may be passed directly to a font string, never
+        -- measured, compared, stored or used to build a macro.
+        local ok,value=pcall(UnitName,e.plate)
+        if ok and issecretvalue and issecretvalue(value) then
+            pcall(name.SetText,name,value)
+        end
+    elseif name:GetStringWidth()>width then
         local font,_,flags=name:GetFont()
         if font then name:SetFont(font,11,flags) end
     end
@@ -321,7 +328,9 @@ local function row(ui,e,y,w,preview,active,assignedName)
         local prefix=e.possible and "?" or ""
         ui:label(x+19,y,30,25,prefix..(15-now+e.warned).."s",11,"violet","CENTER")
     end
-    if not preview then
+    if e.plate then
+        ui:hit(0,y,w,h,nil,"Enemy player • Identity unavailable. Targeting and Kill on Sight are disabled.")
+    elseif not preview then
         ui:hit(0,y,w,h,function(btn) if btn=="RightButton" then menu(e) end end,
             function(tip) tooltip(tip,e,false) end)
     end
@@ -423,7 +432,7 @@ function W.draw()
         if not used[e] then
             if drawn<capacity then
                 local h=row(ui,e,y,w,false,true)
-                if canBind and e.name:match("^[%a\128-\255 '%-]+$") then
+                if canBind and not e.plate and e.name:match("^[%a\128-\255 '%-]+$") then
                     slots[#slots+1]={enemy=e,y=y,width=w,height=h}
                 end
                 y=y+h+2

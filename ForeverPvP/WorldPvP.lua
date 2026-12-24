@@ -20,6 +20,7 @@ local function reset()
     W.nextGroup=nil
     W.group={}
     W.plates={}
+    W.temporary={}
     W.plateStats=nil
     W.generation=(W.generation or 0)+1
 end
@@ -232,22 +233,47 @@ local function observedEnemy(u,id)
     elseif not read(UnitIsPlayer,u) then return false end
     return read(UnitFactionGroup,u)==(P.team==1 and "Horde" or "Alliance")
 end
+-- A battleground can expose a hostile player plate without a usable GUID.
+-- These observations last only as long as that plate. Never treat a unit
+-- token as a persistent identity, macro target, watch entry or encounter.
+local function temporaryPlate(u,previous,name,reason)
+    if not P.d.live or not u:match("^nameplate%d+$") then return nil,reason end
+    local player=read(UnitIsPlayer,u)
+    if player==nil then return nil,reason end
+    if not player or read(UnitIsDeadOrGhost,u) then return nil,"other" end
+    local enemy=read(UnitIsEnemy,"player",u)
+    if enemy==nil then enemy=read(UnitCanAttack,"player",u) end
+    if enemy==nil then return nil,reason end
+    if not enemy then return nil,"other" end
+    local now=time()
+    local e=previous or {plate=u,firstSeen=now,priority=-1}
+    e.at,e.name=now,name or "Enemy player"
+    e.class=select(2,read(UnitClass,u))
+    e.level=read(UnitLevel,u)
+    e.targeting=read(UnitIsUnit,u.."target","player")
+    W.temporary[u]=e
+    return e
+end
 local function observe(u)
+    local previous=W.temporary[u]
+    W.temporary[u]=nil
     W.units[u]=nil
     if read(UnitIsVisible,u)==false then return nil,"hidden" end
     local id=read(UnitGUID,u)
-    if not id and P.d.live and roster() and read(UnitIsPlayer,u) then
-        local row=byName[enemyName(u)]
-        id=row and row.guid
+    if not id then
+        local name=P.d.live and enemyName(u)
+        local entry=name and roster() and byName[name]
+        if entry and not opponent(entry) then return nil,"other" end
+        id=entry and read(UnitIsPlayer,u) and entry.guid
+        if not id then return temporaryPlate(u,previous,name,"noID") end
     end
-    if not id then return nil,"noID" end
     if id==P.guid then return nil,"other" end
     local enemy,r=observedEnemy(u,id)
     if not enemy then return nil,"other" end
     local watch=W.list(P.d)[id]
     local name=enemyName(u,W.near[id] or watch)
     if not name and r and r.name~="—" then name=r.name end
-    if not name then return nil,"noName" end
+    if not name then return temporaryPlate(u,previous,nil,"noName") end
     local now=time()
     local e=W.near[id] or {guid=id}
     local fresh=not e.at or now-e.at>=15
@@ -350,6 +376,7 @@ function W.event(_,event,a,b,c)
         W.plates[a]=true
         observe(a)
     elseif event=="NAME_PLATE_UNIT_REMOVED" then
+        W.temporary[a]=nil
         W.plates[a]=nil
         local e=W.near[W.units[a]]
         W.units[a]=nil
@@ -385,7 +412,7 @@ end
 local function scanPlates()
     local plates=read(C_NamePlate and C_NamePlate.GetNamePlates)
     local seen={}
-    local stats={frames=0,units=0,hidden=0,noID=0,other=0,noName=0,enemies=0}
+    local stats={frames=0,units=0,hidden=0,noID=0,other=0,noName=0,enemies=0,temporary=0}
     if plates then
         for _,plate in pairs(plates) do
             stats.frames=stats.frames+1
@@ -399,8 +426,12 @@ local function scanPlates()
     for u in pairs(W.units) do
         if u:match("^nameplate") and not seen[u] then W.units[u]=nil end
     end
+    for u in pairs(W.temporary) do
+        if not seen[u] then W.temporary[u]=nil end
+    end
     for u in pairs(seen) do
         local enemy,reason=observe(u)
+        if enemy and enemy.plate then stats.temporary=stats.temporary+1 end
         stats.units=stats.units+1
         local key=enemy and "enemies" or reason
         stats[key]=stats[key]+1
@@ -423,7 +454,7 @@ function W.nameplatesOff()
 end
 function W.scan()
     if not tracking() then
-        if P.encounter or next(W.near) or next(W.fight) then reset() end
+        if P.encounter or next(W.near) or next(W.fight) or next(W.temporary) then reset() end
         return
     end
     local now=time()
@@ -469,10 +500,13 @@ function W.rows()
             end
         end
     end
+    if P.d.live and not P.cfg.onlyKos then
+        for _,e in pairs(W.temporary) do rows[#rows+1]=e end
+    end
     table.sort(rows,function(a,b)
         if a.priority~=b.priority then return a.priority>b.priority end
         if a.firstSeen~=b.firstSeen then return a.firstSeen>b.firstSeen end
-        return a.guid<b.guid
+        return (a.guid or a.plate)<(b.guid or b.plate)
     end)
     return rows
 end
@@ -480,8 +514,8 @@ function W.diagnose()
     local s=W.plateStats
     if not tracking() then print("Threat Tracker • Scanning disabled in this area"); return end
     if not s then print("Threat Tracker • Waiting for first scan"); return end
-    print(("Threat Tracker • %s • Plates %d • Units %d • Hidden %d • No ID %d • Other %d • No name %d • Enemy plates %d • Rows %d"):format(
-        P.layout.area(),s.frames,s.units,s.hidden,s.noID,s.other,s.noName,s.enemies,#W.rows()))
+    print(("Threat Tracker • %s • Plates %d • Units %d • Hidden %d • No ID %d • Other %d • No name %d • Enemy plates %d • Rows %d • Temporary %d"):format(
+        P.layout.area(),s.frames,s.units,s.hidden,s.noID,s.other,s.noName,s.enemies,#W.rows(),s.temporary))
 end
 function W.start()
     P.d.realm=GetRealmName()
