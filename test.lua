@@ -289,9 +289,13 @@ do
     local announcements=P.cfg.showAnnouncements
     P.cfg.showAnnouncements=false
     for _,scene in ipairs({"ab","av","di","wsg"}) do
-        local checked,centers=0,{}
+        local checked,centers,scores=0,{},0
         function P.UI:bar(x,y,w,h,...)
-            if scene~="av" and h==2 and w>200 then
+            assert(h==2,scene.." objective bar height")
+            if scores<2 then
+                assert(w==162)
+                scores=scores+1
+            elseif scene~="av" and w>200 then
                 local labels=self.pools.text
                 local name,status=labels[labels.used-1],labels[labels.used]
                 assert(name.x==x and status.x+status.width==x+w)
@@ -306,7 +310,10 @@ do
             return bar(self,x,y,w,h,...)
         end
         fixture(scene)
-        assert(checked>0,scene)
+        assert(scores==2 and checked>0,scene)
+        local sweeps=P.hud.ui.pools.sweeps
+        assert((sweeps and sweeps.used or 0)==(scene=="di" and 1 or 0))
+        if scene=="di" then assert(sweeps[1].height==2) end
         if scene=="ab" then
             assert(buttons.Stables.rgb=="83bfff" and buttons.Farm.rgb=="ff8995")
             assert(buttons["Lumber Mill"].rgb=="ffffff")
@@ -322,6 +329,14 @@ do
                 if hit.visible and hit.x==x and hit.height==26 and hit.y-13==center then aligned=true end
             end
             assert(aligned,"Announcement button must center on the entire objective row")
+        end
+        if scene=="di" then
+            -- A stray carried state on a base must never trigger the flag animation.
+            local nodes=P.d.live.nodes
+            nodes[1].state,nodes[5].state="Carried","Home"
+            P.UI.bar=bar
+            P.render()
+            assert(sweeps.used==0 and not sweeps[1]:IsShown())
         end
     end
     P.d.live=nil
@@ -1993,7 +2008,8 @@ do
         local scores,assets={},{}
         local top
         function P.UI:bar(x,y,w,h,progress,color,...)
-            if h==3 and w==162 then
+            if w==162 and not scores[x] then
+                assert(h==2)
                 scores[x]=progress
                 top=y+11
             end
@@ -2976,7 +2992,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                     local sweeps=P.hud.ui.pools.sweeps
                     assert(sweeps.used==(action=="picked up" and 1 or 0))
                     if action=="picked up" then
-                        assert(sweeps[1]:IsShown() and sweeps[1].y==row.y-22)
+                        assert(sweeps[1]:IsShown() and sweeps[1].y==row.y-22 and sweeps[1].height==2)
                     else assert(not sweeps[1]:IsShown()) end
                     for _,t in ipairs(P.hud.ui.pools.tex) do
                         if t.visible and t.x<12 and math.abs(t.y-row.y)<1 and t.texturePath:find("Season.tga",1,true) then icon=t end

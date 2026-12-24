@@ -96,6 +96,7 @@ function UI:bar(x,y,w,h,fraction,color,trackAlpha,fillAlpha)
     self:art("Strip",x,y,w,h,"track",-2,trackAlpha)
     if fraction and fraction>0 then self:art("Strip",x,y,math.max(2,w*math.min(fraction,1)),h,color or "mint",-1,fillAlpha) end
 end
+UI.objectiveBarHeight=2
 -- Animate only the highlight. Canvas refreshes reuse it without restarting the sweep.
 local function moveSweep(f,elapsed)
     f.phase=(f.phase+elapsed/2)%1
@@ -110,10 +111,10 @@ local function makeSweep(parent)
         local t=f:CreateTexture(nil,"ARTWORK")
         t:SetColorTexture(1,1,1,1)
         t:SetPoint(i==1 and "LEFT" or "RIGHT")
-        t:SetSize(28,2)
+        t:SetSize(28,UI.objectiveBarHeight)
         t:SetGradient("HORIZONTAL",i==1 and clear or bright,i==1 and bright or clear)
     end
-    f:SetSize(56,2)
+    f:SetSize(56,UI.objectiveBarHeight)
     f.phase=0
     f:SetScript("OnUpdate",moveSweep)
     return f

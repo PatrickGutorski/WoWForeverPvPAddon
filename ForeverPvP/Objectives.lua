@@ -1115,6 +1115,7 @@ local innerWidth=O.hudWidth-24
 local columnWidth=(innerWidth-20)/2
 local rightColumn=O.hudWidth-12-columnWidth
 local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
+local barHeight=P.UI.objectiveBarHeight
 -- Group by home territory, so a change of control never moves a button.
 local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
 local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
@@ -1137,7 +1138,7 @@ local function factionScore(c,x,y,side,value,progress)
     local width=columnWidth
     c:label(x,y,width-60,22,side,13,colors[side])
     c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
-    c:bar(x,y+24,width,3,progress,colors[side])
+    c:bar(x,y+24,width,barHeight,progress,colors[side])
 end
 -- Configure the native action during rendering, just like wheel choices.
 -- Refresh only if the timer or match changed between the draw and click.
@@ -1288,7 +1289,7 @@ end
 local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
 end
-local function nodeRow(c,m,n,y,icon,flagHome)
+local function nodeRow(c,m,n,y,icon,flagHome,centerFlag)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
     local owner=ownerColor(n)
@@ -1298,7 +1299,7 @@ local function nodeRow(c,m,n,y,icon,flagHome)
         owner=colors[flagHome]
         if n.state=="Home" then tint=owner
         elseif n.state=="Carried" then tint=colors[flagHome==A and H or A] end
-    elseif n.state=="Carried" and (n.side==A or n.side==H) then
+    elseif centerFlag and n.state=="Carried" and (n.side==A or n.side==H) then
         owner=colors[n.side]
     end
     local fill=1
@@ -1323,9 +1324,10 @@ local function nodeRow(c,m,n,y,icon,flagHome)
         or n.name.." • "..status)
     if showChat then chatTimer(c,n,right,y,21,status)
     else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
-    local atHome=n.state=="Home"
-    c:bar(left,y+barTop,right-left,2,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
-    if n.state=="Carried" then c:flagSweep(left,y+barTop,right-left) end
+    local isFlag=flagHome or centerFlag
+    local atHome=isFlag and n.state=="Home"
+    c:bar(left,y+barTop,right-left,barHeight,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
+    if isFlag and n.state=="Carried" then c:flagSweep(left,y+barTop,right-left) end
     callButton(c,m,n,right+buttonGap,y,buttonSize)
     return y+rowStep
 end
@@ -1358,7 +1360,7 @@ local function avRow(c,m,index,x,y,w)
     if timer and showChat then chatTimer(c,n,x+width,y,buttonSize,timer)
     elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"timerGold","RIGHT") end
     if contested and n.ends then
-        c:bar(x,y+buttonSize-2,width,2,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
+        c:bar(x,y+buttonSize-barHeight,width,barHeight,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
     local bx=x+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
@@ -1484,10 +1486,11 @@ function O.draw(c,m,y,scoreOnly)
         return O.inlineAnnouncements(c,m,y,y-rowStep+buttonSize)
     end
     for i,n in ipairs(m.nodes) do
-        local flagHome=scene=="Pines" and (i==1 and A or H)
-        y=nodeRow(c,m,n,y,symbol(scene,i),flagHome)
+        local flagHome=scene=="Pines" and (i==1 and A or i==2 and H)
+        local centerFlag=scene=="Isles" and i==5
+        y=nodeRow(c,m,n,y,symbol(scene,i),flagHome,centerFlag)
     end
-    local bottom=y-rowStep+barTop+2
+    local bottom=y-rowStep+barTop+barHeight
     if resource then
         local result,seconds,reason,needed=O.forecast(m,a,b)
         local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
