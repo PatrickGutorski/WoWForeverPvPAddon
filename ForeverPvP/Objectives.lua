@@ -604,7 +604,7 @@ end
 local function makeWheel(toggle,attack)
     local prefix="ForeverPvPCall"..used..(attack and "Attack" or "Defense")
     local menu=CreateFrame("Frame",nil,toggle,"SecureHandlerShowHideTemplate")
-    menu:SetFrameStrata("DIALOG")
+    P.UI.hudLayer(menu,5)
     menu:SetSize(182,182)
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
@@ -707,8 +707,7 @@ local function makeWheel(toggle,attack)
 end
 local function makeSlot()
     local toggle=CreateFrame("Button",nil,UIParent,"SecureHandlerClickTemplate")
-    toggle:SetFrameStrata("MEDIUM")
-    toggle:SetFrameLevel(80)
+    P.UI.hudLayer(toggle,3)
     local backing=background(toggle,.11,.18,.27)
     local glyph=toggle:CreateTexture(nil,"ARTWORK")
     glyph:SetSize(19,19)
@@ -1151,15 +1150,14 @@ local function makeReportButton()
     if not reportLayer then
         reportLayer=CreateFrame("Frame",nil,UIParent,"SecureHandlerStateTemplate")
         reportLayer:SetAllPoints(UIParent)
-        reportLayer:SetFrameStrata("MEDIUM")
-        reportLayer:SetFrameLevel(70)
+        P.UI.hudLayer(reportLayer,2)
         -- Never leave a frozen countdown clickable during combat.
         RegisterStateDriver(reportLayer,"visibility","[combat] hide; show")
     end
     local b=CreateFrame("Button",nil,reportLayer,"SecureActionButtonTemplate")
     P.UI.highlight(b)
     b:RegisterForClicks("LeftButtonDown","LeftButtonUp")
-    b:SetFrameLevel(80)
+    P.UI.hudLayer(b,3)
     b:SetAttribute("type1","macro")
     b:SetScript("PreClick",function(self,button)
         if button=="LeftButton" and not InCombatLockdown() then
@@ -1296,10 +1294,10 @@ local function nodeRow(c,m,n,y,icon,flagHome)
     local owner=ownerColor(n)
     local status=owner and "" or n.state
     if flagHome then
-        -- Only the opposing faction can carry a Warsong flag.
-        if n.state=="Home" then owner=colors[flagHome]
-        elseif n.state=="Carried" then owner=colors[flagHome==A and H or A] end
-        tint=owner or "sub"
+        -- The name and icon identify the flag even while the other side carries it.
+        owner=colors[flagHome]
+        if n.state=="Home" then tint=owner
+        elseif n.state=="Carried" then tint=colors[flagHome==A and H or A] end
     elseif n.state=="Carried" and (n.side==A or n.side==H) then
         owner=colors[n.side]
     end
@@ -1316,7 +1314,7 @@ local function nodeRow(c,m,n,y,icon,flagHome)
         fill=0
     elseif n.state=="Carried" then status="Carried"
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
-    objectiveIcon(c,icon,12,y+3,tint,n.state=="Contested" and status~="")
+    objectiveIcon(c,icon,12,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
     c:label(left,y,split-left,21,n.name,11,owner or "white")
     local showChat=objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
@@ -1325,7 +1323,8 @@ local function nodeRow(c,m,n,y,icon,flagHome)
         or n.name.." • "..status)
     if showChat then chatTimer(c,n,right,y,21,status)
     else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
-    c:bar(left,y+barTop,right-left,2,fill,tint)
+    local atHome=flagHome and n.state=="Home"
+    c:bar(left,y+barTop,right-left,2,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
     callButton(c,m,n,right+buttonGap,y,buttonSize)
     return y+rowStep
 end

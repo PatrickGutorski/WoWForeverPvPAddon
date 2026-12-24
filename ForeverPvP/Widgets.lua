@@ -1,6 +1,11 @@
 local name,P=...
 local UI={}
 P.UI=UI
+-- Independent secure controls must stay above HUD rows but below Blizzard windows.
+function UI.hudLayer(frame,level)
+    frame:SetFrameStrata("LOW")
+    frame:SetFrameLevel(level)
+end
 UI.panelIcons={"BattleHUD","BattleAlerts","ThreatTracker"}
 local media="Interface\\AddOns\\"..name.."\\Media\\"
 local read=P.read
@@ -87,9 +92,9 @@ function UI:card(x,y,w,h,color,level)
     local style=w>h*5 and "Strip" or w>h*1.5 and "Card" or "Tile"
     return self:art(style,x,y,w,h,color or "card",level or -5)
 end
-function UI:bar(x,y,w,h,fraction,color,trackAlpha)
+function UI:bar(x,y,w,h,fraction,color,trackAlpha,fillAlpha)
     self:art("Strip",x,y,w,h,"track",-2,trackAlpha)
-    if fraction and fraction>0 then self:art("Strip",x,y,math.max(2,w*math.min(fraction,1)),h,color or "mint",-1) end
+    if fraction and fraction>0 then self:art("Strip",x,y,math.max(2,w*math.min(fraction,1)),h,color or "mint",-1,fillAlpha) end
 end
 local function text(f) return f:CreateFontString(nil,"OVERLAY","GameFontHighlight") end
 function UI:label(x,y,w,h,value,size,color,align,shadow)

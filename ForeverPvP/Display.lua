@@ -2837,11 +2837,12 @@ end
 function P.setup()
     local h=fixedPanel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
+    UI.hudLayer(h,1)
     h.ui=UI.canvas(h,true)
     local calls=fixedPanel("ForeverPvPAnnouncements",O.announcementWidth,O.announcementHeaderHeight)
     P.announcementPanel=calls
     calls.ui=UI.canvas(calls,true)
-    calls:SetFrameStrata("HIGH")
+    UI.hudLayer(calls,1)
     calls:Hide()
     P.place()
     h:SetScript("OnMouseUp",function(_,b)

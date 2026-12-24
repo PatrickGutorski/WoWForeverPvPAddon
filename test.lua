@@ -35,6 +35,8 @@ function widget:GetScale() return self.scale end
 function widget:GetCenter() return rawget(self,"cx") and self.cx+600/self.scale or 800 end
 function widget:GetTop() return rawget(self,"top") and self.top+400/self.scale or 600 end
 function widget:SetDrawLayer(layer,order) self.drawOrder=order end
+function widget:SetVertexColor(r,g,b) self.tint=string.format("%02x%02x%02x",r*255,g*255,b*255) end
+function widget:SetAlpha(alpha) self.alpha=alpha end
 function widget:SetTexture(path) self.texturePath,self.texture=path,path end
 function widget:SetSize(w,h) self.width=w; self.height=h end
 function widget:SetFont(path,size) self.font=size; self.fontPath=path end
@@ -308,7 +310,7 @@ do
             assert(buttons.Stables.rgb=="83bfff" and buttons.Farm.rgb=="ff8995")
             assert(buttons["Lumber Mill"].rgb=="ffffff")
         elseif scene=="wsg" then
-            assert(buttons["Alliance flag"].rgb=="83bfff" and buttons["Horde flag"].rgb=="ffffff")
+            assert(buttons["Alliance flag"].rgb=="83bfff" and buttons["Horde flag"].rgb=="ff8995")
         elseif scene=="di" then
             assert(buttons["Shipwreck Cove"].rgb=="ff8995" and buttons.Camp.rgb=="83bfff")
             assert(buttons.Ruins.rgb=="ffffff" and buttons[P.d.live.nodes[5].name].rgb=="83bfff")
@@ -2740,6 +2742,18 @@ do
     P.render()
 end
 assert(#launchers==5 and #choices==70)
+assert(P.hud.strata=="LOW" and P.announcementPanel.strata=="LOW")
+for _,launcher in ipairs(launchers) do
+    assert(launcher.strata=="LOW" and launcher:GetFrameLevel()>P.hud:GetFrameLevel()+1)
+    for _,wheel in ipairs({launcher.attack,launcher.defense}) do
+        assert(wheel.strata=="LOW" and wheel:GetFrameLevel()>launcher:GetFrameLevel())
+    end
+end
+assert(#reports>0)
+for _,report in ipairs(reports) do
+    assert(report.menu.strata=="LOW" and report.strata=="LOW")
+    assert(report:GetFrameLevel()>P.hud:GetFrameLevel()+1 and report:GetFrameLevel()<choices[1].menu:GetFrameLevel())
+end
 do
     local live,mode,scale=P.d.live,P.view,P.cfg.scale
     assert(O.callsActive())
@@ -2950,15 +2964,21 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
             for i,flag in ipairs({"Alliance flag","Horde flag"}) do
                 local home,carrier="83bfff","ff8995"
                 if i==2 then home,carrier=carrier,home end
-                for _,step in ipairs({{"returned",home},{"picked up",carrier},{"dropped","ffffff"},
-                    {"captured","ffffff"},{"returned",home}}) do
-                    send(other,i==1 and "HORDE" or "ALLIANCE","The "..flag.." was "..step[1].."!")
+                for _,action in ipairs({"returned","picked up","dropped","captured","returned"}) do
+                    send(other,i==1 and "HORDE" or "ALLIANCE","The "..flag.." was "..action.."!")
                     P.render()
-                    local rgb
+                    local row,icon,bar
                     for _,label in ipairs(P.hud.ui.pools.text) do
-                        if label.visible and label.x==36 and label.text==flag then rgb=label.rgb end
+                        if label.visible and label.x==36 and label.text==flag then row=label end
                     end
-                    assert(rgb==step[2],flag.." "..step[1].." "..tostring(rgb))
+                    assert(row and row.rgb==home,flag.." "..action)
+                    for _,t in ipairs(P.hud.ui.pools.tex) do
+                        if t.visible and t.x<12 and math.abs(t.y-row.y)<1 and t.texturePath:find("Season.tga",1,true) then icon=t end
+                        if t.visible and t.x==36 and t.y==row.y-22 and t.drawOrder==-1 then bar=t end
+                    end
+                    assert(icon and icon.tint==home)
+                    if action=="returned" then assert(bar and bar.tint=="ffffff" and bar.alpha==.5)
+                    elseif action=="picked up" then assert(bar and bar.tint==carrier and bar.alpha==1) end
                     assert(launchers[i].enemy==(i==2-faction))
                 end
             end
