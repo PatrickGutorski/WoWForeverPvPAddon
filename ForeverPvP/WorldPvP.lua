@@ -222,29 +222,50 @@ local function opponent(r)
     local m=P.d.live
     return not r.own and r.side~=(m.faction or m.team or P.team)
 end
+-- A visible battleground player can be temporarily unattackable (e.g.
+-- immunity). Team membership is stronger evidence than attackability.
+local function battlePlayer(u)
+    local player=read(UnitIsPlayer,u)
+    if player or read(UnitIsHumanPlayer,u) then return true end
+    if player==nil and read(UnitTreatAsPlayerForDisplay,u) and read(UnitIsNPCAsPlayer,u)==false then
+        return true
+    end
+    return player
+end
+local function battleEnemy(u)
+    local player=battlePlayer(u)
+    if player==nil then return false,"unknownPlayer" end
+    if not player then return false,"npc" end
+    local friend=read(UnitIsFriend,"player",u)
+    if friend or read(UnitIsUnit,u,"player") then return false,"friendly" end
+    if read(UnitIsEnemy,"player",u) or read(UnitCanAttack,"player",u) or friend==false then return true end
+    local side=read(UnitFactionGroup,u)
+    if side=="Alliance" or side=="Horde" then
+        local m=P.d.live
+        local team=m and (m.faction or m.team) or P.team
+        if side==(team==1 and "Horde" or "Alliance") then return true end
+        return false,"friendly"
+    end
+    return false,"unknownTeam"
+end
 local function observedEnemy(u,id)
     if P.d.live then
         local r=roster() and byGUID[id]
         if r then return opponent(r),r end
-        if not read(UnitIsPlayer,u) then return false end
-        local hostile=read(UnitIsEnemy,"player",u)
-        if hostile~=nil then return hostile end
-        if read(UnitCanAttack,"player",u) then return true end
-    elseif not read(UnitIsPlayer,u) then return false end
+        local hostile,reason=battleEnemy(u)
+        return hostile,nil,reason
+    end
+    if not read(UnitIsPlayer,u) then return false end
     return read(UnitFactionGroup,u)==(P.team==1 and "Horde" or "Alliance")
 end
--- A battleground can expose a hostile player plate without a usable GUID.
--- These observations last only as long as that plate. Never treat a unit
--- token as a persistent identity, macro target, watch entry or encounter.
-local function temporaryPlate(u,previous,name,reason)
-    if not P.d.live or not u:match("^nameplate%d+$") then return nil,reason end
-    local player=read(UnitIsPlayer,u)
-    if player==nil then return nil,reason end
-    if not player or read(UnitIsDeadOrGhost,u) then return nil,"other" end
-    local enemy=read(UnitIsEnemy,"player",u)
-    if enemy==nil then enemy=read(UnitCanAttack,"player",u) end
-    if enemy==nil then return nil,reason end
-    if not enemy then return nil,"other" end
+-- Use the source of the unit, not the spelling of its token. Keep
+-- display-only contacts separate from saved identities and secure actions.
+local function temporaryPlate(u,previous,name,reason,plate)
+    if not plate and u~="target" then return nil,reason end
+    if not (P.d.live or P.layout.area()=="pvp") then return nil,reason end
+    local hostile,why=battleEnemy(u)
+    if not hostile then return nil,why end
+    if read(UnitIsDeadOrGhost,u) then return nil,"dead" end
     local now=time()
     local e=previous or {plate=u,firstSeen=now,priority=-1}
     e.at,e.name=now,name or "Enemy player"
@@ -254,26 +275,27 @@ local function temporaryPlate(u,previous,name,reason)
     W.temporary[u]=e
     return e
 end
-local function observe(u)
+local function observe(u,plate,stats)
     local previous=W.temporary[u]
     W.temporary[u]=nil
     W.units[u]=nil
     if read(UnitIsVisible,u)==false then return nil,"hidden" end
     local id=read(UnitGUID,u)
     if not id then
+        if stats then stats.noID=stats.noID+1 end
         local name=P.d.live and enemyName(u)
         local entry=name and roster() and byName[name]
         if entry and not opponent(entry) then return nil,"other" end
-        id=entry and read(UnitIsPlayer,u) and entry.guid
-        if not id then return temporaryPlate(u,previous,name,"noID") end
+        id=entry and battlePlayer(u) and entry.guid
+        if not id then return temporaryPlate(u,previous,name,"noID",plate) end
     end
     if id==P.guid then return nil,"other" end
-    local enemy,r=observedEnemy(u,id)
-    if not enemy then return nil,"other" end
+    local enemy,r,why=observedEnemy(u,id)
+    if not enemy then return nil,why or "other" end
     local watch=W.list(P.d)[id]
     local name=enemyName(u,W.near[id] or watch)
     if not name and r and r.name~="—" then name=r.name end
-    if not name then return temporaryPlate(u,previous,nil,"noName") end
+    if not name then return temporaryPlate(u,previous,nil,"noName",plate) end
     local now=time()
     local e=W.near[id] or {guid=id}
     local fresh=not e.at or now-e.at>=15
@@ -374,7 +396,7 @@ function W.event(_,event,a,b,c)
         if event=="PLAYER_TARGET_CHANGED" then W.draw() end
     elseif event=="NAME_PLATE_UNIT_ADDED" then
         W.plates[a]=true
-        observe(a)
+        observe(a,true)
     elseif event=="NAME_PLATE_UNIT_REMOVED" then
         W.temporary[a]=nil
         W.plates[a]=nil
@@ -412,7 +434,8 @@ end
 local function scanPlates()
     local plates=read(C_NamePlate and C_NamePlate.GetNamePlates)
     local seen={}
-    local stats={frames=0,units=0,hidden=0,noID=0,other=0,noName=0,enemies=0,temporary=0}
+    local stats={frames=0,units=0,hidden=0,noID=0,other=0,noName=0,enemies=0,temporary=0,
+        unknownPlayer=0,unknownTeam=0,npc=0,friendly=0,dead=0}
     if plates then
         for _,plate in pairs(plates) do
             stats.frames=stats.frames+1
@@ -427,14 +450,14 @@ local function scanPlates()
         if u:match("^nameplate") and not seen[u] then W.units[u]=nil end
     end
     for u in pairs(W.temporary) do
-        if not seen[u] then W.temporary[u]=nil end
+        if u~="target" and not seen[u] then W.temporary[u]=nil end
     end
     for u in pairs(seen) do
-        local enemy,reason=observe(u)
+        local enemy,reason=observe(u,true,stats)
         if enemy and enemy.plate then stats.temporary=stats.temporary+1 end
         stats.units=stats.units+1
         local key=enemy and "enemies" or reason
-        stats[key]=stats[key]+1
+        if key~="noID" then stats[key]=stats[key]+1 end
     end
     W.plateStats=stats
 end
@@ -500,8 +523,13 @@ function W.rows()
             end
         end
     end
-    if P.d.live and not P.cfg.onlyKos then
-        for _,e in pairs(W.temporary) do rows[#rows+1]=e end
+    if not P.cfg.onlyKos and (P.d.live or P.layout.area()=="pvp") then
+        for unit,e in pairs(W.temporary) do
+            if unit~="target" then rows[#rows+1]=e end
+        end
+        -- A restricted target can also have a plate. Without a readable ID
+        -- show it only as a last resort so the same enemy never counts twice.
+        if #rows==0 and W.temporary.target then rows[1]=W.temporary.target end
     end
     table.sort(rows,function(a,b)
         if a.priority~=b.priority then return a.priority>b.priority end
@@ -514,8 +542,10 @@ function W.diagnose()
     local s=W.plateStats
     if not tracking() then print("Threat Tracker • Scanning disabled in this area"); return end
     if not s then print("Threat Tracker • Waiting for first scan"); return end
-    print(("Threat Tracker • %s • Plates %d • Units %d • Hidden %d • No ID %d • Other %d • No name %d • Enemy plates %d • Rows %d • Temporary %d"):format(
-        P.layout.area(),s.frames,s.units,s.hidden,s.noID,s.other,s.noName,s.enemies,#W.rows(),s.temporary))
+    print(("Threat Tracker • %s • Plates %d • Units %d • No ID %d • Enemy plates %d • Rows %d • Temporary %d"):format(
+        P.layout.area(),s.frames,s.units,s.noID,s.enemies,#W.rows(),s.temporary))
+    print(("Skipped • Hidden %d • No name %d • Player unknown %d • Team unknown %d • Friendly %d • NPC %d • Dead %d • Other %d"):format(
+        s.hidden,s.noName,s.unknownPlayer,s.unknownTeam,s.friendly,s.npc,s.dead,s.other))
 end
 function W.start()
     P.d.realm=GetRealmName()

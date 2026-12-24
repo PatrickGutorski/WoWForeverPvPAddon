@@ -605,7 +605,7 @@ do
         scan()
         assert(W.near["Player-2"].at==now,"WSG lost a visible nameplate")
         local output,previous=nil,print
-        print=function(line) output=line end
+        print=function(line) output=(output or "")..line end
         SlashCmdList.FOREVERPVPCONTROL("threats")
         print=previous
         assert(output:find("Enemy plates 1") and output:find("Rows 1") and not output:find("Frostbite"))
@@ -630,6 +630,8 @@ do
             UnitGUID=function(u) if u=="nameplate1" then return guid(u) elseif players[u] then return secret end end
             UnitIsPlayer=function(u) return players[u]~=nil and u~="nameplate5" end
             UnitIsEnemy=function(_,u) return u~="nameplate4" end
+            local oldFriend=UnitIsFriend
+            UnitIsFriend=function(_,u) return u=="nameplate4" end
             UnitNameUnmodified=function() return secret end
             local isSecret=issecretvalue
             issecretvalue=function(v) return v=="Display Only" or isSecret(v) end
@@ -641,6 +643,40 @@ do
             W.draw()
             assert(label("Silver Wind") and label("Display Only") and not b:IsShown())
             assert(W.temporary.nameplate3.name=="Enemy player")
+            -- A plate can expose a different token spelling and have an
+            -- unreadable GUID or player test during battleground combat.
+            local human,attack=UnitIsHumanPlayer,UnitCanAttack
+            players.NAMEPLATE6="Player-9"
+            plates[6]={unitToken="NAMEPLATE6"}
+            UnitIsPlayer=function(u) if u=="NAMEPLATE6" then return secret end return players[u]~=nil and u~="nameplate5" end
+            UnitIsHumanPlayer=function(u) return u=="NAMEPLATE6" end
+            UnitIsEnemy=function(_,u) return u=="nameplate3" end
+            UnitIsFriend=function(_,u) return u=="nameplate4" end
+            UnitCanAttack=function(_,u) return u=="nameplate2" end
+            assert(#scan()==3 and W.temporary.NAMEPLATE6 and W.temporary.nameplate2)
+            assert(not W.temporary.nameplate4 and not W.temporary.nameplate5)
+            assert(W.plateStats.noID==5 and W.plateStats.npc==1 and W.plateStats.friendly==1)
+            local treat,npc=UnitTreatAsPlayerForDisplay,UnitIsNPCAsPlayer
+            UnitIsHumanPlayer=function() return secret end
+            UnitTreatAsPlayerForDisplay=function() return true end
+            UnitIsNPCAsPlayer=function() return false end
+            assert(#scan()==3)
+            UnitIsNPCAsPlayer=function() return true end
+            assert(#scan()==2 and W.plateStats.unknownPlayer==1)
+            UnitTreatAsPlayerForDisplay,UnitIsNPCAsPlayer=treat,npc
+            players.target="Player-5"
+            emit("PLAYER_TARGET_CHANGED")
+            assert(W.temporary.target and #W.rows()==2)
+            local all=plates
+            plates={}
+            assert(#scan()==1 and W.rows()[1].plate=="target")
+            players.target=nil
+            emit("PLAYER_TARGET_CHANGED")
+            assert(#W.rows()==0)
+            plates=all
+            plates[6],players.NAMEPLATE6=nil,nil
+            assert(#scan()==2)
+            UnitIsFriend,UnitIsHumanPlayer,UnitCanAttack=oldFriend,human,attack
             issecretvalue=isSecret
             P.cfg.onlyKos=true
             assert(#W.rows()==0)

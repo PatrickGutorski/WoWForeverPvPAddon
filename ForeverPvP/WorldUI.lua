@@ -412,6 +412,10 @@ function W.draw()
     local y=enemyHeader(ui,w,#rows)
     if #rows==0 and not pinned then
         local message=P.cfg.onlyKos and "No matching enemies detected" or "No enemies detected"
+        local stats=W.plateStats
+        if not P.cfg.onlyKos and stats and (stats.unknownPlayer>0 or stats.unknownTeam>0) then
+            message="Some nameplates cannot be identified"
+        end
         ui:label(14,y,w-28,24,message,12,"sub")
         y=y+24
     end
