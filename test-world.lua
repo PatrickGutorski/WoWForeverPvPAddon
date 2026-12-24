@@ -415,11 +415,12 @@ do
     check(true,false,false)
     L.toggleArea(P.cfg,3,"city")
     check(true,false,true)
-    assert(label("No enemies detected"))
+    assert(label("No enemies detected") and not label("0"))
     L.toggleArea(P.cfg,3,"city")
     map=123
     add(1)
     check(true,false,true)
+    assert(label("1").y==label("Threat Tracker").y)
     for id=1453,1458 do map=id; check(true,false,false) end
     map=123
     for _,v in ipairs({"party","raid"}) do kind=v; check(false,false,false) end

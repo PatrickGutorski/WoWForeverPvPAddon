@@ -70,7 +70,7 @@ Under **Settings**, choose **Battle HUD**, **Battle Alerts → Panel** or **Thre
 
 To show a panel everywhere, enable it and turn on all five areas on its settings page. The minimap shortcut still hides the entire addon temporarily.
 
-Threat Tracker stays visible in enabled areas with a zero count when no enemies are detected. Turn on **Settings → Threat Tracker → Panel → Hide when empty** to show it only when there are matching enemies. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD still displays samples.
+Threat Tracker stays visible in enabled areas and shows a header count only when it detects matching enemies. Turn on **Settings → Threat Tracker → Panel → Hide when empty** to show it only when there are matching enemies. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD still displays samples.
 
 ### Edit HUD
 

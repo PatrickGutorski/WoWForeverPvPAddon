@@ -219,7 +219,7 @@ local function bind(slots)
 end
 
 local function enemyHeader(ui,w,count)
-    return ui:panelHeader(0,w,P.UI.panelIcons[3],"Threat Tracker",count)
+    return ui:panelHeader(0,w,P.UI.panelIcons[3],"Threat Tracker",count>0 and count or "")
 end
 
 -- Keep target buttons and names in the same position as warnings come and go.
