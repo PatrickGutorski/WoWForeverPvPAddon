@@ -542,11 +542,10 @@ local function makeWheel(toggle,attack)
         l:SetPoint("CENTER",0,y)
         return l
     end
-    local title,detail=text(menu,17,9),text(menu,11,-11)
+    local title,detail=text(menu,17,15),text(menu,11,-1)
     title:SetWidth(69)
     title:SetWordWrap(false)
     detail:SetTextColor(1,.82,.5)
-    detail:SetText("Cancel")
     local slot={menu=menu,title=title,detail=detail,choices={}}
     menu:SetPoint("CENTER",toggle,"CENTER",0,0)
     -- Keep secure click regions separate. The center has no macro.
@@ -575,7 +574,7 @@ local function makeWheel(toggle,attack)
                     wedge:SetVertexColor(.11,.18,.28)
                     label:SetTextColor(.95,.96,1)
                 end
-                detail:SetText(slot.direction or "Cancel")
+                detail:SetText(slot.direction or "")
             end
             reset()
             b:SetScript("OnEnter",function()
@@ -588,6 +587,14 @@ local function makeWheel(toggle,attack)
             b:SetAttribute("type1","macro")
             SecureHandlerWrapScript(b,"OnClick",menu,"return button, true",[[if not down then control:Hide() end]])
         else
+            -- Keep Cancel visible alongside route directions and call previews.
+            local cancel=text(b,12,-16)
+            b.caption=cancel
+            cancel:SetText(caption)
+            local function normal() cancel:SetTextColor(1,.64,.58) end
+            normal()
+            b:SetScript("OnEnter",function() cancel:SetTextColor(1,1,1) end)
+            b:SetScript("OnLeave",normal)
             b:RegisterForClicks("LeftButtonUp","RightButtonUp")
             SecureHandlerWrapScript(b,"OnClick",menu,[[
                 control:Hide()
@@ -926,7 +933,7 @@ local function secureCall(m,node,x,y,w,h,icon)
         local name=shortNames[node.name] or node.name
         local outbound=attack==enemy
         wheel.direction=wsg and (outbound and "Going out" or "Going in") or nil
-        wheel.detail:SetText(wheel.direction or "Cancel")
+        wheel.detail:SetText(wheel.direction or "")
         if wsg then name=enemy and "EFC" or "FC" end
         wheel.title:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",#name>6 and 10 or #name>3 and 13 or 18,"")
         wheel.title:SetText(name)

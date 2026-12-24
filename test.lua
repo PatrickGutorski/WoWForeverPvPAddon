@@ -2722,7 +2722,7 @@ do
     local center=buttons.Attack
     assert(center.text=="Attack" and choices[13].macrotext1=="/i Attack ST")
     choices[13].scripts.OnLeave()
-    assert(center.text=="Cancel")
+    assert(center.text=="" and choices[14].caption.text=="Cancel")
     choices[14].scripts.OnClick("LeftButton")
     assert(not next(bindings))
     first.scripts.OnEnter(first,true)
@@ -2742,7 +2742,9 @@ do
     assert(not next(bindings))
     first.scripts.OnEnter(first,true)
     assert(bindings.C==choices[6].name)
+    local attempts=P.metrics.chatAttempts
     choices[7].scripts.OnClick("LeftButton")
+    assert(not choices[7].menu.visible and P.metrics.chatAttempts==attempts)
     first.scripts.OnEnter(first,false)
     assert(not next(bindings))
     locked=false
@@ -2756,7 +2758,7 @@ for i,caption in ipairs({"1 inc","2 inc","3 inc","4 inc","5+ inc","Clear"}) do
     choices[i].scripts.OnEnter()
     assert(buttons[caption].text==caption)
     choices[i].scripts.OnLeave()
-    assert(buttons.Cancel.text=="Cancel")
+    assert(choices[7].caption.text=="Cancel")
     for j=i+1,7 do
         local a,b=choices[i],choices[j]
         assert(math.abs(a.x-b.x)*2>=a.width+b.width or math.abs(a.y-b.y)*2>=a.height+b.height)
@@ -2850,6 +2852,14 @@ assert(not launchers[1].visible)
 for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
     simulateMatch(pair[1])
     local other=P.d.live
+    for i=7,#choices,7 do
+        local cancel=choices[i]
+        assert(cancel.x==0 and cancel.y==0 and cancel.caption.text=="Cancel")
+        assert(not cancel:GetAttribute("type1") and not cancel:GetAttribute("macrotext1"))
+        choices[i-1].scripts.OnEnter()
+        assert(cancel.caption.text=="Cancel")
+        choices[i-1].scripts.OnLeave()
+    end
     local target=({av="IBT",wsg="A flag",di="SC"})[pair[1]]
     local enemyIndex=({av=7,wsg=1,di=1})[pair[1]]
     if pair[1]=="wsg" then other.nodes[2].state="Home"; other.nodes[2].ends=nil; P.render() end
