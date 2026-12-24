@@ -2537,6 +2537,22 @@ do
     send(late,"HORDE","Scout captured the Alliance flag!")
     O.update(late)
     assert(not late.bars)
+    send(late,"ALLIANCE","Scout picked up the Horde flag!")
+    assert(late.nodes[1].state=="Home" and late.nodes[2].state=="Carried")
+    assert(not late.nodes[1].ends and not late.nodes[2].ends)
+    local center={map="Darkspear Islands",opening=true}
+    local saved=now
+    send(center,"HORDE","Scout captured the flag!")
+    local flag=center.nodes[5]
+    assert(flag.ends==time()+25)
+    now=now+21
+    send(center,"NEUTRAL","The flag has been reset.")
+    assert(flag.state=="Home" and not flag.ends)
+    send(center,"ALLIANCE","Scout captured the flag!")
+    now=now+31
+    O.update(center)
+    assert(flag.state=="Unknown" and not flag.ends)
+    now=saved
 end
 bg=false; P.tick()
 -- Joining mid-match can yield a zero clock, then a late score before icons settle.
@@ -3800,6 +3816,8 @@ do
             checkFlag("NEUTRAL","dropped","ffffff")
             checkFlag("ALLIANCE","picked up","83bfff")
             checkFlag("ALLIANCE","captured","ffffff")
+            assert(shown("Respawn 20–25s"))
+            assert(share("Click to announce estimated flag respawn in instance chat"):find("Respawn 20–25s",1,true))
             checkFlag("NEUTRAL","returned","ffffff")
         end
     end
@@ -3819,6 +3837,17 @@ do
     C_UIWidgetManager=manager
     assert(share("Announce|nFlag score"):find("1 capture to win"))
     assert(share("Click to announce timer in instance chat"):find("Horde flag dropped"))
+    send(game,"ALLIANCE","Scout captured the Horde flag!")
+    P.render()
+    assert(shown("Respawn 10–14s") and game.nodes[1].ends==game.nodes[2].ends)
+    local saved=now
+    now=now+11
+    send(game,"ALLIANCE","Scout captured the Horde flag!")
+    P.render()
+    assert(shown("Respawn 0–3s"))
+    send(game,"NEUTRAL","The flags are now placed at their bases.")
+    assert(not game.nodes[1].ends and not game.nodes[2].ends)
+    now=saved
     simulateMatch("av")
     assert(shown("Icewing") and not shown("Click an objective timer to announce it in chat"))
     assert(share("Announce|nAlliance"):find("Fortifications remaining"))

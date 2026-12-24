@@ -129,6 +129,15 @@ local function flagTotals(m,a,b)
     b=math.max(oldB or 0,captures[H] or 0,b or 0)
     m.bars=a.." / "..b
 end
+-- Observed capture-to-reset windows in Forever, in seconds. Only the
+-- battleground message confirms when the flag actually becomes available.
+local respawnWindows={Pines={10,14},Isles={20,25}}
+local function respawnText(n,remaining)
+    local window=n.name=="Center flag" and respawnWindows.Isles or respawnWindows.Pines
+    local last=math.ceil(remaining)
+    local first=math.max(0,last-window[2]+window[1])
+    return "Respawn "..first.."–"..last.."s"
+end
 local function flag(m,scene,s,side)
     local i=scene=="Isles" and 5 or nil
     if not i then
@@ -144,15 +153,22 @@ local function flag(m,scene,s,side)
         if contains(s,{"dropped","fallen gelassen","fallengelassen"}) then set(node,"Dropped",nil,10); return node.name,"dropped"
         elseif contains(s,{"returned","reset","respawned","zurückgebracht"}) then set(node,"Home"); return node.name,"returned"
         elseif contains(s,{"captured","erobert"}) then
+            if node.state=="Resetting" and node.ends and node.ends>time() then return node.name,"captured" end
             if scene=="Pines" and m.opening and not m.joinedLate and node.state~="Resetting" then
                 local scorer=i==1 and H or A
                 m.flagCaptures=m.flagCaptures or {}
                 m.flagCaptures[scorer]=math.min(3,(m.flagCaptures[scorer] or 0)+1)
                 flagTotals(m)
             end
-            set(node,"Resetting",nil,scene=="Pines" and 21 or nil)
+            local duration=respawnWindows[scene][2]
+            set(node,"Resetting",nil,duration)
+            if scene=="Pines" then set(m.nodes[3-i],"Resetting",nil,duration) end
             return node.name,"captured"
-        elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then set(node,"Carried",side); return node.name,"picked up" end
+        elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then
+            if scene=="Pines" and m.nodes[3-i].state=="Resetting" then set(m.nodes[3-i],"Home") end
+            set(node,"Carried",side)
+            return node.name,"picked up"
+        end
     end
 end
 local function objectiveMessage(m,event,text)
@@ -1427,12 +1443,13 @@ local function objectiveHit(c,m,n,x,y,width,tip,height)
         if n.state~=state or not n.ends then return end
         local remaining=n.ends-time()
         if remaining<=0 then return end
+        if state=="Resetting" then return n.name.." - "..respawnText(n,remaining).." (estimated)" end
         local side=state=="Contested" and n.side and (" by "..n.side) or ""
         return n.name.." "..state:lower()..side.." - "..clock(remaining).." remaining"
-    end,"Click to announce timer in instance chat",n)
+    end,state=="Resetting" and "Click to announce estimated flag respawn in instance chat" or "Click to announce timer in instance chat",n)
 end
 
-local timerWidth=53
+local timerWidth,respawnWidth=53,122
 local function rowBackground(c,x,y,width,index)
     c:art("Strip",x,y,width,buttonSize,index%2==1 and "card" or "nav",-5):SetTexCoord(.25,.75,.25,.75)
 end
@@ -1440,7 +1457,7 @@ end
 -- progress bar and name all open the objective wheel.
 local function rowTimer(c,m,n,x,y,width,right)
     if not n.ends or n.ends<=time() or m.ended or m.result then return end
-    local bubble=right-timerWidth
+    local bubble=right-(n.state=="Resetting" and respawnWidth or timerWidth)
     local show,b=objectiveHit(c,m,n,bubble,y,19,nil,21)
     if b then
         b.reportGlow:ClearAllPoints()
@@ -1455,9 +1472,10 @@ local function reportIcon(c,key,x,y)
     c:icon(checked and "Check" or "Chat",x,y,13,checked and "mint" or "timerGold")
 end
 local function chatTimer(c,n,right,y,height,text)
-    local x,top=right-timerWidth,y+math.floor((height-19)/2)
+    local width=n.state=="Resetting" and respawnWidth or timerWidth
+    local x,top=right-width,y+math.floor((height-19)/2)
     reportIcon(c,n,x+4,top+3)
-    c:label(x+18,top,timerWidth-18,19,text,11,"timerGold","RIGHT")
+    c:label(x+18,top,width-18,19,text,11,"timerGold","RIGHT")
 end
 local function fortReport(m)
     return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"
@@ -1542,6 +1560,7 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
         local remaining=n.ends-time()
         fill=math.min(1,math.max(0,1-remaining/n.span))
         status=remaining>0 and clock(remaining) or "Confirming"
+        if n.state=="Resetting" and remaining>0 then status=respawnText(n,remaining) end
         if remaining<=0 then tint="gold" end
     elseif n.state=="Contested" then
         status="Contested"
