@@ -449,10 +449,10 @@ local function composition()
                 if n>0 then
                     local fill=barWidth*n/teams.peak
                     c:art("Strip",left and bx+barWidth-fill or bx,y+barY,fill,6,tints[s],-1)
-                    local lead=n-#teams[3-s][j]
-                    if comparable and lead>0 then
-                        c:label(bx,y+barY-14,barWidth,13,"+"..lead,12,tints[s],"CENTER")
-                    end
+                end
+                local difference=n-#teams[3-s][j]
+                if comparable and difference~=0 then
+                    c:label(bx,y+barY-14,barWidth,13,fmt("%+d",difference),12,tints[s],"CENTER")
                 end
             end
             local clear=not compact and filter==j
@@ -523,7 +523,9 @@ local function composition()
         c:art(scenic(match.map),0,0,w,44,"white",-6)
         c:art("Strip",0,0,w,44,"bg",-5,.54)
         c:icon("Battle",12,12,20,"text")
-        c:label(41,0,compact and 184 or 610,44,match.map,compact and 15 or 19,"text","LEFT",true)
+        local titleWidth=compact and 184 or 610
+        c:label(41,2,titleWidth,23,"Team composition",compact and 15 or 18,"text","LEFT",true)
+        c:label(41,25,titleWidth,17,match.map,compact and 12 or 13,"sub","LEFT",true)
         if not compact then
             c:button(w-358,8,98,28,"Expand all",function() foldAll(nil) end)
             c:button(w-254,8,98,28,"Collapse all",function() foldAll(true) end)

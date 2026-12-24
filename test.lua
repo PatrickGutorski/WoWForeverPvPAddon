@@ -1381,6 +1381,7 @@ do
         error(title)
     end
     local function checkCenter(mid)
+        assert(has("Team composition") and has(active.map))
         for _,name in ipairs({"Mage","Warlock"}) do
             local label=buttons[name]
             assert(label.align=="CENTER")
@@ -1442,7 +1443,7 @@ do
     hit(f.ui,"Clear class filter")()
     P.teamRows={rows[2]}
     P.render()
-    assert(not has("+1") and has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
+    assert(not has("+1") and not has("-1") and has("Awaiting Horde roster") and not has("0 players") and has("—") and has("0"))
     click("Overview")
     assert(P.db.settings.teamOverview==true)
     reopen()
@@ -1457,10 +1458,10 @@ do
     assert(has("1 / 10") and not has("0"))
     P.teamRows={rows[1],rows[2],{side=1,name="Missing class"}}
     P.render()
-    assert(not has("+1"))
+    assert(not has("+1") and not has("-1"))
     P.teamRows=rows
     P.render()
-    assert(has("+1"))
+    assert(has("+1") and has("-1"))
     hit(f.ui,"Filter by Priest")()
     assert(P.db.settings.teamOverview==false)
     reopen()
@@ -1482,7 +1483,9 @@ do
         error(title)
     end
     assert(has("+3") and buttons["+3"].x==574 and buttons["+3"].rgb=="ff8995")
-    assert(not has("+0") and not has("Rank"))
+    assert(has("-3") and buttons["-3"].x==402 and buttons["-3"].rgb=="83bfff")
+    assert(buttons["-3"].y==buttons["+3"].y)
+    assert(not has("+0") and not has("-0") and not has("Rank"))
     for _,x in ipairs({56,721}) do
         local n=x==56 and 3 or 6
         local y=headingY(x,"Hunter ("..n..")")
@@ -1505,6 +1508,8 @@ do
     P.teamRows={{side=1,name="A",class="MAGE"},{side=1,name="B",class="MAGE"},{side=0,name="C",class="ROGUE"}}
     P.render()
     assert(has("+2") and buttons["+2"].x==402 and buttons["+2"].rgb=="83bfff")
+    assert(has("-2") and buttons["-2"].x==574 and buttons["-2"].rgb=="ff8995")
+    assert(buttons["+2"].y==buttons["-2"].y)
     P.teamRows={
         {side=1,name="Сноу Феникс",class="DRUID",role=0,damage=100,healing=9000},
         {side=1,name="Test ~ Tank",class="WARRIOR",spec="Protection",damage=15000,healing=0},
