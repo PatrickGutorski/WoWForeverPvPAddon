@@ -129,13 +129,23 @@ do
     local match={map="Arathi Basin",events={{text="Flag returned"}}}
     local alt={matches={match},encounters={{result="Victory"}},ledger={{kind="honor"}},log={{kind="Death"}}}
     ForeverPvPDB={version=1,characters={["Player-Realm"]=active,Alt=alt},settings={}}
-    local post,hooks=nil,{}
+    local post,poll
+    local oldTicker=C_Timer.NewTicker
+    C_Timer.NewTicker=function(delay,fn) if delay==.2 then poll=fn end end
     Enum={TooltipDataType={Item=0}}
     TooltipDataProcessor={AddTooltipPostCall=function(kind,fn) assert(kind==0); post=fn end}
-    hooksecurefunc=function(name,fn) hooks[name]=fn end
+    hooksecurefunc=function(name) error("Unexpected Blizzard hook "..name) end
     ContainerFrame_GenerateFrame,MerchantFrame_UpdateMerchantInfo,MerchantFrame_UpdateBuybackInfo=noop,noop,noop
     event("PLAYER_LOGIN")
-    P.testIndicators={post=post,hooks=hooks}
+    C_Timer.NewTicker=oldTicker
+    P.testIndicators={post=post,poll=poll}
+    local output,previous={},print
+    print=function(line) output[#output+1]=line end
+    event("ADDON_ACTION_BLOCKED","Other","TestAction")
+    event("ADDON_ACTION_FORBIDDEN","ForeverPvP","TestAction")
+    event("ADDON_ACTION_FORBIDDEN","ForeverPvP","TestAction")
+    print=previous
+    assert(#output==1 and output[1]:find("TestAction"))
     Enum,TooltipDataProcessor,hooksecurefunc=nil,nil,nil
     ContainerFrame_GenerateFrame,MerchantFrame_UpdateMerchantInfo,MerchantFrame_UpdateBuybackInfo=nil,nil,nil
     assert(P.d==active and active.log==nil and P.analytics.log==nil)
@@ -243,10 +253,12 @@ do
     P.nav[14].action()
     checkSettings("Equipment","Dusk","Gear",{})
     do
-        local post,hooks=P.testIndicators.post,P.testIndicators.hooks
+        local post,poll=P.testIndicators.post,P.testIndicators.poll
         local function tooltip(id)
             local lines={}
-            post({AddLine=function(_,line) lines[#lines+1]=line end},{id=id})
+            GameTooltip.AddLine=function(_,line) lines[#lines+1]=line end
+            post(GameTooltip,{id=id})
+            GameTooltip.AddLine=nil
             return table.concat(lines," ")
         end
         local function button(slot)
@@ -300,13 +312,21 @@ do
         P.itemIndicators.refresh()
         assert(not merchant[1].visible and merchant[2].visible and not tooltip(id):find("Favorite"))
         id=273414
-        hooks.MerchantFrame_UpdateMerchantInfo()
+        MerchantFrame.page=3
+        InCombatLockdown=const(true)
+        poll()
+        assert(merchant[2].texturePath:find("StarFall"))
+        InCombatLockdown=nil
+        poll()
         assert(merchant[2].texturePath:find("HealingTouch") and #merchant==2)
         MerchantFrame.selectedTab=2
-        hooks.MerchantFrame_UpdateBuybackInfo()
+        poll()
         assert(not merchant[2].visible)
         id=nil
-        hooks.ContainerFrame_GenerateFrame(bag)
+        bag:Hide()
+        poll()
+        bag:Show()
+        poll()
         assert(not slot.icons[1].visible and not slot.icons[2].visible)
         MerchantFrame,MerchantItem1ItemButton,GetMerchantItemID=nil,nil,nil
         C_Container,ContainerFrameUtil_EnumerateContainerFrames,P.testIndicators=nil,nil,nil

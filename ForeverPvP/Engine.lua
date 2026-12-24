@@ -604,10 +604,12 @@ end
 
 local f=CreateFrame("Frame")
 P.unavailable={}
+-- Blizzard's popup omits the function name. Report each blocked action once per session.
+local reported={}
 if type(f.RegisterUnitEvent)=="function" then
     pcall(f.RegisterUnitEvent,f,"UNIT_SPELLCAST_SENT","player")
 end
-for _,event in ipairs({"MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","CHAT_MSG_INSTANCE_CHAT","CHAT_MSG_INSTANCE_CHAT_LEADER","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
+for _,event in ipairs({"ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN","MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","CHAT_MSG_INSTANCE_CHAT","CHAT_MSG_INSTANCE_CHAT_LEADER","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
     "UPDATE_BATTLEFIELD_SCORE","PLAYER_DEAD","CURRENCY_DISPLAY_UPDATE","UPDATE_BATTLEFIELD_STATUS",
     "CHAT_MSG_MONSTER_YELL","CHAT_MSG_RAID_BOSS_EMOTE","CHAT_MSG_BG_SYSTEM_ALLIANCE","CHAT_MSG_BG_SYSTEM_HORDE","CHAT_MSG_BG_SYSTEM_NEUTRAL",
     "DUEL_INBOUNDS","DUEL_FINISHED","CHAT_MSG_SYSTEM","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
@@ -729,6 +731,16 @@ local function schedule(m,key,id)
     if first then C_Timer.After(.2,flush) end
 end
 f:SetScript("OnEvent",function(_,event,a,b,...)
+    if event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
+        if clean(a)=="ForeverPvP" then
+            local name=clean(b) or "unknown action"
+            if not reported[name] then
+                reported[name]=true
+                print("Forever PvP • "..event.." • "..name)
+            end
+        end
+        return
+    end
     if event=="PLAYER_LOGIN" then login(); return end
     if event=="PLAYER_LOGOUT" and P.d then P.saveProfile(); return end
     if not P.d then return end

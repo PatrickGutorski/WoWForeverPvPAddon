@@ -22,7 +22,7 @@ local function specIcon(id)
     if texture then return "Interface\\Icons\\"..texture end
 end
 local function tooltip(tip,data)
-    if not enabled() or read(tip.IsForbidden,tip) or not tip.AddLine then return end
+    if (tip~=GameTooltip and tip~=ItemRefTooltip) or not enabled() or read(tip.IsForbidden,tip) or not tip.AddLine then return end
     local id=read(function() return data.id end)
     if not id then
         local _,link=read(tip.GetItem,tip)
@@ -74,10 +74,6 @@ local function bag(frame)
         decorate(button,id)
     end
 end
-local function bags()
-    if not enabled() or not ContainerFrameUtil_EnumerateContainerFrames then return end
-    for _,frame in ContainerFrameUtil_EnumerateContainerFrames() do bag(frame) end
-end
 local function merchant()
     if not enabled() or not MerchantFrame or not MerchantFrame:IsShown() then return end
     for i=1,MERCHANT_ITEMS_PER_PAGE or 10 do
@@ -92,15 +88,42 @@ local function merchant()
         end
     end
 end
-function I.refresh()
-    favorite={}
-    for _,id in ipairs(P.d.favorites or {}) do favorite[id]=true end
+-- Observe visibility from our own timer. Never run badge work inside
+-- Blizzard's bag generation or merchant update call stack.
+local visible,tab,page={},nil,nil
+local dirty=true
+local function update()
+    if read(InCombatLockdown) then return end
     if not enabled() then
-        for button in pairs(badges) do decorate(button,nil) end
+        if dirty then
+            for button in pairs(badges) do decorate(button,nil) end
+            dirty=false
+        end
         return
     end
-    bags()
-    merchant()
+    if ContainerFrameUtil_EnumerateContainerFrames then
+        for _,frame in ContainerFrameUtil_EnumerateContainerFrames() do
+            local shown=frame:IsShown()
+            if shown and (dirty or not visible[frame]) then bag(frame) end
+            visible[frame]=shown
+        end
+    end
+    if MerchantFrame and MerchantFrame:IsShown() then
+        if dirty or tab~=MerchantFrame.selectedTab or page~=MerchantFrame.page then merchant() end
+        tab,page=MerchantFrame.selectedTab,MerchantFrame.page
+    else
+        tab,page=nil,nil
+    end
+    dirty=false
+end
+local function loadFavorites()
+    favorite={}
+    for _,id in ipairs(P.d.favorites or {}) do favorite[id]=true end
+end
+function I.refresh()
+    loadFavorites()
+    dirty=true
+    update()
 end
 function I.setup(marks,order)
     -- The journal can show an offline profile. Native UI always belongs to
@@ -114,19 +137,11 @@ function I.setup(marks,order)
     elseif GameTooltip and GameTooltip.HookScript then
         GameTooltip:HookScript("OnTooltipSetItem",tooltip)
     end
-    if hooksecurefunc then
-        if ContainerFrame_GenerateFrame then
-            hooksecurefunc("ContainerFrame_GenerateFrame",function(frame) if enabled() then bag(frame) end end)
-        end
-        if MerchantFrame_UpdateMerchantInfo then hooksecurefunc("MerchantFrame_UpdateMerchantInfo",merchant) end
-        if MerchantFrame_UpdateBuybackInfo then hooksecurefunc("MerchantFrame_UpdateBuybackInfo",merchant) end
-    end
     local events=CreateFrame("Frame")
-    for _,event in ipairs({"BAG_UPDATE_DELAYED","BANKFRAME_OPENED","MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_ENTERING_WORLD"}) do
+    for _,event in ipairs({"BAG_UPDATE_DELAYED","BANKFRAME_OPENED","MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do
         events:RegisterEvent(event)
     end
-    events:SetScript("OnEvent",function(_,event)
-        if event=="MERCHANT_SHOW" or event=="MERCHANT_UPDATE" then merchant() else bags() end
-    end)
-    I.refresh()
+    events:SetScript("OnEvent",function() dirty=true end)
+    loadFavorites()
+    C_Timer.NewTicker(.2,update)
 end
