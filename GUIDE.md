@@ -20,7 +20,9 @@ This addon targets **World of Warcraft Forever 1.60.1**. See [INSTALL.md](INSTAL
 
 ## First battle
 
-Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
+Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points, PvP quest progress and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
+
+**PvP Quests** in the header shows the latest Field of Honor week in your quest log and its progress. Ready means the quest can be turned in. A dash means no quest is in your log. Hover to see all active weeks and the completion total, or click to open the full quest list. Quest progress is available for the logged-in character.
 
 The cards on **Overview** open the relevant reports. Honor and rank points per hour follow the selected period. Header mark counts use your bags, excluding bank storage. Hover over the icon for the item tooltip. Choose **Edit HUD** in the sidebar to arrange the gameplay panels. Under **Settings**, choose **Battle HUD**, **Battle Alerts** or **Threat Tracker** to configure a panel.
 

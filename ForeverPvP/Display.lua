@@ -2110,16 +2110,16 @@ end
 -- Field of Honor, quest IDs 96912–96921. Wowhead's Forever PvP overview
 -- lists objectives and rank rewards through week 8. Prefer live counts.
 G.weeks={
-    {"Win 10 duels",500},
-    {"Complete 3 Warsong Gulch battles",500},
-    {"Kill 25 enemy players in Warsong Gulch",500},
-    {"Complete 3 Arathi Basin battles",750},
-    {"Kill 25 enemy players in Arathi Basin",750},
-    {"Complete 3 Darkspear Islands battles",750},
-    {"Kill 25 enemy players on Darkspear Islands",750},
-    {"Kill 25 players in the Gurubashi Arena battle ring",1000},
-    {"Alterac Valley"},
-    {"Gadgetzan"},
+    {"Win 10 duels",500,"Duels"},
+    {"Complete 3 Warsong Gulch battles",500,"WSG battles"},
+    {"Kill 25 enemy players in Warsong Gulch",500,"WSG kills"},
+    {"Complete 3 Arathi Basin battles",750,"AB battles"},
+    {"Kill 25 enemy players in Arathi Basin",750,"AB kills"},
+    {"Complete 3 Darkspear Islands battles",750,"DI battles"},
+    {"Kill 25 enemy players on Darkspear Islands",750,"DI kills"},
+    {"Kill 25 players in the Gurubashi Arena battle ring",1000,"Arena kills"},
+    {"Alterac Valley",nil,"Alterac Valley"},
+    {"Gadgetzan",nil,"Gadgetzan"},
 }
 
 function G.questStatus(id)
@@ -2149,6 +2149,41 @@ function G.questStatus(id)
     end
     if done==nil then return "Unknown","dim" end
     return "—","sub"
+end
+
+-- Read once per dashboard refresh so the header and quest page agree.
+function G.questHeader(ui,x,width)
+    local rows,active,completed,unknown={},nil,0,false
+    local tips={}
+    for i,week in ipairs(G.weeks) do
+        local status,color,description,done=G.questStatus(96911+i)
+        rows[i]={status=status,color=color,description=description}
+        if done then completed=completed+1
+        elseif status=="Unknown" then unknown=true
+        elseif not profile and status~="—" then
+            active=i
+            tips[#tips+1]="Week "..i.." • "..(description or week[1]).."|n"..status
+        end
+    end
+    G.questRows=rows
+    G.questSummary=profile and "Log in to check progress" or unknown and "Progress unavailable"
+        or completed.." / "..#G.weeks.." completed"
+    local title=active and "PvP Quest  •  Week "..active or "PvP Quests"
+    ui:icon("Field",x+14,14,13,"gold")
+    ui:label(x+32,10,width-44,21,title,11,"sub")
+    if active then
+        local row=rows[active]
+        local progress=row.status=="Ready to turn in" and "Ready" or row.status
+        local valueWidth=progress=="In progress" and 80 or 68
+        ui:label(x+14,32,width-34-valueWidth,27,G.weeks[active][3],12,"text")
+        ui:label(x+width-14-valueWidth,32,valueWidth,27,progress,valueWidth==80 and 12 or 14,"mint","RIGHT")
+    else
+        local status=profile and "Log in to check" or unknown and "Unavailable" or completed==#G.weeks and G.questSummary or "—"
+        ui:label(x+14,32,width-28,27,status,13,completed==#G.weeks and "mint" or "sub")
+    end
+    table.insert(tips,1,"Field of Honor • "..G.questSummary)
+    tips[#tips+1]="Click to open PvP Quests"
+    return ui:hit(x+1,4,width-2,62,function() show(9) end,table.concat(tips,"|n"))
 end
 
 function G.openQuestMap()
@@ -2197,7 +2232,6 @@ function G.openQuestMap()
 end
 
 function G.questPage()
-    local completed,unknown=0,false
     c:label(X,12,550,32,"PvP Quests   •   Field of Honor",20,"text")
     c:card(X,52,W,72)
     c:label(X+16,59,700,25,"Wizzik Dustfizz   •   Gadgetzan, Tanaris (51.8, 27.2)",15,"text")
@@ -2211,15 +2245,14 @@ function G.questPage()
     end
     row(130,"WEEK","OBJECTIVE","PROGRESS","dim","RANK POINTS",12)
     for i,week in ipairs(G.weeks) do
-        local status,color,description,done=G.questStatus(96911+i)
-        if done then completed=completed+1 end
-        if status=="Unknown" then unknown=true end
+        local data=G.questRows[i]
+        local status,color,description=data.status,data.color,data.description
         local y=169+(i-1)*41
         c:card(X,y,W,38,i%2==1 and "card" or "raised")
         row(y,tostring(i),description or week[1],status,color,week[2] and "+"..week[2] or "—",14)
         if description then c:hit(X,y,W,38,nil,description) end
     end
-    c:label(X+W-320,12,320,32,profile and "Log in to check progress" or unknown and "Progress unavailable" or completed.." / "..#G.weeks.." completed",16,"mint","RIGHT")
+    c:label(X+W-320,12,320,32,G.questSummary,16,"mint","RIGHT")
     c:label(X,586,W,26,"A dash means the quest is missing from your log or the rank point reward is unconfirmed. New quests unlock weekly.",13,"sub")
 end
 
@@ -2609,7 +2642,7 @@ local function profileHeader(f)
     local art=ui:art(sky or "Citadel",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"white",-7)
     if sky then art:SetTexCoord(0,1,.28,.70) end
     ui:art("Strip",sidebarWidth,0,dashboardWidth-sidebarWidth,71,"bg",-6,sky and .68 or .38)
-    for _,x in ipairs({sidebarWidth+378,sidebarWidth+680,dashboardWidth-48}) do
+    for _,x in ipairs({sidebarWidth+268,sidebarWidth+480,sidebarWidth+680,dashboardWidth-48}) do
         ui:art("Strip",x,14,1,44,"track",-3)
     end
     ui:icon("Close",dashboardWidth-33,15,18,"sub")
@@ -2630,7 +2663,7 @@ local function profileHeader(f)
     ui:label(62,y+28,navWidth-60,16,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
     f.characterButton=ui:hit(10,y,navWidth,selectorHeight,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
     ui:label(sidebarWidth+24,11,170,24,"Rank "..val(r.rank),16)
-    local tip,remaining=rankProgress(ui,sidebarWidth+24,39,330,r)
+    local tip,remaining=rankProgress(ui,sidebarWidth+24,39,224,r)
     if remaining and remaining>0 then
         local rate=A.summary(5,profile).rpHour
         if rate and rate>0 then
@@ -2639,13 +2672,14 @@ local function profileHeader(f)
                 .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
         end
     end
-    f.rankInfo=ui:hit(sidebarWidth+21,4,336,62,nil,tip)
+    f.rankInfo=ui:hit(sidebarWidth+21,4,230,62,nil,tip)
     for i,v in ipairs({{"Honor","Honor",d.honor,statColors.honorGained},{"Ranks","Rank points",d.rp,"mint"}}) do
-        local x=sidebarWidth+406+(i-1)*144
+        local x=sidebarWidth+282+(i-1)*101
         ui:icon(v[1],x,14,13,v[4])
         ui:label(x+17,10,70,21,v[2],11,"sub")
         ui:label(x,32,85,27,digits(v[3]),16,v[4])
     end
+    f.questInfo=G.questHeader(ui,sidebarWidth+480,200)
     for i,scene in ipairs(markOrder) do
         local x=sidebarWidth+700+(i-1)%2*122
         local y=10+math.floor((i-1)/2)*30

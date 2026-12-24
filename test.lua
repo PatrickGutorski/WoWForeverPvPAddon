@@ -487,7 +487,18 @@ do
         ReadyForTurnIn=function(id) return id==96921 end,
         GetQuestObjectives=function() return {{numRequired=3,numFulfilled=2}} end,
     }
-    P.nav[9].action()
+    local function inHeader(text)
+        for _,label in ipairs(P.window.profileUI.pools.text) do
+            if label.visible and label.text==text and label.x>P.window.questInfo.x and
+                label.x+label.width<P.window.questInfo.x+P.window.questInfo.width then return true end
+        end
+    end
+    P.nav[1].action()
+    assert(inHeader("PvP Quest  •  Week 10") and inHeader("Gadgetzan") and inHeader("Ready"))
+    local tip=P.window.questInfo.tip
+    assert(tip:find("Week 2 • Complete 3 Warsong Gulch battles",1,true) and tip:find("2 / 3",1,true))
+    assert(tip:find("Week 10 • Gadgetzan",1,true) and tip:find("Ready to turn in",1,true))
+    P.window.questInfo.action()
     assert(buttons["1 / 10 completed"].visible and buttons["2 / 3"].visible)
     assert(buttons["Ready to turn in"].visible and buttons["Completed"].visible)
     local missing=0
@@ -495,6 +506,15 @@ do
         if label.visible and label.x==buttons["PROGRESS"].x and label.text=="—" then missing=missing+1 end
     end
     assert(missing==7)
+    C_QuestLog.IsOnQuest=function(id) return id==96913 end
+    P.refresh()
+    assert(inHeader("WSG battles") and inHeader("2 / 3") and not inHeader("Ready"))
+    C_QuestLog.IsOnQuest=function() return false end
+    P.refresh()
+    assert(inHeader("—") and not inHeader("2 / 3"))
+    C_QuestLog.IsQuestFlaggedCompleted=function() return true end
+    P.refresh()
+    assert(inHeader("10 / 10 completed"))
     local map,canvas=CreateFrame(),CreateFrame()
     WorldMapFrame=map
     map.ScrollContainer={GetCanvas=function() return canvas end}
@@ -655,6 +675,7 @@ do
         local label=buttons[value]
         assert(label.visible and label.y==-39 and label.height==16)
     end
+    assert(f.questInfo.tip:find("Log in to check progress",1,true))
     assert(f.rankInfo.tip:find("500 rank points remaining") and f.rankInfo.tip:find("1h 00m"))
     for _,i in ipairs({2,6,8}) do click(P.nav[i]); assert(P.d==live and buttons["Other Character"].visible) end
     for _,b in ipairs(f.ui.pools.hits) do
