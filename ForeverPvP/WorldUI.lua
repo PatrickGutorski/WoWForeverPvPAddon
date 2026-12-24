@@ -23,7 +23,7 @@ local function details(tip,e,showLocation)
     if e.spell then tip:AddLine("Killing spell • "..e.spell) end
     if e.reason then tip:AddLine(e.reason) end
 end
-local menuWidth,itemHeight=268,30
+local contextWidth,dropdownWidth,itemHeight=268,214,30
 local function setupMenu(f)
     f.ui=P.UI.canvas(f,true)
     f:EnableMouse(true)
@@ -54,7 +54,16 @@ local function reasons(f,d,e,trigger,up)
         f:Hide()
         if close then return end
     end
-    if trigger then W.menu:Hide() else W.dropdown:Hide() end
+    local menuWidth=trigger and dropdownWidth or contextWidth
+    if trigger then
+        W.menu:Hide()
+        -- The dashboard can change strata after setup. Lift the entire menu
+        -- above the row buttons before creating its option buttons.
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetFrameLevel(math.max(P.window.body:GetFrameLevel(),trigger:GetFrameLevel())+10)
+    else
+        W.dropdown:Hide()
+    end
     local saved=W.list(d)[e.guid]
     local ui=f.ui
     ui:begin()
@@ -64,7 +73,8 @@ local function reasons(f,d,e,trigger,up)
             ui:card(4,y,menuWidth-8,itemHeight,"active",-3)
             ui:icon("Check",menuWidth-28,y+8,14,"mint")
         end
-        ui:label(14,y,menuWidth-48,itemHeight,title,13,selected and "mint" or tint or "text")
+        local label=ui:label(14,y,menuWidth-44,itemHeight,title,13,selected and "mint" or tint or "text")
+        if trigger then P.UI.fitHudText(label,13) end
         ui:hit(4,y,menuWidth-8,itemHeight,function(button)
             if button~="RightButton" then f:Hide(); fn() end
         end)
@@ -107,6 +117,7 @@ local function menu(e)
 end
 
 function W.dashboard(c,x,w,d,list,banner,stamp,tab)
+    local menuWidth=dropdownWidth
     local watch=W.list(d)
     local rows={}
     if tab==1 then
@@ -140,7 +151,8 @@ function W.dashboard(c,x,w,d,list,banner,stamp,tab)
         if tab==1 then c:label(x+348,y,left-x-360,49,e.result,13,"sub") end
         c:hit(x,y,left-x-6,49,nil,function(tip) details(tip,e,true) end)
         c:card(left,y+8,menuWidth,33,"raised")
-        c:label(left+12,y+8,menuWidth-42,33,saved and saved.reason or "+ KoS",13,saved and "text" or "mint")
+        local reason=c:label(left+12,y+8,menuWidth-42,33,saved and saved.reason or "+ KoS",13,saved and "text" or "mint")
+        P.UI.fitHudText(reason,13)
         c:icon("Right",left+menuWidth-24,y+18,13,"sub"):SetTexCoord(0,1,1,1,0,0,1,0)
         local trigger
         trigger=c:hit(left,y+8,menuWidth,33,function()
@@ -591,12 +603,11 @@ function W.setup(fixedPanel)
     f:Hide()
     f:SetFrameStrata(trackerStrata)
     f:SetFrameLevel(trackerLevel)
-    W.menu=fixedPanel("ForeverPvPEnemyMenu",menuWidth,140)
+    W.menu=fixedPanel("ForeverPvPEnemyMenu",contextWidth,140)
     setupMenu(W.menu)
     W.menu:SetFrameStrata(trackerStrata)
     W.menu:SetFrameLevel(trackerLevel+3)
     W.dropdown=CreateFrame("Frame",nil,P.window)
-    W.dropdown:SetFrameStrata("FULLSCREEN_DIALOG")
     setupMenu(W.dropdown)
     local search=CreateFrame("EditBox",nil,P.window.body,"InputBoxTemplate")
     W.search=search

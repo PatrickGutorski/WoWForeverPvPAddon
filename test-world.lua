@@ -229,6 +229,14 @@ do
     assert(W.filter=="Player-2" and not W.search:IsShown())
     click(P.window.ui,"Add to Kill on Sight")
     assert(W.dropdown:IsShown())
+    local dropdown=W.dropdown
+    assert(dropdown.width==dropdown.trigger.width and dropdown.width<=214)
+    assert(dropdown.strata=="FULLSCREEN_DIALOG" and dropdown:GetFrameLevel()>dropdown.trigger:GetFrameLevel())
+    local result
+    for _,label in ipairs(P.window.ui.pools.text) do
+        if label.visible and label.text=="Death" then result=label end
+    end
+    assert(result and result.width>=90 and result.x+result.width<dropdown.trigger.x)
     choose(W.dropdown.ui,"Rival")
     assert(not W.dropdown:IsShown() and W.filter=="Player-2" and watch["Player-2"].reason=="Rival")
     click(P.window.ui,"Kill on Sight")
