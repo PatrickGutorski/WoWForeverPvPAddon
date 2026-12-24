@@ -223,6 +223,8 @@ Open **PvP → Gear** to browse all fourteen ranks in one scrolling list. The se
 
 ## Favorites
 
+**Settings → Equipment → PvP item indicators** is on by default. In Blizzard bags and vendor lists, a gold star at the top left marks a favorite and an icon at the top right identifies a specialization. Shared items have no specialization badge. Hover over a PvP reward to see the set specialization, required rank when applicable and favorite status. These indicators always use the logged-in character’s favorites.
+
 Star items in Gear. Select **Favorites** above Reset to see the selected character’s full list. Selecting a filled star removes that item.
 
 The summary includes all starred items, even when filters hide some. Total uses full listed prices, including both components of an upgrade. Unpriced items are flagged and excluded. Missing compares those costs with your honor and marks. Each battleground’s marks are counted separately before adding up the shortages.

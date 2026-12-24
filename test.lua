@@ -129,7 +129,15 @@ do
     local match={map="Arathi Basin",events={{text="Flag returned"}}}
     local alt={matches={match},encounters={{result="Victory"}},ledger={{kind="honor"}},log={{kind="Death"}}}
     ForeverPvPDB={version=1,characters={["Player-Realm"]=active,Alt=alt},settings={}}
+    local post,hooks=nil,{}
+    Enum={TooltipDataType={Item=0}}
+    TooltipDataProcessor={AddTooltipPostCall=function(kind,fn) assert(kind==0); post=fn end}
+    hooksecurefunc=function(name,fn) hooks[name]=fn end
+    ContainerFrame_GenerateFrame,MerchantFrame_UpdateMerchantInfo,MerchantFrame_UpdateBuybackInfo=noop,noop,noop
     event("PLAYER_LOGIN")
+    P.testIndicators={post=post,hooks=hooks}
+    Enum,TooltipDataProcessor,hooksecurefunc=nil,nil,nil
+    ContainerFrame_GenerateFrame,MerchantFrame_UpdateMerchantInfo,MerchantFrame_UpdateBuybackInfo=nil,nil,nil
     assert(P.d==active and active.log==nil and P.analytics.log==nil)
     assert(P.db.characters.Alt==alt and alt.log==nil)
     assert(alt.matches[1]==match and match.events[1].text=="Flag returned")
@@ -234,6 +242,75 @@ do
     P.setting("Panel")
     P.nav[14].action()
     checkSettings("Equipment","Dusk","Gear",{})
+    do
+        local post,hooks=P.testIndicators.post,P.testIndicators.hooks
+        local function tooltip(id)
+            local lines={}
+            post({AddLine=function(_,line) lines[#lines+1]=line end},{id=id})
+            return table.concat(lines," ")
+        end
+        local function button(slot)
+            local b=CreateFrame()
+            b.icons={}
+            function b:CreateTexture()
+                local texture=CreateFrame()
+                self.icons[#self.icons+1]=texture
+                return texture
+            end
+            b.GetID=const(slot)
+            b.GetBagID=const(0)
+            b:Show()
+            return b
+        end
+        local bag,slot=CreateFrame(),button(3)
+        bag:Show()
+        function bag:EnumerateValidItems() return ipairs({slot}) end
+        ContainerFrameUtil_EnumerateContainerFrames=function() return ipairs({bag}) end
+        local id=273406
+        C_Container={GetContainerItemID=function(b,i) assert(b==0 and i==3); return id end}
+        MerchantFrame,MerchantItem1ItemButton=CreateFrame(),button(11)
+        MerchantFrame.selectedTab=1
+        MerchantFrame:Show()
+        GetMerchantItemID=function(index) assert(index==11); return id end
+        local merchant=MerchantItem1ItemButton.icons
+        P.d.favorites={id}
+        P.itemIndicators.refresh()
+        assert(tooltip(id):find("Balance") and tooltip(id):find("Requires PvP rank") and tooltip(id):find("Favorite"))
+        assert(tooltip(273414):find("Restoration %(Healing%)") and not tooltip(273414):find("Favorite"))
+        assert(tooltip(999999)=="" and tooltip(secret)=="")
+        for _,icons in ipairs({slot.icons,merchant}) do
+            assert(icons[1].visible and icons[1].texturePath:find("RaidTargetingIcon_1"))
+            assert(icons[2].visible and icons[2].texturePath:find("StarFall"))
+        end
+        local function toggleIndicators()
+            for _,hit in ipairs(P.window.ui.pools.hits) do
+                if hit.visible and hit.height==49 and hit.y==buttons["PvP item indicators"].y+4 then
+                    hit.action()
+                    return
+                end
+            end
+            error("Missing indicator toggle")
+        end
+        toggleIndicators()
+        assert(P.cfg.itemIndicators==false and tooltip(id)=="")
+        assert(not slot.icons[1].visible and not slot.icons[2].visible and not merchant[1].visible)
+        toggleIndicators()
+        assert(slot.icons[1].visible and merchant[2].visible)
+        P.d.favorites={}
+        P.itemIndicators.refresh()
+        assert(not merchant[1].visible and merchant[2].visible and not tooltip(id):find("Favorite"))
+        id=273414
+        hooks.MerchantFrame_UpdateMerchantInfo()
+        assert(merchant[2].texturePath:find("HealingTouch") and #merchant==2)
+        MerchantFrame.selectedTab=2
+        hooks.MerchantFrame_UpdateBuybackInfo()
+        assert(not merchant[2].visible)
+        id=nil
+        hooks.ContainerFrame_GenerateFrame(bag)
+        assert(not slot.icons[1].visible and not slot.icons[2].visible)
+        MerchantFrame,MerchantItem1ItemButton,GetMerchantItemID=nil,nil,nil
+        C_Container,ContainerFrameUtil_EnumerateContainerFrames,P.testIndicators=nil,nil,nil
+    end
     P.nav[15].action()
     checkSettings("Tools","Frost","Ledger",{})
     P.nav[11].action()

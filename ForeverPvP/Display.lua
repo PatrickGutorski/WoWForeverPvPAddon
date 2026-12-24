@@ -1083,14 +1083,12 @@ end
 local function favorite(id)
     local d=character()
     d.favorites=d.favorites or {}
+    local found
     for i,v in ipairs(d.favorites) do
-        if v==id then
-            table.remove(d.favorites,i)
-            P.refresh()
-            return
-        end
+        if v==id then found=i; break end
     end
-    table.insert(d.favorites,1,id)
+    if found then table.remove(d.favorites,found) else table.insert(d.favorites,1,id) end
+    if d==P.d then P.itemIndicators.refresh() end
     P.refresh()
 end
 local function star(x,y,id,saved)
@@ -2072,9 +2070,17 @@ local function settings()
             {UI.panelIcons[2],"Play ping","Check the ping at the selected volume.","Play",P.playPingSample},
         }
     elseif group.name=="Equipment" then
-        for _,v in ipairs({{"showGain","Item upgrades","Show item-level gains over equipped gear."},{"showShort","Currency shortages","Display missing honor and marks."},{"remember","Remember filters","Save Gear filters for each character."}}) do
+        for _,v in ipairs({
+            {"showGain","Item upgrades","Show item-level gains over equipped gear."},
+            {"showShort","Currency shortages","Display missing honor and marks."},
+            {"remember","Remember filters","Save Gear filters for each character."},
+            {"itemIndicators","PvP item indicators","Show PvP tooltips, favorite stars and spec icons in bags and at vendors."},
+        }) do
             local key=v[1]
-            options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function() P.cfg[key]=P.cfg[key]==false end}
+            options[#options+1]={"Gear",v[2],v[3],P.cfg[key]==false and "Off" or "On",function()
+                P.cfg[key]=P.cfg[key]==false
+                if key=="itemIndicators" then P.itemIndicators.refresh() end
+            end}
         end
     end
     list(#options,120,55,1,function(i,y)
@@ -2891,6 +2897,7 @@ local function minimapButton()
     b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
 end
 function P.setup()
+    P.itemIndicators.setup(markIDs,markOrder)
     local h=fixedPanel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
     UI.hudLayer(h,1)

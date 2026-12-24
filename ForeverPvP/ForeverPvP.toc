@@ -6,6 +6,7 @@
 Engine.lua
 Rewards.lua
 Widgets.lua
+ItemIndicators.lua
 Pings.lua
 Objectives.lua
 Analytics.lua
