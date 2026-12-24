@@ -479,7 +479,12 @@ do
     }
     P.nav[9].action()
     assert(buttons["1 / 10 completed"].visible and buttons["2 / 3"].visible)
-    assert(buttons["Ready to turn in"].visible and buttons["Not in log"].visible)
+    assert(buttons["Ready to turn in"].visible and buttons["Completed"].visible)
+    local missing=0
+    for _,label in ipairs(P.window.ui.pools.text) do
+        if label.visible and label.x==buttons["PROGRESS"].x and label.text=="—" then missing=missing+1 end
+    end
+    assert(missing==7)
     local map,canvas=CreateFrame(),CreateFrame()
     WorldMapFrame=map
     map.ScrollContainer={GetCanvas=function() return canvas end}

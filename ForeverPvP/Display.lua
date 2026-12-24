@@ -2133,7 +2133,7 @@ function G.questStatus(id)
         return "In progress","text",description
     end
     if done==nil then return "Unknown","dim" end
-    return "Not in log","sub"
+    return "—","sub"
 end
 
 function G.openQuestMap()
@@ -2205,7 +2205,7 @@ function G.questPage()
         if description then c:hit(X,y,W,38,nil,description) end
     end
     c:label(X+W-320,12,320,32,profile and "Log in to check progress" or unknown and "Progress unavailable" or completed.." / "..#G.weeks.." completed",16,"mint","RIGHT")
-    c:label(X,586,W,26,"New quests unlock weekly. “Not in log” includes weeks that may still be locked.   —   Reward unconfirmed.",13,"sub")
+    c:label(X,586,W,26,"A dash means the quest is missing from your log or the rank point reward is unconfirmed. New quests unlock weekly.",13,"sub")
 end
 
 local renderers={overview,mapView,history,detail,[6]=worldPage,[9]=G.questPage,[11]=settings}
