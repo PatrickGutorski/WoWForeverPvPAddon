@@ -80,9 +80,11 @@ Threat Tracker stays visible in enabled areas and shows a header count only when
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Choose a preview map and state in the banner, then select Battle, Alerts or Threats. All three previews stay visible as you switch panels. Battle Alerts appear inside the Battle HUD or separately according to your settings. Click a sample or choose a tab, then adjust the selected panel under **Size & Position**.
 
-- **Battle** shows the main panel. Drag the bottom-right corner of a sample to resize it. The slider and percentage update as you drag. You can also drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size, including any panels attached to it. Save keeps it.
+- **Battle** shows the main panel. Drag the bottom-right corner of a sample to scale the entire panel. The slider and percentage update as you drag. You can also drag **Panel scale** or click the percentage and type a value from 50 to 200. Enter previews the size, including any panels attached to it. Save keeps it.
 - **Alerts** can appear **Inline** inside Battle, **Attached** along an edge or **Separate** with its own position and scale. Inline alerts move with the Battle HUD.
 - **Threats** can be **Attached** or **Separate**. By default it follows the bottom of Battle.
+
+Drag **Panel width** to change the available space without resizing text or icons. Click the number to type an exact width, then press Enter. Battle and Threats accept 320–600 UI units (default 368). Attached or separate Alerts accept 240–520 (default 272). Attached panels keep their own width. Inline alerts follow Battle and remember their separate width. Click the **Panel width** label to restore the selected panel’s default.
 
 Choose **Attached** and pick the panel to follow under **Attach to**. Drag the parent to move the group. Drag a linked panel along the edge to slide it or around a corner to change sides. The dashed preview shows the drop location. Pull away until you see **Release to detach** or Shift-drag to detach immediately. Choose **Attached** again to restore the previous link. Attached panels inherit their parent’s scale and follow changes in height. A hidden parent keeps its saved links.
 
@@ -92,7 +94,7 @@ Panels stay fixed during play. Drag their samples in Edit HUD to reposition them
 
 **Snap to** applies across Battle, Alerts and Threats. **Off** hides the grid and lets you drag freely. **Grid** shows the grid and aligns the panel’s top-left corner to the nearest grid intersection that keeps it on screen. Shift-drag to bypass snapping. Saved attachments work in both modes. A mint outline shows where the panel will land. Typed coordinates and the minus and plus buttons bypass snapping for fine adjustments.
 
-**Reset layout** previews default placement, positions, scales, grid and snapping for all three panels. **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
+**Reset layout** previews default placement, positions, widths, scales, grid and snapping for all three panels. **Save** applies the layout to all characters. **Cancel**, Escape or a second `/fpvp edit` discards the draft. The journal returns to the page you were on if it was open. Combat or a change of battleground closes the editor and discards unsaved changes. Live tracking continues while you edit.
 
 ### Battleground views
 

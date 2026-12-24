@@ -328,7 +328,7 @@ local function row(ui,e,y,w,preview,active,assignedName)
     else ui:icon("Battle",14,y+(h-style.icon)/2,style.icon,"sub") end
     local targeting=age==0 and e.targeting
     local warning=active and e.warning and now-e.warned<15
-    local width=(not active or targeting) and 170 or w-(warning and 130 or 82)
+    local width=(not active or targeting) and w-198 or w-(warning and 130 or 82)
     local kit=preview and e.samplePing or pingKit(e)
     if kit then width=width-24 end
     local name=ui:label(40,y,width,h,assignedName or e.name,style.body,color(e))
@@ -356,8 +356,8 @@ local function row(ui,e,y,w,preview,active,assignedName)
         local r,g,b=name:GetTextColor()
         name:SetTextColor(r,g,b,active and math.max(.5,1-age/28) or .5)
     end
-    if not active then ui:label(211,y,w-299,h,e.dead and "Dead" or "Last seen",style.detail,"dim","RIGHT")
-    elseif targeting then ui:label(211,y,w-299,h,"Targets you",style.detail,"red","RIGHT") end
+    if not active then ui:label(w-157,y,69,h,e.dead and "Dead" or "Last seen",style.detail,"dim","RIGHT")
+    elseif targeting then ui:label(w-157,y,69,h,"Targets you",style.detail,"red","RIGHT") end
     local playerLevel=P.read(UnitLevel,"player")
     local danger=playerLevel and playerLevel>0 and e.level and e.level>playerLevel+2
     ui:label(w-36,y,26,h,level(e),style.body,danger and "red" or "white","RIGHT")
@@ -404,7 +404,7 @@ end
 
 -- Static rows only. Never assign targets or change live detection state.
 function W.drawSample(ui,cfg)
-    local now,w=time(),P.objectives.hudWidth
+    local now,w=time(),P.layout.width(3,cfg)
     local rows=sampleRows(now,now)
     if P.cfg.stealth==false then rows[1].warning=nil end
     if cfg.onlyKos then rows[3]=nil end
@@ -457,7 +457,7 @@ function W.draw()
     else
         P.layout.place(f,3,P.cfg,P.hud)
     end
-    local ui,w=f.ui,P.objectives.hudWidth
+    local ui,w=f.ui,P.layout.width(3,P.cfg)
     ui:begin()
     local y=enemyHeader(ui,w,#rows)
     if #rows==0 and not pinned then

@@ -43,6 +43,7 @@ function widget:SetSize(w,h) self.width=w; self.height=h end
 function widget:SetFont(path,size) self.font=size; self.fontPath=path end
 function widget:SetTexCoord(l,r,t,b) self.uv={l,r,t,b} end
 function widget:SetHeight(h) self.h=h end
+function widget:SetWidth(w) self.width=w end
 function widget:SetScale(scale) self.scale=scale end
 UIParent=CreateFrame()
 function UIParent:GetWidth() return 1200 end
@@ -3493,6 +3494,14 @@ for i,caption in ipairs({"1 inc","2 inc","3 inc","4 inc","5+ inc","Clear"}) do
         assert(math.abs(a.x-b.x)*2>=a.width+b.width or math.abs(a.y-b.y)*2>=a.height+b.height)
     end
 end
+for _,width in ipairs({320,441,600,368}) do
+    P.cfg.hudWidth=width
+    P.place()
+    P.render()
+    assert(P.hud.width==width and launchers[1].defense.row.width+launchers[1].width==width-24)
+    assert(buttons.Stables.font==12)
+end
+P.cfg.hudWidth=nil
 assert(choices[59].macrotext1=="/i Farm - 3 incoming" and choices[59].type1=="macro")
 assert(choices[62].macrotext1=="/i Farm clear")
 assert(choices[61].macrotext1=="/i Farm - 5+ incoming")

@@ -44,17 +44,25 @@ end
 
 -- Samples read the saved panel preferences, but Save only writes layout keys.
 local gridStep=32
-local keys={"snapGrid","hudScale","callScale","worldScale","x","y",
+local keys={"snapGrid","hudWidth","callWidth","worldWidth","hudScale","callScale","worldScale","x","y",
     "callX","callY","worldX","worldY","separateAnnouncements","worldFree",
     "callAttached","callDock","worldDock"}
 local panels={
-    {name="Battle",scale="hudScale",x="x",y="y"},
-    {name="Alerts",scale="callScale",x="callX",y="callY",dock="callDock"},
-    {name="Threats",scale="worldScale",x="worldX",y="worldY",dock="worldDock"},
+    {name="Battle",width="hudWidth",defaultWidth=O.hudWidth,minWidth=320,maxWidth=600,scale="hudScale",x="x",y="y"},
+    {name="Alerts",width="callWidth",defaultWidth=O.announcementWidth,minWidth=240,maxWidth=520,scale="callScale",x="callX",y="callY",dock="callDock"},
+    {name="Threats",width="worldWidth",defaultWidth=O.hudWidth,minWidth=320,maxWidth=600,scale="worldScale",x="worldX",y="worldY",dock="worldDock"},
 }
 -- Old profiles store a single scale. Leave it as the fallback for untouched panels.
 function L.scale(i,cfg)
     return cfg[panels[i].scale] or cfg.scale or 1
+end
+-- Width is in unscaled UI units. Attached panels inherit scale only.
+local function panelWidth(p,value)
+    return math.max(p.minWidth,math.min(p.maxWidth,math.floor((tonumber(value) or p.defaultWidth)+.5)))
+end
+function L.width(i,cfg)
+    local p=panels[i]
+    return panelWidth(p,cfg[p.width])
 end
 local maps={
     {"ab","Arathi Basin","Blacksmith defended","1240 / 980"},
@@ -195,7 +203,8 @@ local function drawSample(i,visible)
     local f,cfg=L.frames[i],L.draft
     local ui=f.ui
     ui:begin()
-    local width=i==2 and O.announcementWidth or O.hudWidth
+    local width=L.width(i,cfg)
+    ui.panelWidth=width
     local height
     if i==1 then
         ui.inlineTop=nil
@@ -251,8 +260,9 @@ local function scene()
     L.frames[L.selected]:Raise()
 end
 
-local width,height=390,440
-local scaleY,positionY=290,332
+local width,height=390,482
+local scaleY,positionY=290,374
+local function widthY() return free(L.selected) and 332 or 362 end
 local function closePicker()
     L.picker:Hide()
     L.picking=nil
@@ -275,7 +285,7 @@ local function panelScale(percent)
     return math.max(minScale,math.min(maxScale,math.floor(percent+.5)))/100
 end
 
--- Share the edit box between coordinates and the scale percentage.
+-- Share the edit box between coordinates, width and the scale percentage.
 local function finishInput(apply)
     local key=L.editKey
     if not key then return end
@@ -288,7 +298,11 @@ local function finishInput(apply)
     if key=="scale" then text=text:gsub("%%%s*$","") end
     local value=text:match("^%s*[+-]?%d+%.?%d*%s*$") and tonumber(text)
     if not value then return end
-    if key=="scale" then
+    if key=="width" then
+        local p=panels[L.selected]
+        L.draft[p.width]=panelWidth(p,value)
+        return true
+    elseif key=="scale" then
         L.draft[panels[L.selected].scale]=panelScale(value)
         return true
     end
@@ -307,7 +321,10 @@ local function editValue(n)
     local field=L.input
     L.editKey=n
     field:ClearAllPoints()
-    if n=="scale" then
+    if n=="width" then
+        field:SetPoint("TOPLEFT",301,-widthY())
+        L.originalText=tostring(L.width(L.selected,L.draft))
+    elseif n=="scale" then
         field:SetPoint("TOPLEFT",301,-scaleY)
         L.originalText=string.format("%.0f",L.scale(L.selected,L.draft)*100)
     else
@@ -393,8 +410,8 @@ local function placement(i,mode)
         local ratio=source:GetScale()/L.scale(i,cfg)
         x,y=x*ratio,y*ratio
         if inline and not cfg.worldFree then
-            local gap=(O.hudWidth*ratio+O.announcementWidth)/2+8
-            local limit=(UIParent:GetWidth()/L.scale(i,cfg)-O.announcementWidth)/2
+            local gap=(L.width(1,cfg)*ratio+L.width(2,cfg))/2+8
+            local limit=(UIParent:GetWidth()/L.scale(i,cfg)-L.width(2,cfg))/2
             local beside=x+(x>0 and -gap or gap)
             if math.abs(beside)<=limit then x=beside end
         end
@@ -427,7 +444,7 @@ local function controls()
     end
     local linked=not free(i)
     local anchored=attached(i,cfg)
-    local bottom=anchored and 408 or linked and height-54 or height
+    local bottom=anchored and 450 or linked and 386 or height
     L.window:SetSize(width,bottom)
     local function choice(x,y,w,title,selected,fn,tip)
         ui:card(x,y,w,30,selected and "active" or "card",-3)
@@ -554,6 +571,31 @@ local function controls()
         ui:button(288,positionY,86,32,"Reset X/Y",change(function() cfg[p.x],cfg[p.y]=nil,nil end)).tip="Reset position"
     end
 
+    if linked and not anchored then
+        L.widthSlider:Hide()
+    else
+        local y,value=widthY(),L.width(i,cfg)
+        ui:label(16,y,103,30,"Panel width",13,"sub")
+        ui:hit(16,y,103,30,change(function() cfg[p.width]=nil end),"Reset width to "..p.defaultWidth)
+        local slider=L.widthSlider
+        slider.syncing=true
+        if slider.rowY~=y then
+            slider:ClearAllPoints()
+            slider:SetPoint("TOPLEFT",128,-y)
+            slider.rowY=y
+        end
+        if slider.panelIndex~=i then
+            slider:SetMinMaxValues(p.minWidth,p.maxWidth)
+            slider.panelIndex=i
+        end
+        slider:SetValue(value)
+        slider.syncing=false
+        slider:Show()
+        ui:card(301,y,70,30,"raised")
+        ui:label(301,y,70,30,tostring(value),13,"mint","CENTER")
+        ui:hit(301,y,70,30,function() editValue("width") end,
+            "Edit width ("..p.minWidth.."–"..p.maxWidth..")")
+    end
     local footer=bottom-49
     ui:label(16,footer,100,36,"Reset layout",12,"sub")
     ui:hit(16,footer,100,36,change(function()
@@ -561,7 +603,7 @@ local function controls()
         cfg.snapGrid=false
         cfg.hudScale,cfg.callScale,cfg.worldScale=1,1,1
         updateGrid(cfg)
-    end),"Reset placement, positions, scales, grid and snapping for all panels. Save to apply.")
+    end),"Reset placement, positions, widths, scales, grid and snapping for all panels. Save to apply.")
     ui:button(152,footer,100,36,"Cancel",function() L.close(false) end)
     ui:button(260,footer,114,36,"Save",function() L.close(true) end,true)
     ui:finish()
@@ -887,24 +929,36 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
         self:SetPoint("TOP",UIParent,"CENTER",x,y)
     end)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
-    local slider=CreateFrame("Slider",nil,f)
+    local function makeSlider()
+        local slider=CreateFrame("Slider",nil,f)
+        slider:SetOrientation("HORIZONTAL")
+        slider:SetSize(162,30)
+        slider:SetFrameLevel(f:GetFrameLevel()+4)
+        slider:SetValueStep(1)
+        slider:SetObeyStepOnDrag(true)
+        slider:EnableMouse(true)
+        local track=slider:CreateTexture(nil,"BACKGROUND")
+        track:SetPoint("CENTER")
+        track:SetSize(160,4)
+        track:SetColorTexture(.15,.23,.33,1)
+        local thumb=slider:CreateTexture(nil,"ARTWORK")
+        thumb:SetSize(10,18)
+        thumb:SetColorTexture(.31,.82,.73,1)
+        slider:SetThumbTexture(thumb)
+        return slider
+    end
+    L.widthSlider=makeSlider()
+    L.widthSlider:SetScript("OnValueChanged",function(self,v)
+        if self.syncing or not L.draft then return end
+        finishInput(true)
+        local p=panels[L.selected]
+        L.draft[p.width]=panelWidth(p,v)
+        L.refresh()
+    end)
+    local slider=makeSlider()
     L.scaleSlider=slider
-    slider:SetOrientation("HORIZONTAL")
     slider:SetPoint("TOPLEFT",128,-scaleY)
-    slider:SetSize(162,30)
-    slider:SetFrameLevel(f:GetFrameLevel()+4)
     slider:SetMinMaxValues(minScale,maxScale)
-    slider:SetValueStep(1)
-    slider:SetObeyStepOnDrag(true)
-    slider:EnableMouse(true)
-    local track=slider:CreateTexture(nil,"BACKGROUND")
-    track:SetPoint("CENTER")
-    track:SetSize(160,4)
-    track:SetColorTexture(.15,.23,.33,1)
-    local thumb=slider:CreateTexture(nil,"ARTWORK")
-    thumb:SetSize(10,18)
-    thumb:SetColorTexture(.31,.82,.73,1)
-    slider:SetThumbTexture(thumb)
     slider:SetScript("OnValueChanged",function(self,v)
         if self.syncing or not L.draft or not free(L.selected) then return end
         finishInput(true)
@@ -925,7 +979,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     input:SetScript("OnEnterPressed",function() finishInput(true); L.refresh() end)
     input:SetScript("OnEscapePressed",function() finishInput(false) end)
     input:SetScript("OnTabPressed",function()
-        if L.editKey=="scale" then finishInput(true); L.refresh()
+        if L.editKey=="scale" or L.editKey=="width" then finishInput(true); L.refresh()
         else editValue(3-L.editKey) end
     end)
     input:SetScript("OnEditFocusLost",function()

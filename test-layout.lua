@@ -480,7 +480,7 @@ press("Cancel")
 assert(cfg.snapGrid)
 cfg.snapGrid,cfg.snapPanels,cfg.showGrid=true,true,true
 cmd("edit")
-assert(L.window.cx==0 and L.window.top==220 and not L.grid:IsShown() and not L.draft.snapGrid)
+assert(L.window.cx==0 and L.window.top==241 and not L.grid:IsShown() and not L.draft.snapGrid)
 press("Edit X")
 L.input:SetText("-123")
 L.input.scripts.OnTabPressed()
@@ -632,6 +632,69 @@ do
     assert(P.announcementPanel.x==w.panel and cfg.callDock.parent==3)
     if not visible then w.panel:Hide() end
 end
+-- Width changes reflow content without scaling text, detached or docked.
+do
+    local function resizeWidth(value)
+        assert(L.widthSlider:IsShown())
+        L.widthSlider.scripts.OnValueChanged(L.widthSlider,value)
+    end
+    cmd("edit")
+    local scale=hud.scale
+    for _,width in ipairs({320,415,600}) do
+        resizeWidth(width)
+        assert(hud.width==width and hud.scale==scale and not cfg.hudWidth)
+        for _,map in ipairs({"Warsong Gulch","Darkspear Islands","Alterac Valley","Arathi Basin"}) do
+            press("Map")
+            press(map)
+            for _,state in ipairs({"Small","Score","Objectives","Win","Outside battle"}) do
+                press("State")
+                press(state)
+                assert(hud.ui.pools.text[1].font==14 and hud.width==width)
+                if state=="Objectives" then
+                    local rows=0
+                    for _,t in ipairs(hud.ui.pools.tex) do
+                        if t.visible and t.height==26 and t.drawOrder==-5 and (t.tint=="152238" or t.tint=="101929") then
+                            rows=rows+1
+                            assert(t.x>=12 and t.x+t.width<=width-12)
+                        end
+                    end
+                    assert(rows==#L.match.nodes)
+                end
+            end
+        end
+    end
+    press("Edit width (320–600)")
+    L.input:SetText("999")
+    L.input.scripts.OnEnterPressed()
+    assert(hud.width==600)
+    press("Reset width to 368")
+    assert(hud.width==368)
+    resizeWidth(422)
+    press("Alerts")
+    assert(not L.scaleSlider:IsShown())
+    resizeWidth(240)
+    assert(calls.width==240 and calls.scale==scale)
+    press("Inline")
+    assert(not L.widthSlider:IsShown() and L.inline.width==398)
+    press("Separate")
+    assert(calls.width==240)
+    resizeWidth(520)
+    press("Attached")
+    assert(calls.width==520 and calls.scale==scale)
+    press("Threats")
+    resizeWidth(320)
+    assert(enemies.width==320 and enemies.scale==scale)
+    press("Edit width (320–600)")
+    L.input:SetText("450")
+    press("Save")
+    assert(cfg.hudWidth==422 and cfg.worldWidth==450 and cfg.callWidth==520)
+    assert(P.hud.width==422 and P.announcementPanel.width==520 and w.panel.width==450)
+    cmd("edit")
+    assert(hud.width==422 and calls.width==520 and enemies.width==450)
+    resizeWidth(350)
+    press("Cancel")
+    assert(cfg.hudWidth==422 and P.hud.width==422)
+end
 local rows,nearby=cfg.worldRows,cfg.nearby
 cmd("edit")
 press("Reset layout")
@@ -639,6 +702,7 @@ press("Save")
 assert(not cfg.separateAnnouncements and not cfg.worldFree and not cfg.callX and not cfg.worldX)
 assert(cfg.hudScale==1 and cfg.worldScale==1 and cfg.callScale==1)
 assert(not cfg.callDock and not cfg.worldDock and not cfg.callAttached)
+assert(not cfg.hudWidth and not cfg.callWidth and not cfg.worldWidth and P.hud.width==368 and P.announcementPanel.width==272)
 assert(cfg.worldRows==rows and cfg.nearby==nearby)
 cfg.scale,cfg.hudScale,cfg.callScale,cfg.worldScale,cfg.separateAnnouncements=nil,nil,nil,nil,nil
 P.nav[11].action()

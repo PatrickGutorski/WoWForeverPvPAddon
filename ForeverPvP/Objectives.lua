@@ -1262,14 +1262,14 @@ local function secureCall(m,node,x,y,w,h,rowLeft)
         s.defense.menu:Hide()
     end
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
-    if not changed and s.active and s.name==node.name and s.rowLeft==rowLeft and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m then return end
+    if not changed and s.active and s.name==node.name and s.rowLeft==rowLeft and s.rowWidth==x-rowLeft and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m then return end
     s.active,s.name,s.x,s.y,s.scale,s.match=true,node.name,left+x,top-y,scale,m
     s.toggle:SetScale(scale)
     s.toggle:ClearAllPoints()
     s.toggle:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",s.x,s.y)
     s.toggle:SetSize(w,h)
-    s.rowLeft=rowLeft
-    s.row:SetSize(x-rowLeft,h)
+    s.rowLeft,s.rowWidth=rowLeft,x-rowLeft
+    s.row:SetSize(s.rowWidth,h)
     local inset=2
     s.backing:ClearAllPoints()
     s.backing:SetPoint("CENTER")
@@ -1381,15 +1381,18 @@ local function objectiveIcon(c,asset,x,y,tint,contested)
 end
 O.hudWidth=368
 local panelInset,rowInset=style.inset,6
-local innerWidth=O.hudWidth-2*panelInset
-local columnWidth=(innerWidth-20)/2
-local rightColumn=O.hudWidth-panelInset-columnWidth
+local function columns(c)
+    local inner=c.panelWidth-2*panelInset
+    local width=math.floor((inner-20)/2)
+    return width,c.panelWidth-panelInset-width,inner
+end
 local rowStep,barTop,buttonSize,buttonGap=style.step,style.row-4,style.row,6
 local barHeight=P.UI.objectiveBarHeight
 -- Group by home territory, so a change of control never moves a button.
 local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
 local avNames={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
     "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
+local narrowAV={[1]="DB N",[2]="DB S",[7]="E FW",[8]="W FW",[9]="Aid",[15]="Hut"}
 local function remainingForts(m,side)
     local remaining,unknown=0,0
     for j=1,4 do
@@ -1405,7 +1408,7 @@ local function valleySides(m)
     return H,A
 end
 local function factionScore(c,x,y,side,value,progress)
-    local width=columnWidth
+    local width=columns(c)
     c:label(x,y,width-60,22,side,style.value,colors[side])
     c:label(x+width-60,y,60,22,value or "—",style.score,"text","RIGHT")
     c:bar(x,y+24,width,barHeight,progress,colors[side])
@@ -1533,6 +1536,7 @@ local function flagScore(m)
     return "Alliance "..a.." - Horde "..b..". We need "..need..(need==1 and " capture" or " captures").." to win."
 end
 local function scoreHeader(c,m,scene,y,a,b)
+    local columnWidth,rightColumn=columns(c)
     local left,right=A,H
     if scene=="Frost" then left,right=valleySides(m) end
     for col,side in ipairs({left,right}) do
@@ -1585,7 +1589,7 @@ local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
 end
 local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
-    local rowLeft,width=panelInset,innerWidth
+    local rowLeft,width=panelInset,c.panelWidth-2*panelInset
     rowBackground(c,rowLeft,y,width,index)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
@@ -1614,7 +1618,8 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
     elseif n.state=="Carried" then status=stateLabel(n)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,rowLeft+rowInset,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
-    local left,split,right=rowLeft+rowInset+24,193,rowLeft+width-buttonSize-buttonGap
+    local left,right=rowLeft+rowInset+24,rowLeft+width-buttonSize-buttonGap
+    local split=math.min(math.floor(c.panelWidth/2)+9,right-(n.state=="Resetting" and respawnWidth or 92))
     c:label(left,y,split-left,21,n.name,style.body,owner or "white")
     local showChat=rowTimer(c,m,n,rowLeft,y,width,right)
     if showChat then chatTimer(c,n,right,y,21,status)
@@ -1647,7 +1652,12 @@ local function avRow(c,m,index,rowLeft,y,w,stripe)
     -- Contested bars show the attacker. Only confirmed control colors the name.
     local owner=ownerColor(n)
     local label=c:label(x,y,nameWidth,buttonSize,avNames[index],style.body,destroyed and "dim" or owner or "white")
-    P.UI.fitHudText(label,style.body,shortNames[n.name])
+    local short=shortNames[n.name]
+    if nameWidth<54 then
+        -- Leave the clock and its report button intact on narrow AV columns.
+        short=narrowAV[index] or short
+    end
+    P.UI.fitHudText(label,style.body,short)
     if timer and showChat then chatTimer(c,n,x+width,y,buttonSize,timer)
     elseif timer then c:label(x+width-timeTextWidth,y,timeTextWidth,buttonSize,timer,style.body,"timerGold","RIGHT") end
     if contested and n.ends then
@@ -1659,7 +1669,7 @@ local function avRow(c,m,index,rowLeft,y,w,stripe)
 end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
-    local width=columnWidth
+    local width,rightColumn,innerWidth=columns(c)
     local first=y+22
     local snowfall=first+8*rowStep
     for col=0,1 do
@@ -1685,12 +1695,12 @@ function O.announcementHeader(c,y,compact,count)
     local x=compact and panelInset or panelInset+rowInset
     local muted=P.announcementsMuted()
     if compact then
-        c:panelHeader(y,O.announcementWidth,P.UI.panelIcons[2],"Battle Alerts",count or 0,muted)
+        c:panelHeader(y,c.panelWidth,P.UI.panelIcons[2],"Battle Alerts",count or 0,muted)
     else
         if c.readOnly then c.inlineTop=y end
-        c:card(panelInset,y,innerWidth,height,"raised",-4)
+        c:card(panelInset,y,c.panelWidth-2*panelInset,height,"raised",-4)
         c:icon(P.UI.panelIcons[2],x,y+(height-style.icon)/2,style.icon,muted and "dim" or "mint")
-        c:label(40,y,O.hudWidth-56,height,"Battle Alerts",style.title,"white")
+        c:label(40,y,c.panelWidth-56,height,"Battle Alerts",style.title,"white")
     end
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
     if not c.readOnly then
@@ -1721,8 +1731,8 @@ function O.drawAnnouncements(c,m,y,compact)
         O.announcementHeader(c,y,false)
         return y+style.header
     end
-    local width=compact and O.announcementWidth or O.hudWidth
-    local messageX=compact and 116 or 162
+    local width=c.panelWidth
+    local messageX=math.floor(width*.44)+(compact and -3 or 1)
     local messageEnd=compact and width-49 or width-80
     local inset=compact and 0 or panelInset
     local textX=inset+14
@@ -1765,10 +1775,11 @@ function O.inlineAnnouncements(c,m,y,bottom)
 end
 
 local function estimate(c,m,scene,y,a,b,compact,scoreOnly)
+    local innerWidth=c.panelWidth-2*panelInset
     local result,seconds,reason,needed=O.forecast(m,a,b)
     local tint=result=="Win" and "mint" or result=="Loss" and "red" or "gold"
     if compact then
-        if result then c:label(185,y,171,style.strip,"Est. "..clock(seconds).." left",style.body,tint,"RIGHT") end
+        if result then c:label(math.floor(c.panelWidth/2)+1,y,math.ceil(c.panelWidth/2)-13,style.strip,"Est. "..clock(seconds).." left",style.body,tint,"RIGHT") end
         return
     end
     -- Only reserve a second line when there is guidance. Protected objective
@@ -1793,11 +1804,13 @@ local function estimate(c,m,scene,y,a,b,compact,scoreOnly)
     if result then text=result.."  "..clock(seconds) end
     c:card(panelInset,y+3,innerWidth,style.row,"raised",-4)
     c:icon("Clock",18,y+3+(style.row-style.icon)/2,style.icon,tint)
-    c:label(40,y+3,inline and 175 or 80,style.row,title,style.body,"sub")
     local canReport=result and not m.ended and not m.result
-    local start=inline and 215 or 125
-    c:label(start,y+3,(canReport and 327 or 348)-start,style.row,text,style.value,tint,"RIGHT")
-    if canReport then reportIcon(c,m,335,y+3+math.floor((style.row-13)/2)) end
+    local start=inline and math.min(215,c.panelWidth-148) or 125
+    local caption=c:label(40,y+3,start-42,style.row,title,style.body,"sub")
+    P.UI.fitHudText(caption,style.body)
+    local value=c:label(start,y+3,c.panelWidth-(canReport and 41 or 20)-start,style.row,text,style.value,tint,"RIGHT")
+    P.UI.fitHudText(value,style.value)
+    if canReport then reportIcon(c,m,c.panelWidth-33,y+3+math.floor((style.row-13)/2)) end
     local share
     if canReport and not c.readOnly then
         share=function()
@@ -1838,6 +1851,7 @@ function O.smallEstimate(c,m,y)
 end
 
 function O.draw(c,m,y,scoreOnly)
+    local innerWidth=c.panelWidth-2*panelInset
     local scene=prepare(m)
     if not scene then return y end
     local resource=scene=="Basin" or scene=="Isles"

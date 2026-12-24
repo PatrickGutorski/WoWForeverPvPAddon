@@ -321,6 +321,13 @@ assert(label("Threat Tracker").font==14 and label("Shadow Fang").font==12)
 assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
 assert(b.width==P.objectives.hudWidth and b.height==26)
+for _,width in ipairs({320,600}) do
+    P.cfg.worldWidth=width
+    W.draw()
+    assert(b.width==width and W.panel.width==width and label("Shadow Fang").font==12)
+end
+P.cfg.worldWidth=nil
+W.draw()
 do
     local function click(button,down)
         b.scripts.PreClick(b,button,down)

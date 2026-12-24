@@ -119,7 +119,7 @@ local function resultColor(r)
     return r=="Win" and "mint" or r=="Loss" and "red" or "sub"
 end
 local function matchStats(c,y,m,value,small)
-    local width,gap=O.hudWidth-2*style.inset,style.gap
+    local width,gap=c.panelWidth-2*style.inset,style.gap
     local cardHeight=42
     local half=(width-gap)/2
     local right=style.inset+half+gap
@@ -130,8 +130,8 @@ local function matchStats(c,y,m,value,small)
     c:label(style.inset+66,y,half-76,style.header,m.result,style.value,color,"RIGHT")
     c:card(right,y,half,style.header,"card")
     c:icon("Clock",right+9,y+8,12,"sub")
-    c:label(right+26,y,58,style.header,"Duration",style.body,"sub")
-    c:label(right+84,y,half-94,style.header,clock(m.duration),style.value,"text","RIGHT")
+    c:label(right+26,y,54,style.header,"Duration",style.body,"sub")
+    c:label(right+80,y,half-88,style.header,clock(m.duration),style.value,"text","RIGHT")
     y=y+style.header
     if small then return y end
 
@@ -169,7 +169,7 @@ local bannerHeight,stripHeight=74,style.strip
 local idleHeight,sessionHeight=84,style.row
 local function strip(c,y,divider,color,height)
     height=height or stripHeight
-    c:art("Strip",0,y,O.hudWidth,height,color,-4,color=="bg" and .87 or 1)
+    c:art("Strip",0,y,c.panelWidth,height,color,-4,color=="bg" and .87 or 1)
     c:art("Tile",divider,y+(height-14)/2,1,14,"track",-2)
 end
 local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
@@ -177,14 +177,16 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
     local iconY=y+(height-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
         or " gained this session. Hourly rate includes queues and idle time."
-    local divider=O.hudWidth/2
+    local divider=c.panelWidth/2
     local function metric(x,right,icon,title,gain,tint)
         local width=right-x
         local rate=gain and elapsed and elapsed>0 and math.floor(gain*3600/elapsed+.5)
         c:icon(icon,x,iconY,14,tint)
         local inset=22
-        c:label(x+inset,y,width-inset-80,height,gain and "+"..digits(gain) or "—",style.value,tint)
-        c:label(right-79,y,79,height,rate and digits(rate).."/h" or "—",style.detail,"sub","RIGHT")
+        local rateWidth=math.min(79,math.floor((width-inset)*.54))
+        local amount=c:label(x+inset,y,width-inset-rateWidth-1,height,gain and "+"..digits(gain) or "—",style.value,tint)
+        UI.fitHudText(amount,style.value)
+        c:label(right-rateWidth,y,rateWidth,height,rate and digits(rate).."/h" or "—",style.detail,"sub","RIGHT")
         c:hit(x,y,width,height,nil,title..hint)
     end
     strip(c,y,divider,battle and "card" or "bg",height)
@@ -196,10 +198,10 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
         elseif timer:find("^AFK") then
             c:hit(12,y,divider-18,stripHeight,nil,"Estimated time to auto-AFK based on observed activity. The server may remove you earlier.")
         end
-        metric(divider+12,O.hudWidth-12,"Honor","Honor",honor,statColors.honorGained)
+        metric(divider+12,c.panelWidth-12,"Honor","Honor",honor,statColors.honorGained)
     else
         metric(12,divider-12,"Honor","Honor",honor,statColors.honorGained)
-        metric(divider+12,O.hudWidth-12,"Ranks","Rank points",rp,"mint")
+        metric(divider+12,c.panelWidth-12,"Ranks","Rank points",rp,"mint")
     end
 end
 -- Indexed by the character's home faction (0 Horde, 1 Alliance).
@@ -236,15 +238,15 @@ local function reputationBar(c,m,y,elapsed,cfg)
     if name and not amount then
         -- At Exalted there is no next tier or gain rate.
         if cfg.hideExalted then return y end
-        c:art("Strip",0,y,O.hudWidth,stripHeight,"card",-4)
-        progressBar(c,12,y,O.hudWidth-24,progress,label,repFill,stripHeight,12)
-        c:hit(12,y,O.hudWidth-24,stripHeight,nil,name.." • "..standing)
-        c:art("Tile",0,y+stripHeight,O.hudWidth,1,"track",-2)
+        c:art("Strip",0,y,c.panelWidth,stripHeight,"card",-4)
+        progressBar(c,12,y,c.panelWidth-24,progress,label,repFill,stripHeight,12)
+        c:hit(12,y,c.panelWidth-24,stripHeight,nil,name.." • "..standing)
+        c:art("Tile",0,y+stripHeight,c.panelWidth,1,"track",-2)
         return y+stripHeight+1
     end
     if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000" end
     if not name then return y end
-    local divider=O.hudWidth-118
+    local divider=c.panelWidth-118
     strip(c,y,divider,"card")
     progressBar(c,12,y,divider-24,progress,amount,repFill,stripHeight,12)
     c:hit(12,y,divider-24,stripHeight,nil,name.." • "..standing)
@@ -253,10 +255,10 @@ local function reputationBar(c,m,y,elapsed,cfg)
     local tip="Reputation gained in this battle"
     if rate then tip=tip.."|n"..digits(rate).." rep per hour" end
     c:icon("Ranks",divider+10,y+3,14,statColors.repGained)
-    local gainLabel=c:label(divider+30,y,O.hudWidth-divider-34,stripHeight,gain and "+"..digits(gain).." rep" or "—",style.value,statColors.repGained)
+    local gainLabel=c:label(divider+30,y,c.panelWidth-divider-34,stripHeight,gain and "+"..digits(gain).." rep" or "—",style.value,statColors.repGained)
     UI.fitHudText(gainLabel,style.value)
-    c:hit(divider+1,y,O.hudWidth-divider-1,stripHeight,nil,tip)
-    c:art("Tile",0,y+stripHeight,O.hudWidth,1,"track",-2)
+    c:hit(divider+1,y,c.panelWidth-divider-1,stripHeight,nil,tip)
+    c:art("Tile",0,y+stripHeight,c.panelWidth,1,"track",-2)
     return y+stripHeight+1
 end
 local markIDs={Frost=20560,Basin=20559,Pines=20558,Isles=274895}
@@ -281,14 +283,14 @@ end
 local function rankHeader(c,d)
     c:label(34,0,78,style.header,"Rank "..val(P.rank),style.title)
     local first=108
-    local tip=rankProgress(c,first,7,O.hudWidth-first-43,P)
-    c:hit(10,3,O.hudWidth-53,24,nil,tip)
-    c:art("Strip",0,30,O.hudWidth,28,"card",-5,.48)
+    local tip=rankProgress(c,first,7,c.panelWidth-first-43,P)
+    c:hit(10,3,c.panelWidth-53,24,nil,tip)
+    c:art("Strip",0,30,c.panelWidth,28,"card",-5,.48)
     c:icon("Honor",12,36,16,statColors.honorGained)
     c:label(34,33,62,22,digits(d.honor),style.value,statColors.honorGained)
     c:hit(12,33,84,22,nil,"Current honor")
     c:art("Strip",first-12,36,1,16,"track")
-    local step=(O.hudWidth-first-12)/#markOrder
+    local step=(c.panelWidth-first-12)/#markOrder
     for i,scene in ipairs(markOrder) do
         local x=first+(i-1)*step
         local id=markIDs[scene]
@@ -613,7 +615,7 @@ local function drawCalls(ui,m)
     local height=O.drawAnnouncements(ui,m,0,true)
     if height==0 and (m.layout or P.cfg.showAnnouncements~=false) then
         height=O.announcementHeaderHeight
-        ui:card(0,0,O.announcementWidth,height)
+        ui:card(0,0,ui.panelWidth,height)
         O.announcementHeader(ui,0,true)
     end
     return height
@@ -651,17 +653,17 @@ local function drawHUD(c,m,mode,cfg)
     -- Results use a single title row above the reward strips.
     local valley=live and scenic(title)=="Frost"
     local headerHeight=m and (live and bannerHeight or 54) or idleHeight
-    if m then c:art(scenic(title),0,0,O.hudWidth,headerHeight,"white",-6)
+    if m then c:art(scenic(title),0,0,c.panelWidth,headerHeight,"white",-6)
     else
         local sky=factionSky[d.team]
-        local art=c:art(sky or "Watch",0,0,O.hudWidth,headerHeight,"white",-7)
+        local art=c:art(sky or "Watch",0,0,c.panelWidth,headerHeight,"white",-7)
         if sky then art:SetTexCoord(0,1,.10,.96) end
-        c:art("Strip",0,0,O.hudWidth,headerHeight,"bg",-6,sky and .64 or .44)
+        c:art("Strip",0,0,c.panelWidth,headerHeight,"bg",-6,sky and .64 or .44)
     end
     local idle=not (m or duel)
     c:icon(UI.panelIcons[1],style.inset,(style.header-style.icon)/2,style.icon,"mint")
     if idle then rankHeader(c,d)
-    else c:label(34,0,258,style.header,title,style.title) end
+    else c:label(34,0,c.panelWidth-110,style.header,title,style.title) end
     if live then
         local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())
         local countdown=remaining and remaining>0
@@ -698,15 +700,15 @@ local function drawHUD(c,m,mode,cfg)
         hud()
     end
     local tip=live and ("Show "..L.views[L.nextView(mode)]) or "Expand or collapse"
-    if m then tool(306,(small or scoreOnly) and "Plus" or "Minus",switch,tip) end
-    if live then tool(335,"Battle",openTeams,"Team composition")
-    else tool(335,"Overview",toggle,"Open journal") end
+    if m then tool(c.panelWidth-62,(small or scoreOnly) and "Plus" or "Minus",switch,tip) end
+    if live then tool(c.panelWidth-33,"Battle",openTeams,"Team composition")
+    else tool(c.panelWidth-33,"Overview",toggle,"Open journal") end
     local y=headerHeight+6
     local function row(a,b,color,icon)
-        local x=12
+        local x,split=12,math.floor(c.panelWidth/2)+18
         if icon then c:icon(icon,12,y+(style.row-style.icon)/2,style.icon,color); x=34 end
-        c:label(x,y,(b and 198 or 357)-x,style.row,a,style.body,color or "sub")
-        if b then c:label(202,y,154,style.row,b,style.body,"text","RIGHT") end
+        c:label(x,y,(b and split-4 or c.panelWidth-12)-x,style.row,a,style.body,color or "sub")
+        if b then c:label(split,y,c.panelWidth-split-12,style.row,b,style.body,"text","RIGHT") end
         y=y+style.row
     end
     if m then
@@ -727,12 +729,12 @@ local function drawHUD(c,m,mode,cfg)
         end
         gainStrip(c,timeY,honor,rp,elapsed,true,timer,tint)
         if not small or m.result then
-            c:art("Tile",0,timeY+stripHeight,O.hudWidth,2,"506887",-2)
+            c:art("Tile",0,timeY+stripHeight,c.panelWidth,2,"506887",-2)
         end
         if valley then
             if small then O.avHeader(c,m) end
         elseif bars then
-            if small or scenic(title)=="Dusk" then c:label(style.inset,style.header,170,style.strip,bars,style.body,"gold") end
+            if small or scenic(title)=="Dusk" then c:label(style.inset,style.header,math.floor(c.panelWidth/2)-14,style.strip,bars,style.body,"gold") end
             if small and live then O.smallEstimate(c,m,style.header) end
         end
         local hasPanel=live and not small and scenic(title)~="Dusk"
@@ -750,7 +752,7 @@ local function drawHUD(c,m,mode,cfg)
                 for j=#m.events,math.max(1,#m.events-2),-1 do
                     local e=m.events[j]
                     row(clock(time()-e.at).."  "..e.text,nil,"mint")
-                    c:hit(12,y-style.row,343,style.row,nil,e.text)
+                    c:hit(12,y-style.row,c.panelWidth-24,style.row,nil,e.text)
                 end
             end
         end
@@ -764,10 +766,10 @@ local function drawHUD(c,m,mode,cfg)
         if duel then row(GetRealZoneText(),clock(time()-duel)) end
         local gap,rowHeight=style.gap,style.row
         for _,q in ipairs(P.queues) do
-            c:card(style.inset,y,O.hudWidth-2*style.inset,rowHeight,q.ready and "active" or "card")
+            c:card(style.inset,y,c.panelWidth-2*style.inset,rowHeight,q.ready and "active" or "card")
             c:icon("Clock",18,y+(rowHeight-style.icon)/2,style.icon,"mint")
-            c:label(40,y,168,rowHeight,q.map,style.body,"text")
-            c:label(212,y,O.hudWidth-224,rowHeight,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),style.body,"mint","RIGHT")
+            c:label(40,y,math.floor(c.panelWidth/2)-16,rowHeight,q.map,style.body,"text")
+            c:label(math.floor(c.panelWidth/2)+28,y,math.ceil(c.panelWidth/2)-40,rowHeight,q.ready and "Enter now" or clock(q.wait).." / "..clock(q.estimate),style.body,"mint","RIGHT")
             y=y+rowHeight+gap
         end
         return #P.queues>0 and y-gap+6 or duel and y+6 or headerHeight
@@ -2854,6 +2856,10 @@ function P.render()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
 function P.place()
+    for i,frame in ipairs({P.hud,P.announcementPanel}) do
+        frame.ui.panelWidth=L.width(i,P.cfg)
+        frame:SetWidth(frame.ui.panelWidth)
+    end
     if P.world and P.world.panel and not P.world.pinned then P.world.panel:ClearAllPoints() end
     L.place(P.hud,1,P.cfg)
     L.place(P.announcementPanel,2,P.cfg)
