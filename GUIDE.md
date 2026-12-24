@@ -171,7 +171,9 @@ Forever PvP requests a score refresh every five seconds when supported, listens 
 
 The pre-match clock counts down in gold, turns red for the last ten seconds and switches to mint elapsed time at the start. Before the first warning, Est. uses a two-minute preparation window and the instance age when available. A PvP start timer or battleground countdown message replaces that estimate. Waiting means the game has not supplied enough timing information.
 
-Enable **Settings → Battle HUD → Reputation bar** to show faction progress, percentage and reputation gained this battle above the timer and honor. Hover over the bar for your standing and points remaining, or over the gain for rep per hour. The result HUD keeps the final gain and rate. The dashboard shows gains in recent battles, history and match details, plus totals for the selected period and battleground. Once you reach Exalted, the addon stops tracking gains for that faction and hides its gains from the HUD, history and dashboard totals. Earlier records stay saved.
+Enable **Settings → Battle HUD → Reputation bar** to show faction progress, percentage and reputation gained this battle above the timer and honor. All four battlegrounds are enabled by default. Use the switches below **Reputation bar** to hide the bar in individual battlegrounds. **Hide Exalted** is on by default. Turn it off to show a full bar for Exalted factions. These filters only affect the HUD.
+
+Hover over the bar for your standing and points remaining, or over the gain for rep per hour. The result HUD keeps the final gain and rate. The dashboard shows gains in recent battles, history and match details, plus totals for the selected period and battleground. Once you reach Exalted, the addon stops tracking gains for that faction and hides its gains from the HUD, history and dashboard totals. Earlier records stay saved.
 
 The account-wide setting defaults to off and controls visibility. Tracking starts with the first readable faction standing in each battle, even if you enable the bar later. The bar stays hidden when faction data is unavailable. Totals skip battles without a recorded gain.
 

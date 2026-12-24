@@ -651,6 +651,8 @@ local function login()
     P.db=ForeverPvPDB
     P.cfg=P.db.settings
     if P.cfg.showReputation==nil then P.cfg.showReputation=false end
+    if P.cfg.hideExalted==nil then P.cfg.hideExalted=true end
+    P.cfg.reputationMaps=P.cfg.reputationMaps or {}
     P.initPings()
     if P.cfg.bgView==3 then P.cfg.bgView=2 end
     P.guid=read(UnitGUID,"player")

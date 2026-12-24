@@ -213,11 +213,21 @@ local function reputation(scene)
     end
     return name,label,progress,standing,amount
 end
-local function reputationBar(c,m,y,elapsed)
-    local name,_,progress,standing,amount
-    if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000"
-    else name,_,progress,standing,amount=reputation(scenic(m.map)) end
-    if not name or not amount then return y end
+local function reputationBar(c,m,y,elapsed,cfg)
+    local scene=scenic(m.map)
+    if cfg.reputationMaps[scene]==false then return y end
+    local name,label,progress,standing,amount=reputation(scene)
+    if name and not amount then
+        -- At Exalted there is no next tier or gain rate.
+        if cfg.hideExalted then return y end
+        c:art("Strip",0,y,O.hudWidth,stripHeight,"card",-4)
+        progressBar(c,12,y,O.hudWidth-24,progress,label,repFill,stripHeight,12)
+        c:hit(12,y,O.hudWidth-24,stripHeight,nil,name.." • "..standing)
+        c:art("Tile",0,y+stripHeight,O.hudWidth,1,"track",-2)
+        return y+stripHeight+1
+    end
+    if c.readOnly then name,progress,standing,amount="Sample",.35,"Reputation","4,200 / 12,000" end
+    if not name then return y end
     local divider=O.hudWidth-118
     strip(c,y,divider,"card")
     progressBar(c,12,y,divider-24,progress,amount,repFill,stripHeight,12)
@@ -701,7 +711,7 @@ local function drawHUD(c,m,mode,cfg)
         end
         if m~=d.live then honor=value(honor,"honorGained") end
         local elapsed=m.at and (m.ended or time())-m.at or m.duration
-        local timeY=cfg.showReputation and reputationBar(c,m,stripY,elapsed) or stripY
+        local timeY=cfg.showReputation and reputationBar(c,m,stripY,elapsed,cfg) or stripY
         if timeY>stripY then
             y=timeY+stripHeight+6
         end
@@ -1943,7 +1953,7 @@ function G.panelSettings(group)
         end
     end
     local enabled=({not cfg.hidden,cfg.showAnnouncements~=false,cfg.nearby~=false})[i]
-    c:card(X,124,480,322)
+    c:card(X,124,480,i==1 and 494 or 322)
     c:icon(group.icon,X+20,143,16,"mint")
     c:label(X+46,139,414,24,"PANEL",12,"mint")
     switch(X+20,170,440,"Enable "..group.name,enabled,function()
@@ -1954,10 +1964,17 @@ function G.panelSettings(group)
     c:art("Strip",X+20,223,440,1,"track")
     if i==1 then
         switch(X+20,237,440,"Reputation bar",cfg.showReputation,function() cfg.showReputation=not cfg.showReputation end)
-        c:label(X+20,287,440,24,"Show faction progress and rep gained. Hover for rep per hour.",13,"sub")
-        c:label(X+20,350,260,24,"Last battleground view",14)
-        c:label(X+284,350,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
-        c:label(X+20,382,440,24,"Switch views in battle to remember your choice.",13,"sub")
+        switch(X+40,279,420,"Hide Exalted",cfg.hideExalted,function() cfg.hideExalted=not cfg.hideExalted end)
+        for n,scene in ipairs(markOrder) do
+            switch(X+40,321+(n-1)*42,420,mapNames[scene],cfg.reputationMaps[scene]~=false,function()
+                cfg.reputationMaps[scene]=cfg.reputationMaps[scene]==false
+            end)
+        end
+        c:label(X+20,494,440,24,"Show faction progress and rep gained. Hover for rep per hour.",13,"sub")
+        c:art("Strip",X+20,531,440,1,"track")
+        c:label(X+20,546,260,24,"Last battleground view",14)
+        c:label(X+284,546,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
+        c:label(X+20,578,440,24,"Switch views in battle to remember your choice.",13,"sub")
     elseif i==2 then
         c:label(X+20,239,440,28,"Alert placement",14)
         c:label(X+20,272,440,24,"Choose Inline, Attached or Separate in Edit HUD.",13,"sub")

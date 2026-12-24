@@ -977,7 +977,7 @@ function L.open(i)
     L.live=P.d.live
     L.draft={}
     copyLayout(P.cfg,L.draft)
-    for _,key in ipairs({"scale","hidden","showReputation","showAnnouncements",
+    for _,key in ipairs({"scale","hidden","showReputation","hideExalted","reputationMaps","showAnnouncements",
         "nearby","worldRows","onlyKos"}) do
         L.draft[key]=P.cfg[key]
     end

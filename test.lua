@@ -1741,6 +1741,11 @@ P.team=0
 rep.reaction=8; rep.nextReactionThreshold=rep.currentReactionThreshold
 P.render()
 assert(factionID==889 and P.hud.h==149 and not shown("Maximum standing") and not shown("Exalted"))
+assert(P.cfg.hideExalted)
+P.setting("Hide Exalted")
+assert(shown("Exalted") and shown("100.0%") and P.hud.h==170)
+P.setting("Hide Exalted")
+assert(not shown("Exalted") and P.hud.h==149)
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
@@ -1753,9 +1758,19 @@ local count=0
 for _ in pairs(colors) do count=count+1 end
 assert(count==1)
 local map=P.d.live.map
-for _,name in ipairs({"Alterac Valley","Arathi Basin","Darkspear Islands"}) do
+rep.reaction=6
+for _,name in ipairs({"Alterac Valley","Arathi Basin","Darkspear Islands","Warsong Gulch"}) do
     P.d.live.map=name
     P.render()
+    assert(shown("6,000 / 12,000"))
+    P.setting(name)
+    assert(not shown("6,000 / 12,000") and P.hud.h==149)
+    P.d.live.map=name==map and "Arathi Basin" or map
+    P.render()
+    assert(shown("6,000 / 12,000"))
+    P.d.live.map=name
+    P.setting(name)
+    assert(shown("6,000 / 12,000"))
 end
 P.d.live.map=map
 count=0
