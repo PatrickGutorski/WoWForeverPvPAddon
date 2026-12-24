@@ -11,13 +11,15 @@ end
 local function identity(e)
     return e.name.."   •   "..level(e).." "..(e.class or "")
 end
-local function details(tip,e)
+local function details(tip,e,showLocation)
     tip:SetText(identity(e))
     if e.guild then tip:AddLine(e.guild) end
-    local zone=e.zone or ""
-    if e.subzone and e.subzone~="" and e.subzone~=zone then zone=zone.." • "..e.subzone end
-    if e.x and e.y then zone=zone..string.format(" (%.1f, %.1f)",100*e.x,100*e.y) end
-    tip:AddLine(zone)
+    if showLocation then
+        local zone=e.zone or ""
+        if e.subzone and e.subzone~="" and e.subzone~=zone then zone=zone.." • "..e.subzone end
+        if e.x and e.y then zone=zone..string.format(" (%.1f, %.1f)",100*e.x,100*e.y) end
+        tip:AddLine(zone)
+    end
     if e.spell then tip:AddLine("Killing spell • "..e.spell) end
     if e.reason then tip:AddLine(e.reason) end
 end
@@ -72,7 +74,7 @@ function W.dashboard(c,x,w,d,list,banner,stamp,tab)
         c:label(x+14,y+3,308,21,identity(e),14,color(e))
         c:label(x+14,y+24,330,20,(tab==2 and "Last seen  " or "")..stamp(e.at).."   "..(e.zone or ""),12,"sub")
         c:label(x+348,y,222,49,e.reason or e.result,13,saved and "red" or "sub")
-        c:hit(x,y,w-144,49,nil,function(tip) details(tip,e) end)
+        c:hit(x,y,w-144,49,nil,function(tip) details(tip,e,true) end)
         c:button(x+w-136,y+8,124,33,saved and "Manage" or "+ KoS",function() edit(d,e) end)
     end,tab==1 and "Open-world fights with identifiable opponents appear here." or "Add an opponent from World PvP or right-click a nearby enemy.")
 end
@@ -93,7 +95,7 @@ function W.settings(tab)
         option(title,desc,on and "On" or "Off",function() P.cfg[key]=not on end,sample)
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
-    switch("worldClick","Click to target","Target enemies by name. Targets lock in combat.")
+    switch("worldClick","Click to target","Left-click a row to target. Assignments lock in combat.")
     if W.nameplatesOff() then
         local locked=P.read(InCombatLockdown)
         option("Enemy nameplates off","Enable nameplates for better detection.",
@@ -140,11 +142,11 @@ local function tooltip(tip,e,clickable)
     for _,r in ipairs(P.d.encounters or {}) do
         if r.guid==e.guid then count=count+1; last=r end
     end
-    tip:AddLine(count.." encounters")
-    if last then tip:AddLine(date("%d %b %H:%M",last.at).."  "..(last.zone or "")) end
+    tip:AddLine(count..(count==1 and " encounter" or " encounters"))
+    if last then tip:AddLine("Last encounter • "..date("%d %b %H:%M",last.at)) end
     if e.warning then tip:AddLine(e.warning) end
     if e.targeting and time()==e.at then tip:AddLine("Targeting you",1,.4,.4) end
-    if clickable then tip:AddLine("Left-click name to target")
+    if clickable then tip:AddLine("Left-click row to target")
     elseif P.cfg.worldClick~=false and P.read(InCombatLockdown) then
         tip:AddLine("New targeting assignments unlock after combat.")
     end
@@ -154,7 +156,7 @@ end
 -- Keep protected buttons off the movable HUD's parent/anchor chain. The panel
 -- follows the first fixed button in lockdown, never the other way around.
 -- Keep all three UIParent frames below Blizzard windows. Row hit areas
--- inherit the panel's level + 1, so name buttons must sit one level higher.
+-- inherit the panel's level + 1, so target buttons must sit one level higher.
 local trackerStrata,trackerLevel="LOW",1
 local bindings={}
 W.targets={}
@@ -207,8 +209,8 @@ local function bind(slots)
             bindings[i]=slot
             b:SetScale(f:GetScale())
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left+36,top-slot.y)
-            b:SetSize(174,25)
+            b:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left,top-slot.y)
+            b:SetSize(slot.width,slot.height)
             b:Show()
         elseif bindings[i] then
             b:Hide()
@@ -258,7 +260,7 @@ local function row(ui,e,y,w,preview,active,assignedName)
         ui:label(x+19,y,30,25,prefix..(15-now+e.warned).."s",11,"violet","CENTER")
     end
     if not preview then
-        ui:hit(6,y,w-12,h,function(btn) if btn=="RightButton" then menu(e) end end,
+        ui:hit(0,y,w,h,function(btn) if btn=="RightButton" then menu(e) end end,
             function(tip) tooltip(tip,e,false) end)
     end
     return h
@@ -330,7 +332,7 @@ function W.draw()
     end
     if pinned then
         f:ClearAllPoints()
-        f:SetPoint("TOPLEFT",W.targets[1],"TOPLEFT",-36,pinned.y)
+        f:SetPoint("TOPLEFT",W.targets[1],"TOPLEFT",0,pinned.y)
     else
         P.layout.place(f,3,P.cfg,P.hud)
     end
@@ -359,8 +361,8 @@ function W.draw()
         if not used[e] then
             if drawn<capacity then
                 local h=row(ui,e,y,w,false,true)
-                if canBind and e.at==now and e.name:match("^[%a\128-\255 '%-]+$") then
-                    slots[#slots+1]={enemy=e,y=y}
+                if canBind and e.name:match("^[%a\128-\255 '%-]+$") then
+                    slots[#slots+1]={enemy=e,y=y,width=w,height=h}
                 end
                 y=y+h+2
                 drawn=drawn+1

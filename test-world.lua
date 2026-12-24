@@ -311,6 +311,23 @@ P.checkPanelIcon(W.panel,3)
 assert(label("Threat Tracker").font==12 and label("Shadow Fang").font==13)
 assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+assert(b.width==P.objectives.hudWidth and b.height==26)
+do
+    local enemy=W.near["Player-1"]
+    local saved,zone,subzone,x,y=GameTooltip,enemy.zone,enemy.subzone,enemy.x,enemy.y
+    enemy.zone,enemy.subzone,enemy.x,enemy.y="Current zone","Current subzone",.321,.456
+    P.d.encounters[1]={guid=enemy.guid,at=now-60,zone="Previous zone"}
+    local lines={}
+    GameTooltip=CreateFrame()
+    function GameTooltip:AddLine(line) lines[#lines+1]=line end
+    b.scripts.OnEnter(b)
+    local text=table.concat(lines,"|")
+    assert(text:find("Left-click row to target",1,true) and text:find("Right-click to manage",1,true))
+    assert(text:find("1 encounter") and text:find("Last encounter") and text:find("Watch"))
+    assert(not text:find("zone") and not text:find("32.1",1,true))
+    GameTooltip,enemy.zone,enemy.subzone,enemy.x,enemy.y=saved,zone,subzone,x,y
+    P.d.encounters[1]=nil
+end
 assert(not next(P.d.encounters))
 P.layout.open(3)
 W.draw()
