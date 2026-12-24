@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.114
+
+- Threat Tracker shows full enemy names when available, hides locations in tooltips and keeps rows in place when you hover or change targets. Left-click anywhere on a row to target that enemy.
+- Outside combat, click the selected enemy again to send an information ping. In combat, Shift+left-click a bound row to send an Attack ping on your current target.
+- Gear headers distinguish earned, current and locked ranks with colors and labels. PvP Quests shows a dash for quests missing from your log.
+
 ## 0.3.113
 
 - Games, wins, losses and win rates now follow the selected time range across the Overview summary, battleground cards and map details.
