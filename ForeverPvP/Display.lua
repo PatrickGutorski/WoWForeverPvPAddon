@@ -1105,6 +1105,10 @@ local function coins(m)
     return fmt("%dg %ds %dc",math.floor(m/10000),math.floor(m/100)%100,m%100)
 end
 local function currency(x,center,price,balances)
+    if price.baseOwned and price.sealOwned then
+        c:label(x-24,center-11,172,22,"Both items owned",12,"mint","RIGHT")
+        return
+    end
     local honor=character().honor
     local marks=balances[price.mark]
     local lowHonor=honor and honor<price.honor
@@ -1126,6 +1130,16 @@ local function currency(x,center,price,balances)
         if lowHonor then c:label(x-24,y+22,86,16,digits(price.honor-honor).." short",10,"red","RIGHT") end
         if lowMarks then c:label(x+90,y+22,58,16,(price.marks-marks).." short",10,"red","LEFT") end
     end
+end
+function G.component(x,y,w,id,title,color,price,owned)
+    c:item(x,y,18,id)
+    local detail=statText("honorGained",digits(price.honor)).." honor"
+    if owned then
+        c:art("Strip",x+2,y+2,14,14,"bg",2,.78)
+        c:icon("Check",x+2,y+2,14,"mint"):SetDrawLayer("ARTWORK",3)
+        detail="|cff60e8c1Owned|r"
+    end
+    c:label(x+21,y,w-21,18,title.."   "..detail,11,color)
 end
 local function rows(entries,top,all)
     local d=character()
@@ -1199,7 +1213,7 @@ local function rows(entries,top,all)
             c:art("Strip",x,y,width,height,"card",-5,i%2==1 and .56 or .24)
             c:art("Strip",x,y,width,1,"track")
             local center=y+height/2
-            local upgrade=e.base and gear.scope~="sets"
+            local upgrade=e.base
             local size=upgrade and 50 or 38
             local iconTop=center-size/2
             local textX=x+size+8
@@ -1230,10 +1244,8 @@ local function rows(entries,top,all)
             end
             if upgrade then
                 local line=iconTop+32
-                c:item(textX,line,18,e.base.id)
-                c:label(textX+21,line,162,18,"Rare   "..statText("honorGained",digits(price.base.honor)).." honor",11,"blue")
-                c:item(textX+190,line,18,e.seal[1])
-                c:label(textX+211,line,130,18,"Seal   "..statText("honorGained",digits(price.seal.honor)).." honor",11,"violet")
+                G.component(textX,line,183,e.base.id,"Rare","blue",price.base,price.baseOwned)
+                G.component(textX+190,line,151,e.seal[1],"Seal","violet",price.seal,price.sealOwned)
             end
             star(X+W-30,center-12,e.id,saved[e.id])
             y=y+height
@@ -1591,7 +1603,7 @@ local function browse(book)
     elseif gear.scope=="sets" then
         local class=selectedClass() or character().classToken
         headline="Epic sets   •   "..(classNames[classIndex[class]] or "Class unavailable")
-        note="Epic set pieces by specialization   •   Prices include the rare item and seal"
+        note="Epic set pieces by specialization   •   Prices exclude owned components"
         entries=book.sets[class] or {}
     elseif gear.scope=="honor" then
         headline="Honor gear"
@@ -1636,7 +1648,7 @@ local function browse(book)
         return
     end
     if favorites then G.favoriteSummary(x,favorites) end
-    rows(filtered,favorites and 149 or 89,gear.scope=="ranks" or gear.scope=="favorites")
+    rows(filtered,favorites and 149 or 89,gear.scope=="ranks" or gear.scope=="sets" or gear.scope=="favorites")
 end
 
 function G.banner(scene,title,note,reserved)

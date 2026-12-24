@@ -1128,7 +1128,31 @@ do
                 if n==1 then assert(onCard(side==1 and "Item #272694" or "Item #272449")) end
                 if n==2 then assert(onCard("5,250")) end
                 if n==3 then assert(onCard("4,500") and onCard("10")) end
-                if n==8 then assert(onCard("5,700") and onCard("7,500") and onCard("Seal   |cffffd0801,200|r honor")) end
+                if n==8 then
+                    assert(onCard("5,700") and onCard("7,500") and onCard("Seal   |cffffd0801,200|r honor"))
+                    local rare=side==1 and 272828 or 272579
+                    local function checks()
+                        local count=0
+                        for _,t in ipairs(f.ui.pools.tex) do
+                            if t.visible and t.drawOrder==3 and t.texturePath:find("Check.tga",1,true) then
+                                count=count+1
+                            end
+                        end
+                        return count
+                    end
+                    bankItems[rare]=1
+                    P.refresh()
+                    assert(onCard("Rare   |cff60e8c1Owned|r") and onCard("1,200") and checks()==1)
+                    bag[275240]=1
+                    P.refresh()
+                    assert(onCard("Both items owned") and checks()==2)
+                    bankItems[rare]=nil
+                    P.refresh()
+                    assert(onCard("4,500") and onCard("Seal   |cff60e8c1Owned|r") and checks()==1)
+                    bag[275240]=nil
+                    P.refresh()
+                    assert(onCard("5,700") and checks()==0)
+                end
                 if n==13 then assert(onCard("11,650") and onCard("12,000")) end
                 if n==14 then
                     assert(onCard("22,500") and onCard("20"))
@@ -1322,6 +1346,16 @@ do
             assert(onCard("22,500 short"))
             press("Affordable")
             assert(onCard("No items match these filters."))
+            press("Epic sets")
+            assert(onCard("No items match these filters."))
+            local wrist=side==1 and 272828 or 272579
+            bag[wrist],bag[275240]=1,1
+            P.refresh()
+            assert(onCard("Both items owned") and onCard("Rare   |cff60e8c1Owned|r") and onCard("Seal   |cff60e8c1Owned|r"))
+            bag[wrist],bag[275240]=nil,nil
+            P.refresh()
+            assert(onCard("No items match these filters."))
+            press("All ranks")
             press("Affordable")
             P.rank=0
             press("Unlocked")
@@ -1336,6 +1370,25 @@ do
         assert(totals.honor==6200 and totals.marks==16 and totals.byMark[20559]==10 and totals.byMark[20560]==6 and totals.unknown==1)
         local full=P.rewards.cost({},upgrade)
         assert(full.honor==5700 and full.marks==10)
+        do
+            local rewards=P.rewards
+            local alt={equipped={[9]="item:123"}}
+            local discounted=rewards.cost(alt,upgrade)
+            assert(discounted.honor==1200 and discounted.marks==0 and not discounted.mark)
+            bag[456]=1
+            local sealOnly=rewards.cost(P.d,upgrade)
+            assert(sealOnly.honor==4500 and sealOnly.marks==10 and sealOnly.mark==20559)
+            assert(rewards.cost(alt,upgrade).honor==1200)
+            local other={base={id=124,honor=7500,marks=10,mark=20558},seal=upgrade.seal}
+            bankItems[123]=1
+            local both=rewards.cost(P.d,upgrade)
+            assert(both.honor==0 and both.marks==0 and both.money==0)
+            local shared=rewards.favoriteTotals(P.d,{upgrade,other})
+            assert(shared.honor==8700 and shared.marks==10 and shared.byMark[20558]==10)
+            bag[456]=2
+            assert(rewards.favoriteTotals(P.d,{upgrade,other}).honor==7500)
+            bag[456],bankItems[123]=nil,nil
+        end
         P.d.team=original
         GetMerchantNumItems=const(2)
         GetMerchantItemID=function(i) return i==1 and 20071 or 20041 end

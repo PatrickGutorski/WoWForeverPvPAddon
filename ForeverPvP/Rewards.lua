@@ -521,8 +521,31 @@ function R.browser(team,factions,markIDs,order)
     return book
 end
 
--- Upgrade totals include the rare item and its seal.
-function R.cost(d,e)
+-- Equipped gear is included in GetItemCount. For another character only
+-- use that character's saved equipment, never the active player's bags.
+local function componentCount(d,id)
+    if d==P.d then
+        local n=read((C_Item and C_Item.GetItemCount) or GetItemCount,id,true,false,false,false)
+        if type(n)=="number" then return n end
+        return 0
+    end
+    local n=0
+    for _,item in pairs(d.equipped or {}) do
+        if P.UI.itemID(item)==id then n=n+1 end
+    end
+    return n
+end
+
+-- Each row is an independent upgrade. Favorites shares a stock table
+-- across rows because one seal can only be traded in once.
+local function owned(d,id,stock)
+    if not stock then return componentCount(d,id)>0 end
+    if stock[id]==nil then stock[id]=componentCount(d,id) end
+    if stock[id]<=0 then return false end
+    stock[id]=stock[id]-1
+    return true
+end
+function R.cost(d,e,stock)
     local prices=d.gearPrices or {}
     local base=e.base or e
     local b=prices[base.id] or (base.honor and {honor=base.honor,mark=base.mark,marks=base.marks or 0})
@@ -538,8 +561,10 @@ function R.cost(d,e)
             total.marks=total.marks+cost.marks
         end
     end
-    include(b)
-    include(seal)
+    total.baseOwned=owned(d,base.id,stock)
+    total.sealOwned=owned(d,e.seal[1],stock)
+    if not total.baseOwned then include(b) end
+    if not total.sealOwned then include(seal) end
     return total
 end
 
@@ -572,6 +597,7 @@ family("Elemental",{272486,273341,272648,273343,272487,273340,273353,273339,2726
 
 -- Sum catalog prices before applying display filters. Upgrades can have two currencies.
 function R.favoriteTotals(d,items)
+    local stock={}
     local total={honor=0,marks=0,byMark={},unknown=0}
     local function add(price)
         total.honor=total.honor+price.honor
@@ -581,8 +607,10 @@ function R.favoriteTotals(d,items)
         end
     end
     for _,item in ipairs(items) do
-        local price=R.cost(d,item)
-        if price and price.base then add(price.base); add(price.seal)
+        local price=R.cost(d,item,stock)
+        if price and price.base then
+            if not price.baseOwned then add(price.base) end
+            if not price.sealOwned then add(price.seal) end
         elseif price then add(price)
         elseif not item.quest then total.unknown=total.unknown+1 end
     end
