@@ -1528,25 +1528,53 @@ function G.favoriteSummary(x,items)
         -- A surplus from one battleground cannot cover another's shortage.
         if sum and n then sum=sum+n else sum=nil end
     end
-    c:label(x+194,14,W-418,30,total.unknown>0 and (total.unknown.." unpriced • known costs only") or "All starred items",12,total.unknown>0 and "gold" or "sub","RIGHT")
-    c:card(x,47,W-224,93,"nav")
+    local note=digits(#items)..(#items==1 and " starred item" or " starred items")
+    if total.unknown>0 then note=note.."   •   "..total.unknown.." unpriced • known costs only" end
+    c:label(x+194,14,W-418,30,note,12,total.unknown>0 and "gold" or "sub","RIGHT")
+
+    -- Keep both groups on the same baselines without taking space from the item list.
+    local split=288
+    local step=(W-224-split)/#markOrder
+    c:card(x,47,split-8,93,"card")
+    c:card(x+split,47,W-224-split,93,"nav")
+    c:art("Strip",x+12,76,split-32,1,"track",-2)
+    c:art("Strip",x+split+10,76,W-224-split-20,1,"track",-2)
     c:label(x+12,78,69,25,"Total",13,"text")
-    c:label(x+12,105,69,25,"Missing",13,"sub")
+    c:label(x+12,106,69,25,"Missing",13,"sub")
     local function column(left,w,label,n,gap,scene)
         local pos=x+left
-        if scene then
-            c:item(pos+5,53,20,markIDs[scene],nil,false,true)
-            c:hit(pos+26,51,w-26,24,nil,mapNames[scene].." marks")
+        local center=pos+w/2
+        local required=n>0
+        local honor=label=="Honor"
+        local offset=(scene or honor) and 24 or 0
+        local title=c:label(pos+offset,50,w-offset,25,label,12,required and "text" or "dim","CENTER")
+        if offset>0 then
+            -- Center the icon and the measured text as a single heading.
+            local iconX=math.floor(center-(24+title:GetStringWidth())/2)
+            if scene then
+                c:item(iconX,53,19,markIDs[scene],nil,false,true)
+                c:hit(iconX+20,50,pos+w-iconX-20,25,nil,mapNames[scene].." marks")
+            else
+                c:icon("Honor",iconX,54,17,"gold")
+            end
         end
-        c:label(pos+(scene and 26 or 0),51,w-(scene and 26 or 0),24,label,12,"sub","CENTER")
-        c:label(pos,78,w,25,digits(n),14,label=="Honor" and statColors.honorGained or "text","CENTER")
-        c:label(pos,105,w,25,digits(gap),14,gap and (gap>0 and "gold" or "mint") or "dim","CENTER")
+        c:label(pos,78,w,25,required and digits(n) or "—",15,
+            not required and "dim" or honor and statColors.honorGained or "text","CENTER")
+        if required and gap==0 then
+            c:icon("Check",center-8,111,16,"mint")
+            c:hit(pos,106,w,25,nil,"You have enough "..(scene and mapNames[scene].." marks" or label:lower())..".")
+        elseif required and gap then
+            c:art("Strip",pos+8,107,w-16,23,"gold",-1,.12)
+            c:label(pos,106,w,25,digits(gap),14,"gold","CENTER")
+        else
+            c:label(pos,106,w,25,required and "?" or "—",13,"dim","CENTER")
+            if required then c:hit(pos,106,w,25,nil,"Balance unavailable for this character.") end
+        end
     end
-    column(84,98,"Honor",total.honor,missing(total.honor,d.honor))
-    column(182,77,"Marks",total.marks,sum)
-    c:art("Strip",x+261,56,1,73,"track")
+    column(84,108,"Honor",total.honor,missing(total.honor,d.honor))
+    column(192,84,"Marks",total.marks,sum)
     for i,scene in ipairs(markOrder) do
-        column(267+(i-1)*112,112,({"AV","AB","WSG","DI"})[i],total.byMark[markIDs[scene]] or 0,gaps[scene],scene)
+        column(split+(i-1)*step,step,({"AV","AB","WSG","DI"})[i],total.byMark[markIDs[scene]] or 0,gaps[scene],scene)
     end
 end
 local function browse(book)

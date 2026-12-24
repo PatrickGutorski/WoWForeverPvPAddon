@@ -228,4 +228,4 @@ Open **PvP → Gear** to browse all fourteen ranks in one scrolling list. The se
 
 Star items in Gear. Select **Favorites** above Reset to see the selected character’s full list. Selecting a filled star removes that item.
 
-The summary includes all starred items, even when filters hide some. Total uses full listed prices, including both components of an upgrade. Unpriced items are flagged and excluded. Missing compares those costs with your honor and marks. Each battleground’s marks are counted separately before adding up the shortages.
+The summary includes all starred items, even when filters hide some. Total uses full listed prices, including both components of an upgrade. Unpriced items are flagged and excluded. Missing compares those costs with your honor and marks. Each battleground’s marks are counted separately before adding up the shortages. Gold numbers show what you still need. A green check means you have enough, a dash means none are needed, and a question mark means the balance is unavailable.

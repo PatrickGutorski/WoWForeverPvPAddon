@@ -1220,9 +1220,21 @@ do
                 end
             end
             assert(onCard("Item #"..saved))
-            assert(cell(84,78)=="3,250" and cell(84,105)=="3,000")
-            assert(cell(182,78)=="12" and cell(182,105)=="9")
-            assert(cell(267,105)=="0" and cell(491,105)=="9")
+            assert(onCard("2 starred items"))
+            assert(cell(84,78)=="3,250" and cell(84,106)=="3,000")
+            assert(cell(192,78)=="12" and cell(192,106)=="9")
+            assert(cell(288,78)=="3" and cell(504,106)=="9")
+            assert(cell(396,78)=="—" and cell(396,106)=="—")
+            local covered=false
+            for _,hit in ipairs(f.ui.pools.hits) do
+                if hit.visible and hit.x==452+288 and hit.y==-106 then
+                    covered=hit.tip=="You have enough Alterac Valley marks."
+                end
+            end
+            assert(covered)
+            P.d.honor=nil
+            P.refresh()
+            assert(cell(84,106)=="?")
             table.remove(P.d.favorites)
             P.d.gearPrices,P.d.honor=oldPrices,oldHonor
             P.refresh()
