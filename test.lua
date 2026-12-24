@@ -2664,6 +2664,11 @@ do
                         bottom=l.y-(l.height+l.font)/2
                     end
                 end
+                if j==1 or j==4 then
+                    for _,t in ipairs(sample.ui.pools.tex) do
+                        if t.visible and t.width==350 and t.height==26 then bottom=t.y-t.height end
+                    end
+                end
                 assert(bottom and header and bottom-header==7,map)
             end
             assert(L.match.map==map and (not label or sampleShown(label)),map.." "..tostring(label))
@@ -2680,8 +2685,21 @@ do
                 end
                 assert(divider==(i==7),map.." score divider")
             end
+            if i>=5 and i<=7 then
+                local resource=j==1 or j==4
+                local eta,guidance=false,false
+                for _,l in ipairs(sample.ui.pools.text) do
+                    if l.visible and type(l.text)=="string" then
+                        if l.text:match("^Est%. %d+:%d+ left$") then eta=true end
+                        if l.text:find("to win at this score") then guidance=true end
+                    end
+                end
+                assert(eta==(resource and i==5),map.." compact estimate")
+                assert(guidance==(resource and i~=5),map.." base target")
+                assert((not not sampleShown("Estimate"))==(resource and i~=5),map)
+            end
             if i==6 then
-                assert(sampleShown("Alliance") and sampleShown("Horde") and not sampleShown("Estimate"))
+                assert(sampleShown("Alliance") and sampleShown("Horde"))
                 -- A base name may occur below the score in an inline alert.
                 for _,l in ipairs(sample.ui.pools.text) do
                     if l.visible and l.text=="Battle Alerts" then break end
@@ -2833,9 +2851,11 @@ local fullHeight=P.hud.h
 assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
 assert(P.view==2 and shown("Stables") and shown("00:28") and not shown("Damage"))
 assert(not shown("First to 2,000") and not shown(P.d.live.bars) and shown("1240"))
+assert(buttons.Estimate.y<buttons.Alliance.y and buttons.Estimate.y>buttons.Stables.y)
 switch("LeftButton"); assert(P.view==1 and shown("Battle Alerts") and not shown("Estimate"))
+assert(shown("Est. 07:36 left") and not shown("Hold 3 bases to win at this score"))
 switch("RightButton"); assert(P.view==4 and P.cfg.bgView==4 and P.hud.h>74 and P.hud.h<fullHeight)
-assert(shown("1240") and shown("980") and buttons.Stables.y<buttons["Battle Alerts"].y and not shown("Estimate") and shown("Battle Alerts"))
+assert(shown("1240") and shown("980") and buttons.Stables.y<buttons["Battle Alerts"].y and shown("Estimate") and shown("Win  07:36") and shown("Battle Alerts"))
 switch("LeftButton"); assert(P.view==2 and P.hud.h==fullHeight)
 switch("RightButton"); assert(P.view==1)
 switch("LeftButton"); assert(P.view==4)
@@ -3399,6 +3419,10 @@ do
     assert(message=="Estimated 07:36 left (Win). We need 3 bases to win.")
     confirmEstimate(message)
     confirmEstimate(share("Announce|nMinimum"))
+    P.view=4
+    P.render()
+    assert(share(estimateTip)==message and not O.callsActive())
+    P.view=2
     simulateMatch("di")
     message=share(estimateTip)
     assert(message:find("Aim for about 2 bases"))
@@ -3407,6 +3431,7 @@ do
     for _,code in ipairs({"ab","di"}) do
         simulateMatch(code)
         local game,manager=P.d.live,C_UIWidgetManager
+        local firstY=buttons[game.nodes[1].name].y
         game.bars=nil
         local base=game.nodes[1].name
         game.nodes[1].state="Unknown"
@@ -3429,6 +3454,13 @@ do
         refresh()
         assert(game.bars=="1124 / 995" and not O.forecast(game,1124,995))
         assert(not estimateIcon("Chat") and not estimateIcon("Check"))
+        assert(buttons[base].y==firstY,code.." objectives moved on stalled forecast")
+        P.view=1
+        P.render()
+        for _,l in ipairs(P.hud.ui.pools.text) do
+            assert(not (l.visible and tostring(l.text):match("^Est%. .+ left$")))
+        end
+        P.view=2
         pair.shownState,pair.leftText,pair.rightText=1,"1000","900"
         refresh()
         assert(game.bars=="1124 / 995")

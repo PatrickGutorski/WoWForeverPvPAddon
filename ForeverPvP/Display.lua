@@ -729,6 +729,7 @@ local function drawHUD(c,m,mode,cfg)
             if small then O.avHeader(c,m) end
         elseif bars then
             if small or scenic(title)=="Dusk" then c:label(10,27,175,19,bars,12,"gold") end
+            if small and live then O.smallEstimate(c,m,27) end
         end
         local hasPanel=live and not small and scenic(title)~="Dusk"
         if hasPanel then y=O.draw(c,m,y,scoreOnly) end

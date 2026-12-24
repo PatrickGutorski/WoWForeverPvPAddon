@@ -1667,7 +1667,6 @@ function O.drawAnnouncements(c,m,y,compact)
     return y+(compact and 4 or 10)
 end
 
--- Arathi's 12px guidance sits centered in a 22px row with 2px below it.
 -- Measure from the visible content so bars and text get the same clearance.
 local announcementGap=7
 function O.inlineAnnouncements(c,m,y,bottom)
@@ -1677,12 +1676,69 @@ function O.inlineAnnouncements(c,m,y,bottom)
     return finish==top and y or finish
 end
 
+local function estimate(c,m,scene,y,a,b,compact)
+    local result,seconds,reason,needed=O.forecast(m,a,b)
+    local tint=result=="Win" and "mint" or result=="Loss" and "red" or "gold"
+    if compact then
+        if result then c:label(185,y,171,19,"Est. "..clock(seconds).." left",12,tint,"RIGHT") end
+        return
+    end
+    -- Keep secure wheel positions fixed while the forecast warms up or stalls.
+    if not needed then y=y+12 end
+    local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
+    if result then text=result.."  "..clock(seconds) end
+    c:card(12,y+3,innerWidth,23,"raised")
+    c:icon("Clock",18,y+7,15,tint)
+    c:label(40,y+3,80,23,"Estimate",12,"sub")
+    local canReport=result and not m.ended and not m.result
+    c:label(125,y+3,canReport and 202 or 223,23,text,13,tint,"RIGHT")
+    if canReport then reportIcon(c,m,335,y+8) end
+    local share
+    if canReport and not c.readOnly then
+        share=function()
+            local outcome,eta,_,target=O.forecast(m,currentScores(m))
+            if not outcome then return end
+            local message="Estimated "..clock(eta).." left ("..outcome..")."
+            if target then
+                message=message..(scene=="Isles" and " Aim for about " or " We need ")..target
+                    ..(target==1 and " base" or " bases").." to win."
+            end
+            return message
+        end
+    end
+    local tip=share and "Click to announce estimate in instance chat|n"..reason
+        or reason or "A forecast needs both scores and enough information about the battle."
+    reportHit(c,m,12,y+3,innerWidth,23,share,tip,m)
+    y=y+28
+    if needed then
+        local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
+        local action=scene=="Isles" and "Aim for about " or own>=needed and "Hold " or "Aim for "
+        c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
+        local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
+            or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
+        reportHit(c,m,12,y,innerWidth,22,share,"Announce|n"..tip,m)
+        y=y+24
+    else
+        y=y+12
+    end
+    return y
+end
+
+function O.smallEstimate(c,m,y)
+    local scene=O.scene(m.map)
+    if scene~="Basin" and scene~="Isles" then return end
+    prepare(m)
+    local a,b=currentScores(m)
+    estimate(c,m,scene,y,a,b,true)
+end
+
 function O.draw(c,m,y,scoreOnly)
     local scene=prepare(m)
     if not scene then return y end
     local resource=scene=="Basin" or scene=="Isles"
     local a,b=currentScores(m)
     y=scoreHeader(c,m,scene,y,a,b)
+    if resource then y=estimate(c,m,scene,y,a,b) end
     if scoreOnly then return y end
     c:art("Strip",12,y+3,innerWidth,1,"track",-2,.85)
     y=y+11
@@ -1695,47 +1751,8 @@ function O.draw(c,m,y,scoreOnly)
         local centerFlag=scene=="Isles" and i==5
         y=nodeRow(c,m,n,y,symbol(scene,i),flagHome,centerFlag,i)
     end
-    local bottom=y-rowStep+barTop+barHeight
-    if resource then
-        local result,seconds,reason,needed=O.forecast(m,a,b)
-        local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
-        local tint=result=="Win" and "mint" or result=="Loss" and "red" or "gold"
-        if result then text=result.."  "..clock(seconds) end
-        c:card(12,y+3,innerWidth,23,"raised")
-        c:icon("Clock",18,y+7,15,tint)
-        c:label(40,y+3,80,23,"Estimate",12,"sub")
-        local canReport=result and not m.ended and not m.result
-        c:label(125,y+3,canReport and 202 or 223,23,text,13,tint,"RIGHT")
-        if canReport then reportIcon(c,m,335,y+8) end
-        local share
-        if canReport and not c.readOnly then
-            share=function()
-                local outcome,eta,_,target=O.forecast(m,currentScores(m))
-                if not outcome then return end
-                local message="Estimated "..clock(eta).." left ("..outcome..")."
-                if target then
-                    message=message..(scene=="Isles" and " Aim for about " or " We need ")..target
-                        ..(target==1 and " base" or " bases").." to win."
-                end
-                return message
-            end
-        end
-        local tip=share and "Click to announce estimate in instance chat|n"..reason
-            or reason or "A forecast needs both scores and enough information about the battle."
-        reportHit(c,m,12,y+3,innerWidth,23,share,tip,m)
-        bottom=y+3+23
-        y=y+28
-        if needed then
-            local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
-            local action=scene=="Isles" and "Aim for about " or own>=needed and "Hold " or "Aim for "
-            c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
-            local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
-                or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
-            reportHit(c,m,12,y,innerWidth,22,share,"Announce|n"..tip,m)
-            bottom=y+(22+12)/2
-            y=y+24
-        end
-    elseif scene=="Pines" and a and b and math.max(a,b)==2 then
+    local bottom=y-rowStep+buttonSize
+    if scene=="Pines" and a and b and math.max(a,b)==2 then
         c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
         reportHit(c,m,12,y,innerWidth,20,flagScore,"Announce|nFlag score and captures needed")
         bottom=y+(20+12)/2
