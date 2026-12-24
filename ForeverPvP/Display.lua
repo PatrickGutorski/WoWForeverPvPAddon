@@ -2173,6 +2173,7 @@ function G.questHeader(ui,x,width)
     ui:label(x+32,10,width-44,21,title,11,"sub")
     if active then
         local row=rows[active]
+        row.current=true
         local progress=row.status=="Ready to turn in" and "Ready" or row.status
         local valueWidth=progress=="In progress" and 80 or 68
         ui:label(x+14,32,width-34-valueWidth,27,G.weeks[active][3],12,"text")
@@ -2248,7 +2249,8 @@ function G.questPage()
         local data=G.questRows[i]
         local status,color,description=data.status,data.color,data.description
         local y=169+(i-1)*41
-        c:card(X,y,W,38,i%2==1 and "card" or "raised")
+        if data.current then G.selection(X,y,W,38)
+        else c:card(X,y,W,38,i%2==1 and "card" or "raised") end
         row(y,tostring(i),description or week[1],status,color,week[2] and "+"..week[2] or "—",14)
         if description then c:hit(X,y,W,38,nil,description) end
     end

@@ -498,7 +498,18 @@ do
     local tip=P.window.questInfo.tip
     assert(tip:find("Week 2 • Complete 3 Warsong Gulch battles",1,true) and tip:find("2 / 3",1,true))
     assert(tip:find("Week 10 • Gadgetzan",1,true) and tip:find("Ready to turn in",1,true))
+    local function checkQuestHighlight(week)
+        local found
+        for _,t in ipairs(P.window.ui.pools.tex) do
+            if t.visible and t.width==944 and t.height==38 and t.tint=="163e44" then
+                assert(not found and week and t.y==-(169+(week-1)*41))
+                found=true
+            end
+        end
+        assert(found==(week and true))
+    end
     P.window.questInfo.action()
+    checkQuestHighlight(10)
     assert(buttons["1 / 10 completed"].visible and buttons["2 / 3"].visible)
     assert(buttons["Ready to turn in"].visible and buttons["Completed"].visible)
     local missing=0
@@ -508,12 +519,15 @@ do
     assert(missing==7)
     C_QuestLog.IsOnQuest=function(id) return id==96913 end
     P.refresh()
+    checkQuestHighlight(2)
     assert(inHeader("WSG battles") and inHeader("2 / 3") and not inHeader("Ready"))
     C_QuestLog.IsOnQuest=function() return false end
     P.refresh()
+    checkQuestHighlight(nil)
     assert(inHeader("—") and not inHeader("2 / 3"))
     C_QuestLog.IsQuestFlaggedCompleted=function() return true end
     P.refresh()
+    checkQuestHighlight(nil)
     assert(inHeader("10 / 10 completed"))
     local map,canvas=CreateFrame(),CreateFrame()
     WorldMapFrame=map
