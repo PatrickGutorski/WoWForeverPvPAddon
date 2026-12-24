@@ -641,7 +641,23 @@ do
             assert(#contacts==2,"restricted WSG enemy plates missing")
             assert(not next(W.near) and W.plateStats.temporary==2)
             W.draw()
-            assert(label("Silver Wind") and label("Display Only") and not b:IsShown())
+            assert(label("Silver Wind") and label("Display Only") and b:IsShown())
+            assert(b:GetAttribute("ping-receiver") and b:GetIsPingable())
+            assert(b:GetTargetInfo().guid==secret)
+            b.scripts.PreClick(b,"LeftButton",false)
+            assert(b:GetAttribute("macrotext1")=="/ping 5")
+            b.scripts.PostClick(b,"LeftButton",false)
+            locked=true
+            W.draw()
+            b.scripts.PreClick(b,"LeftButton",false)
+            assert(b:GetAttribute("macrotext1")=="/ping 1")
+            b.scripts.PostClick(b,"LeftButton",false)
+            remove(2)
+            assert(not b:GetIsPingable() and not b:GetTargetInfo().guid)
+            add(2)
+            W.draw()
+            assert(b:GetIsPingable() and b:GetTargetInfo().guid==secret)
+            locked=false
             assert(W.temporary.nameplate3.name=="Enemy player")
             -- A plate can expose a different token spelling and have an
             -- unreadable GUID or player test during battleground combat.
@@ -654,6 +670,15 @@ do
             UnitIsFriend=function(_,u) return u=="nameplate4" end
             UnitCanAttack=function(_,u) return u=="nameplate2" end
             assert(#scan()==3 and W.temporary.NAMEPLATE6 and W.temporary.nameplate2)
+            locked=true
+            W.draw()
+            local fallback
+            for _,hit in ipairs(W.panel.ui.pools.hits) do
+                if hit.visible and hit.pingEnemy==W.temporary.NAMEPLATE6 then fallback=hit end
+            end
+            assert(fallback and fallback:GetIsPingable() and fallback:GetTargetInfo().guid==secret)
+            assert(fallback.tip:find("ping key") and not W.targets[3]:IsShown())
+            locked=false
             assert(not W.temporary.nameplate4 and not W.temporary.nameplate5)
             assert(W.plateStats.noID==5 and W.plateStats.npc==1 and W.plateStats.friendly==1)
             local treat,npc=UnitTreatAsPlayerForDisplay,UnitIsNPCAsPlayer
@@ -668,6 +693,7 @@ do
             emit("PLAYER_TARGET_CHANGED")
             assert(W.temporary.target and #W.rows()==2)
             local all=plates
+            remove(2)
             plates={}
             assert(#scan()==1 and W.rows()[1].plate=="target")
             players.target=nil
@@ -688,6 +714,8 @@ do
             players.nameplate2="Player-2"
             players.nameplate4,players.nameplate5=nil,nil
             assert(#scan()==1 and W.near["Player-2"] and not next(W.temporary))
+            W.draw()
+            assert(not b:GetAttribute("ping-receiver") and b:GetAttribute("macrotext1")=="/targetexact Frostbite")
             emit("PLAYER_ENTERING_WORLD")
         end
         players,plates,P.d.live.map=oldPlayers,oldPlates,oldMap

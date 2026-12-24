@@ -178,10 +178,46 @@ local bindings={}
 -- cannot be reassigned in combat, so reserve a modifier for the live target.
 local infoPing="/ping [@target,nocombat,harm,nodead] 5"
 local attackPing="/ping [@target,combat,harm,nodead] 1"
+-- A bare /ping uses the receiver under the cursor. As on Blizzard unit
+-- frames, pass the unit GUID straight to the native ping manager. Never
+-- compare or save a restricted GUID, or put a nameplate token in a macro.
+local plateAttack,plateInfo="/ping 1","/ping 5"
+local function pingEnemy(self)
+    local slot=bindings[self.trackerIndex]
+    local e=slot and slot.enemy or self.pingEnemy
+    if type(e)=="table" and e.plate and W.temporary[e.plate]==e then return e end
+end
+local function receiverInfo(self)
+    local e=pingEnemy(self)
+    if e then return {guid=UnitGUID(e.plate)} end
+    return {}
+end
+local function receiver(frame,e)
+    if not e and frame.GetTargetInfo~=receiverInfo then return end
+    if frame.GetTargetInfo~=receiverInfo then
+        frame.GetIsPingable=function(self) return pingEnemy(self)~=nil end
+        frame.GetAllowRadialWheel=function() return true end
+        frame.GetTargetInfo=receiverInfo
+    end
+    local enabled=e and true or nil
+    if frame:GetAttribute("ping-receiver")~=enabled then frame:SetAttribute("ping-receiver",enabled) end
+    frame.pingEnemy=e
+end
+local function plateTip(active,clickable)
+    if not active then return "Enemy no longer visible" end
+    if clickable then
+        return P.read(InCombatLockdown) and "Left-click to ping Attack on this enemy" or "Left-click to ping this enemy"
+    end
+    return "Use your WoW ping key over this row to ping the enemy."
+end
 local function beforeTargetClick(self,button,down)
     if down or button~="LeftButton" or P.read(InCombatLockdown) then return end
     local slot=bindings[self.trackerIndex]
     if not slot then return end
+    if slot.enemy.plate then
+        self:SetAttribute("macrotext1",plateInfo)
+        return
+    end
     -- Read the actual target before /targetexact runs, not the last scan.
     if slot.enemy.guid and slot.enemy.guid==P.read(UnitGUID,"target") then
         self:SetAttribute("macrotext1",infoPing)
@@ -190,7 +226,9 @@ end
 local function afterTargetClick(self,button,down)
     if down or button~="LeftButton" or P.read(InCombatLockdown) then return end
     local slot=bindings[self.trackerIndex]
-    if slot and self:GetAttribute("macrotext1")==infoPing then
+    if slot and slot.enemy.plate then
+        self:SetAttribute("macrotext1",plateAttack)
+    elseif slot and self:GetAttribute("macrotext1")==infoPing then
         self:SetAttribute("macrotext1","/targetexact "..slot.name)
     end
 end
@@ -209,12 +247,14 @@ local function createTargets()
         b:SetScript("PreClick",beforeTargetClick)
         b:SetScript("PostClick",afterTargetClick)
         b:HookScript("OnClick",function(_,button,down)
-            if button=="RightButton" and not down and bindings[i] then menu(bindings[i].enemy) end
+            if button=="RightButton" and not down and bindings[i] and not bindings[i].enemy.plate then menu(bindings[i].enemy) end
         end)
         b:SetScript("OnEnter",function(self)
             if not bindings[i] then return end
             GameTooltip:SetOwner(self,"ANCHOR_CURSOR")
-            tooltip(GameTooltip,bindings[i].enemy,true)
+            local e=bindings[i].enemy
+            if e.plate then GameTooltip:SetText(plateTip(pingEnemy(self),true))
+            else tooltip(GameTooltip,e,true) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
@@ -222,6 +262,7 @@ local function createTargets()
 end
 local function clearBinding(i,b)
     b:Hide()
+    receiver(b,nil)
     b:SetAttribute("type1",nil)
     b:SetAttribute("macrotext1",nil)
     b:SetAttribute("shift-type1",nil)
@@ -245,11 +286,13 @@ local function bind(slots)
         local slot=slots[i]
         if slot then
             local name=slot.enemy.name
-            if not bindings[i] or bindings[i].name~=name then
+            local plate=slot.enemy.plate
+            receiver(b,plate and slot.enemy or nil)
+            if not bindings[i] or bindings[i].name~=name or bindings[i].enemy.plate~=plate then
                 b:SetAttribute("shift-type1","macro")
-                b:SetAttribute("shift-macrotext1",attackPing)
+                b:SetAttribute("shift-macrotext1",plate and plateAttack or attackPing)
                 b:SetAttribute("type1","macro")
-                b:SetAttribute("macrotext1","/targetexact "..name)
+                b:SetAttribute("macrotext1",plate and plateAttack or "/targetexact "..name)
             end
             slot.name=name
             bindings[i]=slot
@@ -288,7 +331,7 @@ local function row(ui,e,y,w,preview,active,assignedName)
     local kit=preview and e.samplePing or pingKit(e)
     if kit then width=width-24 end
     local name=ui:label(40,y,width,25,assignedName or e.name,13,color(e))
-    if e.plate then
+    if e.plate and active then
         -- A restricted name may be passed directly to a font string, never
         -- measured, compared, stored or used to build a macro.
         local ok,value=pcall(UnitName,e.plate)
@@ -328,11 +371,17 @@ local function row(ui,e,y,w,preview,active,assignedName)
         local prefix=e.possible and "?" or ""
         ui:label(x+19,y,30,25,prefix..(15-now+e.warned).."s",11,"violet","CENTER")
     end
-    if e.plate then
-        ui:hit(0,y,w,h,nil,"Enemy player • Identity unavailable. Targeting and Kill on Sight are disabled.")
-    elseif not preview then
-        ui:hit(0,y,w,h,function(btn) if btn=="RightButton" then menu(e) end end,
-            function(tip) tooltip(tip,e,false) end)
+    if not preview then
+        local hit
+        if e.plate then
+            hit=ui:hit(0,y,w,h,nil,plateTip(active,false))
+        else
+            hit=ui:hit(0,y,w,h,function(btn) if btn=="RightButton" then menu(e) end end,
+                function(tip) tooltip(tip,e,false) end)
+        end
+        -- These ordinary row buttons also cover contacts added during
+        -- lockdown, when secure click buttons cannot be moved or created.
+        receiver(hit,e.plate and active and e or nil)
     end
     return h
 end
@@ -422,9 +471,25 @@ function W.draw()
     local slots,used,live={},{},{}
     for _,e in ipairs(rows) do live[e.guid or e]=e end
     if pinned then
+        -- A ping-only macro has no fixed target. Reuse an empty receiver
+        -- for a new plate without moving or changing any protected button.
+        local reserved={}
+        for _,slot in ipairs(bindings) do reserved[slot.enemy]=true end
         for _,slot in ipairs(bindings) do
-            local current=live[slot.enemy.guid]
-            if current then slot.enemy=current end
+            local current=live[slot.enemy.guid or slot.enemy]
+            if not current and slot.enemy.plate then
+                for _,candidate in ipairs(rows) do
+                    if candidate.plate and not reserved[candidate] then
+                        current=candidate
+                        reserved[candidate]=true
+                        break
+                    end
+                end
+            end
+            if current then
+                slot.enemy=current
+                if current.plate then slot.name=current.name end
+            end
             used[slot.enemy]=true
             y=slot.y+row(ui,slot.enemy,slot.y,w,false,current~=nil,slot.name)+2
         end
@@ -436,7 +501,7 @@ function W.draw()
         if not used[e] then
             if drawn<capacity then
                 local h=row(ui,e,y,w,false,true)
-                if canBind and not e.plate and e.name:match("^[%a\128-\255 '%-]+$") then
+                if canBind and (e.plate or e.name:match("^[%a\128-\255 '%-]+$")) then
                     slots[#slots+1]={enemy=e,y=y,width=w,height=h}
                 end
                 y=y+h+2
