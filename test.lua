@@ -2837,6 +2837,12 @@ do
         error("Missing settings control "..tostring(tip))
     end
     click("Battle Alerts")
+    click("Panel")
+    assert(not P.cfg.ringHover)
+    click("Open announcement ring on hover")
+    assert(P.cfg.ringHover)
+    click("Open announcement ring on hover")
+    assert(not P.cfg.ringHover)
     click("Ping sounds")
     do
         local oldSound=PlaySoundFile
@@ -3367,6 +3373,21 @@ do
         function launcher:IsVisible() return self.visible end
         function launcher:IsMouseOver() return true end
     end
+    first.scripts.OnEnter(first,true)
+    advance(.6)
+    locked=true
+    first.scripts.OnEnter(first,true)
+    assert(not next(bindings))
+    locked=false
+    P.cfg.ringHover=true
+    P.render()
+    first.scripts.OnEnter(first,true)
+    P.cfg.ringHover=false
+    P.render()
+    advance(.6)
+    assert(not next(bindings) and not first:GetAttribute("ringHover"))
+    P.cfg.ringHover=true
+    P.render()
     second.scripts.OnEnter(second,true)
     advance(.3)
     second.scripts.OnLeave()
@@ -3417,6 +3438,8 @@ do
     choices[14].scripts.OnClick("LeftButton")
     assert(not next(bindings))
     locked=false
+    P.cfg.ringHover=false
+    P.render()
 end
 for i,name in ipairs({"ST","BS","LM","GM","Farm"}) do
     assert(choices[14*i-13].macrotext1=="/i "..name.." - 1 incoming")

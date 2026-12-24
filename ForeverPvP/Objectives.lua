@@ -941,13 +941,13 @@ local function makeSlot()
     toggle:SetScript("OnHide",cancelHover)
     toggle:SetScript("OnMouseDown",cancelHover)
     toggle:SetScript("OnEnter",function(self,motion)
-        if not motion or InCombatLockdown() then return end
+        if not motion or P.cfg.ringHover~=true or InCombatLockdown() then return end
         local ticket={}
         pending=ticket
         C_Timer.After(.5,function()
             if pending~=ticket then return end
             pending=nil
-            if InCombatLockdown() or not self:IsVisible() or not self:IsMouseOver() then return end
+            if P.cfg.ringHover~=true or InCombatLockdown() or not self:IsVisible() or not self:IsMouseOver() then return end
             if slot.attack.menu:IsShown() or slot.defense.menu:IsShown() then return end
             local wheel=slot.enemy and slot.attack or slot.defense
             wheel.menu:Show()
@@ -955,7 +955,7 @@ local function makeSlot()
     end)
     -- Only a secure input handler can open the wheel in combat.
     SecureHandlerWrapScript(toggle,"OnEnter",toggle,[[
-        if PlayerInCombat() then
+        if PlayerInCombat() and self:GetAttribute("ringHover") then
             local attack=self:GetAttribute("enemy")
             self:GetFrameRef(attack and "attack" or "defense"):Show()
         end
@@ -1188,6 +1188,11 @@ local function secureCall(m,node,x,y,w,h,rowLeft)
         s.hint:SetText("")
         showMode(s,enemy)
         s.reversed=false
+    end
+    local hover=P.cfg.ringHover==true
+    if s.hover~=hover then
+        s.toggle:SetAttribute("ringHover",hover)
+        s.hover=hover
     end
     local changed=s.enemy~=enemy
     if changed then

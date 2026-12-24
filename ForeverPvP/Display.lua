@@ -2043,6 +2043,11 @@ function G.panelSettings(group)
         c:label(X+20,239,440,28,"Alert placement",14)
         c:label(X+20,272,440,24,"Choose Inline, Attached or Separate in Edit HUD.",13,"sub")
         c:label(X+20,300,440,24,"Outside battlegrounds, alerts use a separate panel.",13,"sub")
+        c:art("Strip",X+20,339,440,1,"track")
+        switch(X+20,350,440,"Open announcement ring on hover",cfg.ringHover==true,function()
+            cfg.ringHover=not cfg.ringHover
+        end)
+        c:label(X+20,396,440,24,"Hover over the action icon for 0.5s, or instantly in combat.",13,"sub")
     else
         choices(240,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
         switch(X+20,292,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
