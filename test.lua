@@ -28,7 +28,9 @@ function widget:SetPoint(point,x,y,dx,dy)
     if (point=="TOP" or point=="CENTER") and y=="CENTER" then self.cx,self.top=dx,dy
     else self.cx,self.top=nil,nil end
 end
-function widget:GetFrameLevel() return 1 end
+function widget:SetFrameStrata(strata) self.strata=strata end
+function widget:SetFrameLevel(level) self.frameLevel=level end
+function widget:GetFrameLevel() return rawget(self,"frameLevel") or 1 end
 function widget:GetScale() return self.scale end
 function widget:GetCenter() return rawget(self,"cx") and self.cx+600/self.scale or 800 end
 function widget:GetTop() return rawget(self,"top") and self.top+400/self.scale or 600 end

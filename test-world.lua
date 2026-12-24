@@ -284,8 +284,12 @@ GetGuildInfo=function() return "Watch" end
 local locked=false
 InCombatLockdown=function() return locked end
 local b=W.targets[1]
+assert(W.panel.strata=="LOW" and W.menu.strata==W.panel.strata)
 for _,button in ipairs(W.targets) do
-    for _,method in ipairs({"SetAttribute","SetPoint","ClearAllPoints","SetScale","SetSize","Hide","Show"}) do
+    assert(button.strata==W.panel.strata)
+    assert(button:GetFrameLevel()>W.panel:GetFrameLevel()+1)
+    assert(button:GetFrameLevel()<W.menu:GetFrameLevel())
+    for _,method in ipairs({"SetFrameStrata","SetFrameLevel","SetAttribute","SetPoint","ClearAllPoints","SetScale","SetSize","Hide","Show"}) do
         local original=button[method]
         button[method]=function(self,...)
             assert(not locked,method.." during combat")

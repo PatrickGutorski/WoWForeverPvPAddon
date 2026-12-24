@@ -153,6 +153,9 @@ end
 
 -- Keep protected buttons off the movable HUD's parent/anchor chain. The panel
 -- follows the first fixed button in lockdown, never the other way around.
+-- Keep all three UIParent frames below Blizzard windows. Row hit areas
+-- inherit the panel's level + 1, so name buttons must sit one level higher.
+local trackerStrata,trackerLevel="LOW",1
 local bindings={}
 W.targets={}
 local function createTargets()
@@ -161,8 +164,8 @@ local function createTargets()
         local b=CreateFrame("Button",nil,UIParent,"SecureActionButtonTemplate")
         W.targets[i]=b
         b:Hide()
-        b:SetFrameStrata("HIGH")
-        b:SetFrameLevel(100)
+        b:SetFrameStrata(trackerStrata)
+        b:SetFrameLevel(trackerLevel+2)
         b:RegisterForClicks("AnyDown","AnyUp")
         b:SetAttribute("useOnKeyDown",false)
         b:SetAttribute("type1","macro")
@@ -384,10 +387,12 @@ function W.setup(panel,fixedPanel)
     W.panel=f
     f.ui=P.UI.canvas(f,true)
     f:Hide()
-    f:SetFrameStrata("HIGH")
+    f:SetFrameStrata(trackerStrata)
+    f:SetFrameLevel(trackerLevel)
     W.menu=panel("ForeverPvPEnemyMenu",210,140)
     W.menu.ui=P.UI.canvas(W.menu,true)
-    W.menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    W.menu:SetFrameStrata(trackerStrata)
+    W.menu:SetFrameLevel(trackerLevel+3)
     W.menu:Hide()
     local search=CreateFrame("EditBox",nil,P.window.body,"InputBoxTemplate")
     W.search=search
