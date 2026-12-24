@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.115
+
+- Open announcement wheels from the full objective row. Win estimates now sit with the score, and Small view includes the estimated time remaining.
+- The dashboard header shows Field of Honor progress. The PvP quest list highlights your active quest.
+- PvP reward tooltips show specialization, rank and favorite status. Bags and vendors show favorite stars and specialization icons. Toggle these under Settings → Equipment → PvP item indicators.
+- Fixed the reload warning by removing restricted ping event registrations. Threat Tracker now tries to mark an enemy for eight seconds when readable ping chat identifies a single tracked player. Live testing of chat matching is still pending.
+
 ## 0.3.114
 
 - Threat Tracker shows full enemy names when available, hides locations in tooltips and keeps rows in place when you hover or change targets. Left-click anywhere on a row to target that enemy.
