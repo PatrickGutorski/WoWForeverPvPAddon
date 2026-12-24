@@ -2634,6 +2634,7 @@ do
         assert(n.state==state,n.name.." "..n.state)
         local ui=P.hud.ui.pools
         assert(ui.sweeps.used==sweeps,n.name.." sweeps")
+        if state=="Carried" then assert(shown("Flag taken") and not shown("Carried")) end
         for _,label in ipairs(ui.text) do
             if label.visible and label.x==42 and label.text==n.name then
                 assert(label.rgb==color,n.name)

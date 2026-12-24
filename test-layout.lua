@@ -107,7 +107,7 @@ assert(has(hud,"4,200 / 12,000"))
 press("State")
 press("Flag carried")
 local sweeps=hud.ui.pools.sweeps
-assert(L.view==2 and sweeps.used==2 and has(hud,"Carried"))
+assert(L.view==2 and sweeps.used==2 and has(hud,"Flag taken"))
 assert(L.match.nodes[1].side=="Horde" and L.match.nodes[2].side=="Alliance")
 press("Map")
 press("Darkspear Islands")

@@ -1301,6 +1301,9 @@ local function unclaimed(m,node)
     if m.joinedLate or (m.bars and m.bars:find("[1-9]")) then return false end
     return m.waiting or m.startsAt or (m.opening and (m.duration or 0)<60)
 end
+local function stateLabel(node)
+    return node.state=="Carried" and "Flag taken" or node.state
+end
 local function callButton(c,m,node,x,y,w,rowLeft)
     local active=calls[node]
     if active and GetTime()-active.at>=5 then calls[node]=nil; active=nil end
@@ -1328,7 +1331,7 @@ local function callButton(c,m,node,x,y,w,rowLeft)
     local prefix="Manual /i draft"
     local action=enemyHeld(m,node) and "Left-click per defender. Right-click for Attack." or "Left-click per attacker. Right-click for Clear."
     c:hit(x,y,w,h,function(btn) call(m,node,btn) end,
-        prefix.." • "..node.name..(unclaimed(m,node) and "" or " ("..node.state..")").."|n"..action.."|nPress Enter to send a draft.")
+        prefix.." • "..node.name..(unclaimed(m,node) and "" or " ("..stateLabel(node)..")").."|n"..action.."|nPress Enter to send a draft.")
 end
 
 local function objectiveIcon(c,asset,x,y,tint,contested)
@@ -1565,7 +1568,7 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
     elseif n.state=="Contested" then
         status="Contested"
         fill=0
-    elseif n.state=="Carried" then status="Carried"
+    elseif n.state=="Carried" then status=stateLabel(n)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,rowLeft+rowInset,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
     local left,split,right=rowLeft+rowInset+24,193,rowLeft+width-buttonSize-buttonGap
