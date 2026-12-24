@@ -3565,7 +3565,14 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
         assert(cancel.caption.text=="Cancel")
         choices[i-1].scripts.OnLeave()
     end
-    local target=({av="IBT",wsg="A flag",di="SC"})[pair[1]]
+    local target=({av="IBT",wsg="A flag",di="Ship"})[pair[1]]
+    if pair[1]=="di" then
+        assert(choices[13].macrotext1=="/i Attack Ship")
+        assert(choices[15].macrotext1=="/i Tower - 1 incoming")
+        assert(O.report(other,"Attack Tower","Scout"))
+        assert(O.report(other,"Attack SC","Scout"))
+        assert(O.report(other,"AT clear","Scout"))
+    end
     local enemyIndex=({av=7,wsg=1,di=1})[pair[1]]
     if pair[1]=="wsg" then other.nodes[2].state="Home"; other.nodes[2].ends=nil; P.render() end
     assert(launchers[enemyIndex].enemy and modeAsset(enemyIndex)=="Battle")

@@ -993,7 +993,7 @@ end
 -- Only abbreviate outbound chat. Keep the picker and HUD names intact.
 local shortNames={
     ["Stables"]="ST", ["Blacksmith"]="BS", ["Lumber Mill"]="LM", ["Gold Mine"]="GM",
-    ["Shipwreck Cove"]="SC", ["Abandoned Tower"]="AT", ["Center flag"]="Mid flag",
+    ["Shipwreck Cove"]="Ship", ["Abandoned Tower"]="Tower", ["Center flag"]="Mid flag",
     ["Alliance flag"]="A flag", ["Horde flag"]="H flag",
     ["Dun Baldar North"]="DB North", ["Dun Baldar South"]="DB South",
     ["Icewing Bunker"]="IWB", ["Stonehearth Bunker"]="SHB",
@@ -1026,6 +1026,9 @@ for scene,names in pairs(maps) do
         if shortNames[name] then tokens[#tokens+1]=normalize(shortNames[name]) end
         for _,alias in ipairs((aliases[scene] or {})[i] or {}) do tokens[#tokens+1]=normalize(alias) end
         if name=="Gold Mine" then tokens[#tokens+1]="mine" end
+        -- Recognize calls from older versions in incoming chat.
+        if name=="Shipwreck Cove" then tokens[#tokens+1]="sc" end
+        if name=="Abandoned Tower" then tokens[#tokens+1]="at" end
         reportNames[scene][name]=tokens
     end
 end
@@ -1797,7 +1800,7 @@ function O.previewAnnouncements(m)
     local samples={
         Basin={"Attack Farm","OMW ST","ST 3 incoming"},
         Frost={"Attack TP","OMW IWB","IWB 3 incoming"},
-        Isles={"Attack SC","OMW AT","AT 3 incoming"},
+        Isles={"Attack Ship","OMW Tower","Tower 3 incoming"},
         Pines={"FC mid","EFC out our Tun","FC up our Ramp"},
     }
     local calls=samples[O.scene(m.map)]
