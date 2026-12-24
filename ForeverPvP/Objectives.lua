@@ -446,12 +446,12 @@ end
 -- Sample stable Darkspear income. Reject jumps (flag deposits), changed
 -- ownership and long gaps instead of extrapolating them across the match.
 local function sample(m,a,b)
-    local left,right=counts(m)
+    local left,right,unknown=counts(m)
     local s=m.sample
     local now=time()
     if s and left==s.left and right==s.right then
-        local stalledA=left>0 and now-(s.tickA or s.last)>20
-        local stalledB=right>0 and now-(s.tickB or s.last)>20
+        local stalledA=(left>0 or unknown) and now-(s.tickA or s.last)>20
+        local stalledB=(right>0 or unknown) and now-(s.tickB or s.last)>20
         if (stalledA and a==s.a) or (stalledB and b==s.b) then
             s.stalled=true
             return
@@ -463,9 +463,16 @@ local function sample(m,a,b)
         m.sample={at=now,last=now,a=a,b=b,left=left,right=right,firstA=a,firstB=b,tickA=now,tickB=now}
         return
     end
-    -- Measure each side through its last scoring tick, excluding idle time.
-    s.tickA=a~=s.a and now or s.tickA or s.last
-    s.tickB=b~=s.b and now or s.tickB or s.last
+    -- The first score may have been read halfway through a scoring interval.
+    -- Start each faction's rate at its first observed increase instead.
+    if a~=s.a then
+        if not s.baseA then s.baseA,s.firstA=now,a end
+        s.intervalA,s.tickA=now-(s.tickA or s.last),now
+    end
+    if b~=s.b then
+        if not s.baseB then s.baseB,s.firstB=now,b end
+        s.intervalB,s.tickB=now-(s.tickB or s.last),now
+    end
     s.a,s.b,s.last=a,b,now
     -- Overlap windows so retiring older points never restarts the warm-up.
     if s.nextAt and now-s.at>=75 then
@@ -499,7 +506,8 @@ function O.update(m,freshMap,widgetIDs)
     end
     if resource then
         local oldA,oldB=currentScores(m)
-        if not a or not b or a<0 or b<0 or a>2000 or b>2000 or (oldA and (a<oldA or b<oldB)) then
+        if (m.joinedLate and a==0 and b==0)
+            or not a or not b or a<0 or b<0 or a>2000 or b>2000 or (oldA and (a<oldA or b<oldB)) then
             a,b=nil,nil
         end
     end
@@ -529,11 +537,18 @@ function O.update(m,freshMap,widgetIDs)
             atH=b==prev.b and right==prev.right and prev.atH or time()}
     elseif scene=="Isles" then sample(m,a,b) end
 end
+local function paceETA(points,first,base,tick,interval,now)
+    if points<=first or tick<=base then return math.huge end
+    -- Count down between score ticks, but stop extrapolating if a tick is late.
+    local age=math.min(now-tick,math.max(0,(interval or 1)-1))
+    return math.max(0,(2000-points)*(tick-base)/(points-first)-age)
+end
 function O.forecast(m,a,b)
     if not a or not b or a>=2000 or b>=2000 then return end
     local scene=O.scene(m.map)
     local left,right,unknown=counts(m)
     local ta,tb,reason,needed
+    if m.joinedLate and a==0 and b==0 then return end
     if scene=="Basin" and not unknown then
         local pending={[A]={},[H]={}}
         for _,node in ipairs(m.nodes) do
@@ -562,12 +577,11 @@ function O.forecast(m,a,b)
         reason="Current bases hold and active captures finish uncontested. Server ticks can shift the result."
     elseif scene=="Isles" and m.sample then
         local s=m.sample
-        if s.stalled or s.last-s.at<25 or (a==s.firstA and b==s.firstB) then return end
-        if (a==s.firstA and left>0) or (b==s.firstB and right>0) then return end
-        local spanA=(s.tickA or s.last)-(s.baseA or s.at)
-        local spanB=(s.tickB or s.last)-(s.baseB or s.at)
-        ta=a>s.firstA and (2000-a)*spanA/(a-s.firstA) or math.huge
-        tb=b>s.firstB and (2000-b)*spanB/(b-s.firstB) or math.huge
+        if s.stalled or s.last-s.at<25 then return end
+        ta=paceETA(a,s.firstA,s.baseA or s.at,s.tickA or s.last,s.intervalA,s.last)
+        tb=paceETA(b,s.firstB,s.baseB or s.at,s.tickB or s.last,s.intervalB,s.last)
+        -- A flat score is evidence of no income only with confirmed zero bases.
+        if (ta==math.huge and (left>0 or unknown)) or (tb==math.huge and (right>0 or unknown)) then return end
         -- Approximate a four-base split assuming equal income per base, without flag deposits.
         local alliance=(m.team or P.team)==1
         local own,other=alliance and a or b,alliance and b or a

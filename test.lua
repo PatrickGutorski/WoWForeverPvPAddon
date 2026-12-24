@@ -2138,6 +2138,49 @@ do
     assert(O.forecast(game,left,right)=="Loss")
     now,left,right=savedTime,savedLeft,savedRight
 end
+-- Late entry: a loading zero and a partial first tick are not scoring history.
+do
+    local savedTime,savedLeft,savedRight=now,left,right
+    local function step(game,a,b)
+        now=now+1
+        left,right=a,b
+        O.update(game)
+        return O.forecast(game,a,b)
+    end
+    local game={map=ab.map,at=now,duration=720,team=1}
+    for _,name in ipairs({"Stables","Blacksmith","Gold Mine"}) do send(game,"ALLIANCE","Alliance controls "..name.."!") end
+    for _,name in ipairs({"Farm","Lumber Mill"}) do send(game,"HORDE","Horde controls "..name.."!") end
+    assert(not step(game,0,0) and game.joinedLate and not game.bars)
+    local result,eta=step(game,1320,1880)
+    assert(result=="Loss" and eta==108)
+    game.team=0
+    assert(step(game,1320,1880)=="Win")
+
+    -- Equal ten-second tick rates. Alliance scores one second after joining,
+    -- Horde ten seconds after joining. Horde reaches 2,000 at second 300.
+    game={map=di.map,at=now,duration=720,team=1}
+    for _,name in ipairs({"Shipwreck Cove","Camp"}) do send(game,"ALLIANCE","Alliance controls "..name.."!") end
+    for _,name in ipairs({"Abandoned Tower","Ruins"}) do send(game,"HORDE","Horde controls "..name.."!") end
+    for i=0,105 do
+        local a=1650+10*math.floor((i+9)/10)
+        local b=1700+10*math.floor(i/10)
+        result,eta=step(game,a,b)
+        if i<25 then assert(not result)
+        else
+            assert(result=="Loss" and eta==300-i,"Offset ticks at "..i)
+            game.team=0
+            assert(O.forecast(game,a,b)=="Win")
+            game.team=1
+        end
+    end
+    game={map=di.map,at=now,duration=720,team=1}
+    for i=0,85 do assert(not step(game,1400+2*i,1500)) end
+    for i=1,30 do result,eta=step(game,1570+2*i,1500+i) end
+    assert(result=="Win" and eta==185)
+    for i=1,21 do result=step(game,1630+2*i,1530) end
+    assert(not result)
+    now,left,right=savedTime,savedLeft,savedRight
+end
 local wg={map="Warsong Gulch"}
 send(wg,"HORDE","The Alliance flag was picked up by Test!")
 assert(wg.nodes[1].state=="Carried")

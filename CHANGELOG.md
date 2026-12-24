@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.111
+
+- Arathi Basin and Darkspear Islands ignore temporary 0–0 scores on late entry. Darkspear measures complete scoring intervals for each faction and pauses predictions when ownership is unknown and a score stops updating.
+- Battleground scores refresh on late entry. Warsong and Darkspear flag bars show the carrier’s faction with a sweeping highlight you can preview in Edit HUD.
+- Drag HUD elements into place, filter reputation by battleground or Exalted standing, and announce match estimates. Every announcement wheel includes a center Cancel option.
+- Match results and duration now appear in the scoreboard. Team composition shows class differences for both factions. The HUD, alerts and Threat Tracker stay below Blizzard windows.
+
 ## 0.3.110
 
 - Battle results now appear inside the crossed-swords badge. Click anywhere on a Recent battles or Match history card to open the scoreboard.
