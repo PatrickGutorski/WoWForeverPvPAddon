@@ -1024,11 +1024,16 @@ local function rate(games,wins)
     return "—"
 end
 
-local function battleRecord(summary,games,wins)
-    if period==5 and games and wins and wins>=0 and wins<=games then
-        return wins,games-wins,rate(games,wins),games
+-- Only All time can use the client's cumulative counters. Keep the
+-- denominator for saved win rates limited to decided matches.
+local function battleRecord(summary,scene)
+    if period==5 then
+        local games,wins=mapTotals(scene)
+        if games and wins and wins>=0 and wins<=games then
+            return wins,games-wins,rate(games,wins),games,true
+        end
     end
-    return summary.w,summary.l,summary.rate,summary.n
+    return summary.w,summary.l,summary.rate,summary.n,false
 end
 
 local mapNames={Frost="Alterac Valley",Pines="Warsong Gulch",Basin="Arathi Basin",Isles="Darkspear Islands"}
@@ -1243,10 +1248,9 @@ local function mapDetail()
     if gear.tab==2 then
         G.matches(a.matches,209)
     else
-        local games,wins=mapTotals(scene)
-        local w,l=battleRecord(a,games,wins)
-        metric(0,211,3,"Battle","Lifetime games",digits(games),"blue")
-        metric(1,211,3,"Ranks","Lifetime win rate",rate(games,wins),"mint")
+        local w,l,winRate,games,lifetime=battleRecord(a,scene)
+        metric(0,211,3,"Battle",lifetime and "Lifetime games" or "Games",digits(games),"blue")
+        metric(1,211,3,"Ranks",lifetime and "Lifetime win rate" or "Win rate",winRate,"mint")
         metric(2,211,3,"Clock","Average queue",clock(a.q>0 and a.wait/a.q),"sub")
         metric(0,287,3,"Honor","Honor / hour",digits(a.hour),"honorGained")
         metric(1,287,3,"Ranks","Rank points / hour",digits(a.rpHour),"mint")
@@ -1602,8 +1606,7 @@ function G.banner(scene,title,note,reserved)
 end
 local function overview()
     local s=A.summary(period,profile)
-    local games,wins=mapTotals("All")
-    local won,lost,winRate,battles=battleRecord(s,games,wins)
+    local won,lost,winRate,battles,lifetime=battleRecord(s,"All")
     local function panel(x,y,w,h,color,layer,alpha)
         c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
     end
@@ -1668,8 +1671,10 @@ local function overview()
         c:hit(x,109,w,64,function() show(target) end,tip)
     end
     summaryStat(0,"History","Wins / losses",won.." / "..lost,"gold",3,"Completed battles • "..winRate.." wins")
-    summaryStat(1,"Battle","Lifetime games",digits(games),"blue",3,"Battlegrounds played from WoW Statistics.")
-    summaryStat(2,"Ranks","Lifetime win rate",rate(games,wins),"mint",2,"Lifetime wins from WoW Statistics.")
+    summaryStat(1,"Battle",lifetime and "Lifetime games" or "Games",digits(battles),"blue",3,
+        lifetime and "Battlegrounds played from WoW Statistics." or "Battles in match history • "..periods[period])
+    summaryStat(2,"Ranks",lifetime and "Lifetime win rate" or "Win rate",winRate,"mint",2,
+        lifetime and "Lifetime wins from WoW Statistics." or "Wins among decided battles • "..periods[period])
     summaryStat(3,"Honor","Honor / hour",digits(s.hour),statColors.honorGained,2,"Scoreboard honor per hour in battle.")
     summaryStat(4,"Ranks","RP / hour",digits(s.rpHour),"mint",2,"Completed battles with known rank gains.")
     summaryStat(5,"Clock","Battles / hour",s.sec>0 and fmt("%.1f",s.timed*3600/s.sec) or "—","blue",2,"Timed battles per hour of play, excluding queues.")
@@ -1679,7 +1684,7 @@ local function overview()
     for i,scene in ipairs(markOrder) do
         local map=names[scene] or mapNames[scene]
         local a=s.byMap[map] or A.empty
-        local played,won=mapTotals(scene)
+        local wins,_,mapRate,played,fromStats=battleRecord(a,scene)
         local _,tier,rep,detail,amount=profileRep(scene)
         local x,w=grid(i-1,4)
         panel(x,212,w,202,"card",-6)
@@ -1688,7 +1693,7 @@ local function overview()
         panel(x,238,w,28,"bg",-3,.50)
         c:label(x+11,238,w-33,28,map,14,"text","LEFT",true)
         c:icon("Right",x+w-21,246,11,"sub")
-        if played and played>0 then
+        if played>0 then
             local col=math.floor((w-12)/3)
             local function stat(j,label,value,tint)
                 local left=x+6+j*col
@@ -1696,10 +1701,10 @@ local function overview()
                 c:label(left,288,col,23,value,15,tint,"CENTER")
             end
             stat(0,"Games",digits(played),"text")
-            stat(1,"Wins",digits(won),"text")
-            stat(2,"Win rate",rate(played,won),"mint")
+            stat(1,"Wins",digits(wins),"text")
+            stat(2,"Win rate",mapRate,"mint")
         else
-            c:label(x,271,w,40,played==0 and "No games played" or "No lifetime stats",12,"sub","CENTER")
+            c:label(x,271,w,40,"No games played",12,"sub","CENTER")
         end
         panel(x+11,315,w-22,1,"track",-3)
         if a.hour or a.rpHour then
@@ -1730,7 +1735,7 @@ local function overview()
             gear={scene=scene,map=map,back=0,detail=true,tab=1}
             offset=0
             P.refresh()
-        end,map.."|nLifetime games and wins • rates for "..periods[period].."|n"..(detail or "Open map statistics"))
+        end,map.."|n"..(fromStats and "Lifetime record • " or "Match history • ")..periods[period].."|n"..(detail or "Open map statistics"))
     end
     header(X,425,W,"Recent battles","History  ›",function() show(3) end)
     if s.n==0 then c:label(X,460,W,35,"No battles in this time range.",13,"sub") end

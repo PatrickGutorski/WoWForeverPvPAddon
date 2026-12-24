@@ -699,10 +699,47 @@ do
                 local hit=f.periodMenu.ui.pools.hits[i]
                 hit.scripts.OnClick(hit,"LeftButton")
             end
-            selectPeriod(1)
-            assert(not onCard("872 / 800"))
-            selectPeriod(5)
-            assert(onCard("872 / 800"))
+            -- Changing periods must refresh the summary and each map card,
+            -- even when the client has a much larger lifetime record.
+            do
+                local saved=P.d.matches
+                local function battle(days,result)
+                    return {map="Warsong Gulch",ended=now-days*86400,result=result,duration=600,honorGained=17,rp=5}
+                end
+                P.d.matches={battle(40,"Win"),battle(10,"Loss"),battle(2,"Win"),battle(0,"Loss")}
+                P.analytics.changed(P.d.matches[4])
+                local function checkPeriod(i,games,wins,rate)
+                    selectPeriod(i)
+                    local values,summary,empty={},{},0
+                    for _,l in ipairs(P.window.ui.pools.text) do
+                        if l.visible and l.y==-137 then summary[#summary+1]=l.text end
+                        if l.visible and l.y==-288 then values[#values+1]=l.text end
+                        if l.visible and l.text=="No games played" then empty=empty+1 end
+                    end
+                    assert(not onCard("1,672") and not onCard("Lifetime win rate") and not onCard("1,200"))
+                    assert(onCard(wins.." / "..(games-wins)) and onCard(games.." battles"))
+                    assert(summary[2]==tostring(games) and summary[3]==rate)
+                    assert(empty==3 and table.concat(values,",")==games..","..wins..","..rate)
+                end
+                checkPeriod(2,1,0,"0%")
+                checkPeriod(3,2,1,"50%")
+                checkPeriod(4,3,1,"33%")
+                checkPeriod(1,1,0,"0%")
+                selectPeriod(5)
+                assert(onCard("872 / 800") and onCard("1,200") and onCard("Lifetime win rate"))
+                checkPeriod(2,1,0,"0%")
+                for _,hit in ipairs(P.window.ui.pools.hits) do
+                    if hit.visible and hit.height==202 and hit.tip:find("Warsong Gulch",1,true) then
+                        hit.action()
+                        break
+                    end
+                end
+                assert(onCard("0W   1L") and onCard("0%") and not onCard("1,200"))
+                P.nav[1].action()
+                P.d.matches=saved
+                P.analytics.changed(saved[#saved])
+                selectPeriod(5)
+            end
             assert(not onCard("+150 rep"))
             P.cfg.showReputation=true
             local bar,repFill=P.UI.bar
