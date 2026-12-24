@@ -16,6 +16,14 @@ branch using a normal fast-forward push (for example, `git push origin HEAD:main
 If `main` advances before the push, fetch and rebase onto it again, verify the
 result, and retry. Never force-push `main`.
 
+After every completed change, update the user's local WoW Forever addon from
+the verified files on the latest pushed `main`. Copy the contents of `ForeverPvP/`
+into `/Applications/World of Warcraft/_forever_/Interface/AddOns/ForeverPvP/`,
+including media and the manifest. Verify the installed files match the source.
+Preserve saved settings, the client's `WTF` folder, and unrelated files. The user
+has authorized routine local addon updates without further confirmation. Report
+any installation or verification failure separately from the Git push status.
+
 Create or publish a GitHub release only when the user explicitly asks for a release
 in chat. Ordinary changes, commits, pushes, and addon version changes do not authorize
 a release. Continue committing and pushing completed work as described above.
