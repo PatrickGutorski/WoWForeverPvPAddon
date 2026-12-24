@@ -337,10 +337,12 @@ local function worldScores(pattern)
     end
     return scores[A],scores[H]
 end
-local function flagPoints(label)
+local function widgetPoints(label,goal)
     if type(label)~="string" then return end
     local text=label:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
-    return tonumber(text:match("%f[%d]([0-3])%s*/%s*3%f[%D]") or text:match("^%s*([0-3])%s*$"))
+    text=text:gsub("(%d),(%d%d%d)","%1%2")
+    local points=tonumber(text:match("(%d+)%s*/%s*"..goal.."%f[%D]") or text:match("^%s*(%d+)%s*$"))
+    if points and points<=goal then return points end
 end
 function O.scores(m,seen)
     local scene=O.scene(m.map)
@@ -360,16 +362,17 @@ function O.scores(m,seen)
             local l,r,limit=read(function() return bar.leftBarValue,bar.rightBarValue,bar.leftBarMax end)
             if l and r and (scene=="Frost" or (not limit or limit==goal) and l<=goal and r<=goal) then scores.left,scores.right=l,r end
         end
-        if scene=="Pines" then
+        if scene=="Pines" or scene=="Isles" then
             local pair=read(w.GetDoubleIconAndTextWidgetVisualizationInfo,wid)
             if pair then
                 local shown,left,right,lt,rt=read(function()
                     return pair.shownState,pair.leftText,pair.rightText,pair.leftTooltip,pair.rightTooltip
                 end)
-                local a,b=flagPoints(left),flagPoints(right)
+                local a,b=widgetPoints(left,goal),widgetPoints(right,goal)
                 if shown==1 and a and b then
                     if faction((lt or ""):lower())==H or faction((rt or ""):lower())==A then a,b=b,a end
-                    return a,b
+                    -- Continue scanning for Darkspear base icons after the scores.
+                    scores.pairA,scores.pairH=a,b
                 end
             end
         end
@@ -378,11 +381,14 @@ function O.scores(m,seen)
             local label,tooltip,shown=read(function() return single.text,single.tooltip,single.shownState end)
             if shown==1 and label then
                 local who=faction((label.." "..(tooltip or "")):lower())
-                local points=scene=="Pines" and flagPoints(label) or label:match(pattern)
+                local points
+                if scene=="Pines" or scene=="Isles" then points=widgetPoints(label,goal)
+                else points=label:match(pattern) end
                 if who and points then scores[who]=tonumber(points) end
             end
         end
     end
+    if scores.pairA and (scene=="Pines" or not scores.left) then return scores.pairA,scores.pairH end
     if scores.left then return scores.left,scores.right end
     if scores[A] and scores[H] then return scores[A],scores[H] end
     return worldScores(pattern)
@@ -446,6 +452,15 @@ function O.update(m,freshMap)
         if a and b and a>=0 and b>=0 and a<=3 and b<=3 then flagTotals(m,a,b)
         else flagTotals(m) end
         return
+    end
+    if scene=="Isles" then
+        local oldA,oldB=currentScores(m)
+        -- Retain the last score across unreadable or stale widget updates.
+        if not a or not b or a<0 or b<0 or a>2000 or b>2000 or (oldA and (a<oldA or b<oldB)) then
+            m.sample=nil
+            if freshMap then O.markers(m,seen) end
+            return
+        end
     end
     if a and b then m.bars=a.." / "..b end
     if freshMap then O.markers(m,seen) end
@@ -1260,6 +1275,8 @@ local function nodeRow(c,m,n,y,icon,flagHome)
         if n.state=="Home" then owner=colors[flagHome]
         elseif n.state=="Carried" then owner=colors[flagHome==A and H or A] end
         tint=owner or "sub"
+    elseif n.state=="Carried" and (n.side==A or n.side==H) then
+        owner=colors[n.side]
     end
     local fill=1
     if unclaimed(m,n) then

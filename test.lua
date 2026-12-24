@@ -309,7 +309,7 @@ do
             assert(buttons["Alliance flag"].rgb=="83bfff" and buttons["Horde flag"].rgb=="ffffff")
         elseif scene=="di" then
             assert(buttons["Shipwreck Cove"].rgb=="ff8995" and buttons.Camp.rgb=="83bfff")
-            assert(buttons.Ruins.rgb=="ffffff" and buttons[P.d.live.nodes[5].name].rgb=="ffffff")
+            assert(buttons.Ruins.rgb=="ffffff" and buttons[P.d.live.nodes[5].name].rgb=="83bfff")
         end
         for x,center in pairs(centers) do
             local aligned=false
@@ -2969,6 +2969,53 @@ do
     simulateMatch("di")
     assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
     assert(share("Click to announce timer in instance chat"):find("Ruins contested"))
+    do
+        local game,manager=P.d.live,C_UIWidgetManager
+        local pair={shownState=1,leftText="995",rightText="|cffffffff1,124 / 2,000|r",
+            leftTooltip="Horde",rightTooltip="Alliance"}
+        C_UIWidgetManager={GetTopCenterWidgetSetID=const(1),
+            GetAllWidgetsBySetID=const({{widgetID=9},{widgetID=10}}),
+            GetDoubleIconAndTextWidgetVisualizationInfo=function(id) if id==9 then return pair end end,
+            GetDoubleStateIconRowVisualizationInfo=function(id)
+                if id==10 then return {shownState=1,leftIcons={{iconState=1,state1Tooltip="Shipwreck Cove"}}} end
+            end}
+        local function refresh()
+            event("UPDATE_UI_WIDGET",{widgetID=9})
+            advance(.21)
+        end
+        refresh()
+        assert(game.bars=="1124 / 995" and shown("1124") and shown("995"))
+        assert(game.nodes[1].state=="Alliance")
+        pair.shownState=0
+        refresh()
+        assert(game.bars=="1124 / 995" and not game.sample)
+        pair.shownState,pair.leftText,pair.rightText=1,"800","900"
+        refresh()
+        assert(game.bars=="1124 / 995")
+        pair.leftText,pair.rightText="1000","1250"
+        refresh()
+        assert(game.bars=="1250 / 1000" and shown("1250") and shown("1000"))
+        C_UIWidgetManager=manager
+        for team=0,1 do
+            game.team=team
+            local function checkFlag(side,action,rgb)
+                send(game,side,"The flag was "..action.."!")
+                P.render()
+                for _,label in ipairs(P.hud.ui.pools.text) do
+                    if label.visible and label.x==36 and label.text=="Center flag" then
+                        assert(label.rgb==rgb)
+                        return
+                    end
+                end
+                error("Missing center flag row")
+            end
+            checkFlag("HORDE","picked up","ff8995")
+            checkFlag("NEUTRAL","dropped","ffffff")
+            checkFlag("ALLIANCE","picked up","83bfff")
+            checkFlag("ALLIANCE","captured","ffffff")
+            checkFlag("NEUTRAL","returned","ffffff")
+        end
+    end
     simulateMatch("wsg")
     local manager=C_UIWidgetManager
     local game=P.d.live
