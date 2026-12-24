@@ -869,6 +869,7 @@ local function makeWheel(toggle,attack)
     menu:SetAttribute("prefix",prefix)
     menu:SetAttribute("_onshow",[[
         self:RegisterAutoHide(0.4)
+        self:AddToAutoHide(self:GetFrameRef("row"))
         local prefix=self:GetAttribute("prefix")
         for i=1,6 do
             self:SetBindingClick(true,i==6 and "C" or ""..i,prefix..i,"LeftButton")
@@ -888,10 +889,22 @@ local function makeSlot()
     glyph:SetSize(19,19)
     glyph:SetPoint("CENTER")
     toggle:RegisterForClicks("LeftButtonUp","RightButtonUp")
-    local glow=toggle:CreateTexture(nil,"HIGHLIGHT")
-    glow:SetAllPoints()
-    glow:SetColorTexture(.5,.8,1,.2)
+    -- Only the action icon opens on hover. The rest of the row shares
+    -- its secure click handler, without triggering wheels as the mouse passes.
+    local row=CreateFrame("Button",nil,toggle,"SecureHandlerBaseTemplate")
+    P.UI.hudLayer(row,3)
+    row:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    row:SetPoint("RIGHT",toggle,"LEFT",0,0)
+    for _,button in ipairs({toggle,row}) do
+        local glow=button:CreateTexture(nil,"HIGHLIGHT")
+        glow:SetPoint("TOPLEFT",row,"TOPLEFT",0,0)
+        glow:SetPoint("BOTTOMRIGHT",toggle,"BOTTOMRIGHT",0,0)
+        glow:SetColorTexture(.5,.8,1,.15)
+    end
     local slot={backing=backing,glyph=glyph,toggle=toggle,defense=makeWheel(toggle,false),attack=makeWheel(toggle,true)}
+    slot.row=row
+    slot.attack.menu:SetFrameRef("row",row)
+    slot.defense.menu:SetFrameRef("row",row)
     slot.hint=toggle:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     slot.hint:SetPoint("TOPLEFT",1,0)
     slot.hint:SetTextColor(1,.82,.5)
@@ -928,13 +941,15 @@ local function makeSlot()
             self:GetFrameRef(attack and "attack" or "defense"):Show()
         end
     ]])
-    toggle:SetAttribute("_onclick",[[
+    local clickWheel=[[
         local attack=self:GetAttribute("enemy")
         if button=="RightButton" then attack=not attack end
         local menu=self:GetFrameRef(attack and "attack" or "defense")
         self:GetFrameRef(attack and "defense" or "attack"):Hide()
         if menu:IsShown() then menu:Hide() else menu:Show() end
-    ]])
+    ]]
+    toggle:SetAttribute("_onclick",clickWheel)
+    SecureHandlerWrapScript(row,"OnClick",toggle,"local self=control; "..clickWheel)
     return slot
 end
 function O.callsActive()
@@ -1131,7 +1146,7 @@ local function routeCall(enemy,outbound,i)
     local verb=i>=4 and "at" or outbound and "out" or "up"
     return carrier.." "..verb.." "..side.." "..routeNames[i]
 end
-local function secureCall(m,node,x,y,w,h,icon)
+local function secureCall(m,node,x,y,w,h,rowLeft)
     if m~=P.d.live or m.ended or not SecureHandlerWrapScript then return end
     local enemy=enemyHeld(m,node)
     if InCombatLockdown() then
@@ -1164,28 +1179,21 @@ local function secureCall(m,node,x,y,w,h,icon)
         s.defense.menu:Hide()
     end
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
-    if not changed and s.active and s.name==node.name and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m then return end
+    if not changed and s.active and s.name==node.name and s.rowLeft==rowLeft and s.x==left+x and s.y==top-y and s.scale==scale and s.match==m then return end
     s.active,s.name,s.x,s.y,s.scale,s.match=true,node.name,left+x,top-y,scale,m
     s.toggle:SetScale(scale)
     s.toggle:ClearAllPoints()
     s.toggle:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",s.x,s.y)
     s.toggle:SetSize(w,h)
+    s.rowLeft=rowLeft
+    s.row:SetSize(x-rowLeft,h)
     local inset=2
     s.backing:ClearAllPoints()
     s.backing:SetPoint("CENTER")
     s.backing:SetSize(w-2*inset,h-2*inset)
     s.glyph:SetSize(14,14)
     s.glyph:ClearAllPoints()
-    s.glyph:SetPoint("CENTER",w>h and 8 or 0,0)
-    if not s.symbol then
-        s.symbol=s.toggle:CreateTexture(nil,"ARTWORK")
-        s.symbol:SetSize(15,15)
-        s.symbol:SetPoint("LEFT",1,0)
-    end
-    if icon then
-        s.symbol:SetTexture("Interface\\AddOns\\ForeverPvP\\Media\\"..icon..".tga")
-        s.symbol:Show()
-    else s.symbol:Hide() end
+    s.glyph:SetPoint("CENTER",0,0)
     local wsg=O.scene(m.map)=="Pines"
     for _,wheel in ipairs({s.defense,s.attack}) do
         local attack=wheel==s.attack
@@ -1250,25 +1258,24 @@ local function unclaimed(m,node)
     if m.joinedLate or (m.bars and m.bars:find("[1-9]")) then return false end
     return m.waiting or m.startsAt or (m.opening and (m.duration or 0)<60)
 end
-local function callButton(c,m,node,x,y,w,icon)
+local function callButton(c,m,node,x,y,w,rowLeft)
     local active=calls[node]
     if active and GetTime()-active.at>=5 then calls[node]=nil; active=nil end
     local missing=active and not active.confirmed and (active.failed or
         (active.attempted and GetTime()-active.attempted>=1.5))
     local color=active and (active.confirmed and "mint" or missing and "red" or "gold") or "sub"
-    local h=icon and 22 or 26
+    local h=w
     local inset=2
     c:card(x+inset,y+inset,w-2*inset,h-2*inset,active and "active" or "raised")
-    if icon then c:icon(icon,x+4,y+4,14,colors[node.state] or "dim") end
-    local left=icon and 18 or 0
     if active then
-        c:label(x+left,y,w-left,h,missing and "!" or active.count or "OK",12,color,"CENTER")
+        c:label(x,y,w,h,missing and "!" or active.count or "OK",12,color,"CENTER")
     else
         local asset,tint=modeIcon(enemyHeld(m,node))
-        c:icon(asset,x+left+(w-left-14)/2,y+(h-14)/2,14,tint)
+        c:icon(asset,x+(w-14)/2,y+(h-14)/2,14,tint)
     end
     if c.readOnly then return end
-    secureCall(m,node,x,y,w,h,icon)
+    secureCall(m,node,x,y,w,h,rowLeft)
+    x,w=rowLeft,x+w-rowLeft
     if O.scene(m.map)=="Pines" then
         local enemy=enemyHeld(m,node)
         c:hit(x,y,w,h,function(btn) deliver(m,{message=routeCall(enemy,btn~="RightButton",1)}) end,
@@ -1331,9 +1338,9 @@ local function makeReportButton()
         RegisterStateDriver(reportLayer,"visibility","[combat] hide; show")
     end
     local b=CreateFrame("Button",nil,reportLayer,"SecureActionButtonTemplate")
-    P.UI.highlight(b)
+    b.reportGlow=P.UI.highlight(b)
     b:RegisterForClicks("LeftButtonDown","LeftButtonUp")
-    P.UI.hudLayer(b,3)
+    P.UI.hudLayer(b,4)
     b:SetAttribute("type1","macro")
     b:SetScript("PreClick",function(self,button)
         if button=="LeftButton" and not InCombatLockdown() then
@@ -1375,8 +1382,10 @@ local function reportHit(c,m,x,y,w,h,build,tip,reportKey)
         b:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",left+x,top-y)
     end
     b:SetSize(w,h)
+    b.reportGlow:ClearAllPoints()
+    b.reportGlow:SetAllPoints(b)
     b:Show()
-    return true
+    return true,b
 end
 local function objectiveHit(c,m,n,x,y,width,tip,height)
     local active=n.ends and n.ends>time() and not m.ended and not m.result
@@ -1396,6 +1405,22 @@ local function objectiveHit(c,m,n,x,y,width,tip,height)
 end
 
 local timerWidth=53
+local function rowBackground(c,x,y,width,index)
+    c:art("Strip",x,y,width,buttonSize,index%2==1 and "card" or "nav",-5):SetTexCoord(.25,.75,.25,.75)
+end
+-- Reserve just the chat bubble for a direct timer report. The countdown,
+-- progress bar and name all open the objective wheel.
+local function rowTimer(c,m,n,x,y,width,right)
+    if not n.ends or n.ends<=time() or m.ended or m.result then return end
+    local bubble=right-timerWidth
+    local show,b=objectiveHit(c,m,n,bubble,y,19,nil,21)
+    if b then
+        b.reportGlow:ClearAllPoints()
+        b.reportGlow:SetPoint("TOPLEFT",b,"TOPLEFT",x-bubble,0)
+        b.reportGlow:SetSize(width,buttonSize)
+    end
+    return show
+end
 local function reportIcon(c,key,x,y)
     local report=reportFeedback[key]
     local checked=report and report.checkedUntil and report.checkedUntil>GetTime()
@@ -1467,7 +1492,10 @@ end
 local function ownerColor(n)
     if n.state==A or n.state==H then return colors[n.state] end
 end
-local function nodeRow(c,m,n,y,icon,flagHome,centerFlag)
+local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
+    local rowLeft=6
+    local width=O.hudWidth-12-rowLeft
+    rowBackground(c,rowLeft,y,width,index)
     local side=n.side or n.state
     local tint=colors[side] or "sub"
     local owner=ownerColor(n)
@@ -1496,17 +1524,14 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag)
     objectiveIcon(c,icon,12,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
     local left,split,right=36,193,O.hudWidth-12-buttonSize-buttonGap
     c:label(left,y,split-left,21,n.name,11,owner or "white")
-    local showChat=objectiveHit(c,m,n,11,y,right-10,status=="" and n.name or n.ends and "Estimated from the announcement. Waiting for confirmation at zero."
-        or n.state=="Contested" and "Assault in progress. Start time unknown."
-        or n.state=="Unknown" and "Waiting for a map update or battleground announcement."
-        or n.name.." • "..status)
+    local showChat=rowTimer(c,m,n,rowLeft,y,width,right)
     if showChat then chatTimer(c,n,right,y,21,status)
     else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
     local isFlag=flagHome or centerFlag
     local atHome=isFlag and n.state=="Home"
     c:bar(left,y+barTop,right-left,barHeight,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
     if isFlag and n.state=="Carried" then c:flagSweep(left,y+barTop,right-left) end
-    callButton(c,m,n,right+buttonGap,y,buttonSize)
+    callButton(c,m,n,right+buttonGap,y,buttonSize,rowLeft)
     return y+rowStep
 end
 function O.avHeader(c,m)
@@ -1516,14 +1541,16 @@ function O.avHeader(c,m)
     reportHit(c,m,10,27,125,19,fortReport,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
-local function avRow(c,m,index,x,y,w)
+local function avRow(c,m,index,x,y,w,stripe)
+    local rowLeft=x-6
+    rowBackground(c,rowLeft,y,w+6,stripe)
     local n=m.nodes[index]
     local destroyed=n.state=="Destroyed"
     local contested=n.state=="Contested"
     local tint=colors[n.side or n.state] or "dim"
     local timer=contested and (n.ends and clock(n.ends-time()) or "…")
     local width=w-buttonSize-buttonGap
-    local showChat=objectiveHit(c,m,n,x,y,width,n.name.." • "..n.state..(n.side and " • "..n.side or ""))
+    local showChat=timer and rowTimer(c,m,n,rowLeft,y,w+6,x+width)
     local nameWidth=width-(showChat and timerWidth+3 or timer and 38 or 0)
     -- Contested bars show the attacker. Only confirmed control colors the name.
     local owner=ownerColor(n)
@@ -1538,11 +1565,11 @@ local function avRow(c,m,index,x,y,w)
     if timer and showChat then chatTimer(c,n,x+width,y,buttonSize,timer)
     elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"timerGold","RIGHT") end
     if contested and n.ends then
-        c:bar(x,y+buttonSize-barHeight,width,barHeight,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
+        c:bar(x,y+barTop,width,barHeight,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
     local bx=x+w-buttonSize
     if destroyed then c:icon("Close",bx+6,y+6,14,"dim")
-    else callButton(c,m,n,bx,y,buttonSize) end
+    else callButton(c,m,n,bx,y,buttonSize,rowLeft) end
 end
 local function valley(c,m,y)
     local own,enemy=valleySides(m)
@@ -1558,11 +1585,11 @@ local function valley(c,m,y)
                 c:icon(symbol("Frost",index),x,top+3,13,"sub")
                 c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",11,"sub")
             end
-            avRow(c,m,index,x,top+22,width)
+            avRow(c,m,index,x,top+22,width,j)
         end
     end
     -- Snowfall belongs to neither home column. Use the same plain row.
-    avRow(c,m,12,12,snowfall,innerWidth)
+    avRow(c,m,12,12,snowfall,innerWidth,8)
     return snowfall+rowStep
 end
 O.announcementWidth=272
@@ -1666,7 +1693,7 @@ function O.draw(c,m,y,scoreOnly)
     for i,n in ipairs(m.nodes) do
         local flagHome=scene=="Pines" and (i==1 and A or i==2 and H)
         local centerFlag=scene=="Isles" and i==5
-        y=nodeRow(c,m,n,y,symbol(scene,i),flagHome,centerFlag)
+        y=nodeRow(c,m,n,y,symbol(scene,i),flagHome,centerFlag,i)
     end
     local bottom=y-rowStep+barTop+barHeight
     if resource then

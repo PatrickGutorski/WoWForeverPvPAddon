@@ -304,13 +304,23 @@ do
                 checked=checked+1
             elseif scene=="av" and h==2 then
                 assert(x==12 or x==194)
-                centers[x+w+6]=11-y
+                centers[x+w+6]=9-y
                 checked=checked+1
             end
             return bar(self,x,y,w,h,...)
         end
         fixture(scene)
         assert(scores==2 and checked>0,scene)
+        local stripes=0
+        for _,tex in ipairs(P.hud.ui.pools.tex) do
+            if tex.visible and tex.height==26 and tex.drawOrder==-5 and (tex.width==350 or tex.width==168) then
+                stripes=stripes+1
+                local line=scene=="av" and stripes<=14 and (stripes-1)%7+1 or stripes
+                if scene=="av" and stripes==15 then line=8 end
+                assert(tex.tint==(line%2==1 and "152238" or "101929"),scene)
+            end
+        end
+        assert(stripes==#P.d.live.nodes,scene)
         local sweeps=P.hud.ui.pools.sweeps
         assert((sweeps and sweeps.used or 0)==(scene=="di" and 1 or 0))
         if scene=="di" then assert(sweeps[1].height==2) end
@@ -326,7 +336,7 @@ do
         for x,center in pairs(centers) do
             local aligned=false
             for _,hit in ipairs(P.hud.ui.pools.hits) do
-                if hit.visible and hit.x==x and hit.height==26 and hit.y-13==center then aligned=true end
+                if hit.visible and hit.x+hit.width==x+26 and hit.width>=168 and hit.height==26 and hit.y-13==center then aligned=true end
             end
             assert(aligned,"Announcement button must center on the entire objective row")
         end
@@ -2959,7 +2969,7 @@ do
     end
     local function timerHit()
         for _,h in ipairs(reports) do
-            if h.visible and h.tip=="Click to announce timer in instance chat" then return h end
+            if h.visible and h.width==19 and h.tip=="Click to announce timer in instance chat" then return h end
         end
     end
     assert(#messages==0)
@@ -2972,6 +2982,8 @@ do
     event("PLAYER_REGEN_ENABLED")
     local h=assert(timerHit())
     assert(h.type1=="macro" and h.macrotext1:find("^/i Lumber Mill contested"))
+    assert(h.width==19 and h.height==21 and h.reportGlow.width==350 and h.reportGlow.height==26)
+    assert(h:GetFrameLevel()>launchers[3].defense.row:GetFrameLevel())
     local node=P.d.live.nodes[3]
     local ends=node.ends
     node.ends=time()+17
@@ -3050,6 +3062,7 @@ do
     local bindings={}
     local function prepare(menu)
         function menu:RegisterAutoHide(delay) self.delay=delay end
+        function menu:AddToAutoHide(row) assert(row==self.row and row.width==324) end
         function menu:UnregisterAutoHide() self.delay=nil end
         function menu:ClearBindings() bindings={} end
         function menu:SetBindingClick(priority,key,name,button)
@@ -3062,6 +3075,13 @@ do
     prepare(choices[1].menu)
     prepare(choices[8].menu)
     local first,second=launchers[1],launchers[2]
+    local body=first.defense.row
+    assert(body==first.attack.row and body.width+first.width==350 and body.height==26)
+    assert(not body.scripts.OnEnter)
+    body.scripts.OnClick("LeftButton")
+    assert(bindings.C==choices[6].name)
+    choices[7].scripts.OnClick("LeftButton")
+    assert(not next(bindings))
     for _,launcher in ipairs({first,second}) do
         function launcher:IsVisible() return self.visible end
         function launcher:IsMouseOver() return true end
@@ -3110,6 +3130,10 @@ do
     choices[7].scripts.OnClick("LeftButton")
     assert(not choices[7].menu.visible and P.metrics.chatAttempts==attempts)
     first.scripts.OnEnter(first,false)
+    assert(not next(bindings))
+    body.scripts.OnClick("RightButton")
+    assert(bindings.C==choices[13].name)
+    choices[14].scripts.OnClick("LeftButton")
     assert(not next(bindings))
     locked=false
 end
@@ -3216,6 +3240,19 @@ assert(not launchers[1].visible)
 for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
     simulateMatch(pair[1])
     local other=P.d.live
+    local actionable=0
+    for _,node in ipairs(other.nodes) do
+        if node.state~="Destroyed" then actionable=actionable+1 end
+    end
+    for i,launcher in ipairs(launchers) do
+        assert(launcher:IsShown()==(i<=actionable))
+        if launcher.visible then
+            local row=launcher.defense.row
+            local full=pair[1]~="av" or i==actionable
+            assert(row.width+launcher.width==(full and 350 or 168),pair[1].." row "..i)
+            assert(row.height==26 and row.strata=="LOW")
+        end
+    end
     for i=7,#choices,7 do
         local cancel=choices[i]
         assert(cancel.x==0 and cancel.y==0 and cancel.caption.text=="Cancel")

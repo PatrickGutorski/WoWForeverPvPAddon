@@ -163,6 +163,7 @@ function UI.highlight(b)
     b:SetScript("OnEnter",enter)
     b:SetScript("OnLeave",fade)
     b:SetScript("OnHide",fade)
+    return t
 end
 local function hotspot(f)
     local b=CreateFrame("Button",nil,f)
