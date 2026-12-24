@@ -106,7 +106,7 @@ After a match, the scoreboard shows the result and duration below the rewards. E
 
 Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Long names can shrink to fit beside the timer.
 
-In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name. Both battlegrounds keep the last valid score and pause estimates when score updates are missing or move backward.
+In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name. Both battlegrounds keep the last valid score and pause estimates when score updates are missing or move backward. In Warsong Gulch and Darkspear Islands, a white highlight sweeps across the flag bar while a player carries the flag.
 
 **Settings → Battle Alerts → Ping sounds** lets you enable a short ping for player calls, game objective updates or both. Both switches default to off. Adjust **Ping volume** in 25% steps and select **Play ping** to check the sound. Pings use the Sound Effects channel.
 

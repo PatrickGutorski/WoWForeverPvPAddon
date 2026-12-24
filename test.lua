@@ -12,6 +12,7 @@ function widget:CreateTexture()
     return t
 end
 widget.CreateFontString=widget.CreateTexture
+function CreateColor(r,g,b,a) return {r,g,b,a} end
 function widget:SetScript(k,v) self.scripts[k]=v; if k=="OnEvent" and not _G.event then _G.event=function(...) v(self,...) end end end
 local buttons={}
 function widget:SetText(t) self.text=t; buttons[t]=self end
@@ -2972,6 +2973,11 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                         if label.visible and label.x==36 and label.text==flag then row=label end
                     end
                     assert(row and row.rgb==home,flag.." "..action)
+                    local sweeps=P.hud.ui.pools.sweeps
+                    assert(sweeps.used==(action=="picked up" and 1 or 0))
+                    if action=="picked up" then
+                        assert(sweeps[1]:IsShown() and sweeps[1].y==row.y-22)
+                    else assert(not sweeps[1]:IsShown()) end
                     for _,t in ipairs(P.hud.ui.pools.tex) do
                         if t.visible and t.x<12 and math.abs(t.y-row.y)<1 and t.texturePath:find("Season.tga",1,true) then icon=t end
                         if t.visible and t.x==36 and t.y==row.y-22 and t.drawOrder==-1 then bar=t end
@@ -2982,6 +2988,23 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                     assert(launchers[i].enemy==(i==2-faction))
                 end
             end
+            send(other,"HORDE","The Alliance flag was picked up!")
+            send(other,"ALLIANCE","The Horde flag was picked up!")
+            P.render()
+            local sweeps=P.hud.ui.pools.sweeps
+            assert(sweeps.used==2 and sweeps[1].y~=sweeps[2].y)
+            local glow=sweeps[1]
+            local start=glow.x
+            glow.scripts.OnUpdate(glow,.5)
+            local moved=glow.x
+            assert(moved>start and moved+glow.width<=324 and glow.alpha>0)
+            P.render()
+            assert(sweeps[1]==glow and glow.x==moved)
+            glow.scripts.OnUpdate(glow,1.5)
+            assert(glow.x==start)
+            send(other,"NEUTRAL","The flags are now placed at their bases.")
+            P.render()
+            assert(not glow:IsShown() and not sweeps[2]:IsShown())
             local macros={}
             for _,button in ipairs(choices) do
                 if button.macrotext1 then macros[button.macrotext1]=true end
@@ -3091,6 +3114,9 @@ do
                 for _,label in ipairs(P.hud.ui.pools.text) do
                     if label.visible and label.x==36 and label.text=="Center flag" then
                         assert(label.rgb==rgb)
+                        local sweeps=P.hud.ui.pools.sweeps
+                        assert(sweeps.used==(action=="picked up" and 1 or 0))
+                        assert(sweeps[1]:IsShown()==(action=="picked up"))
                         if action=="returned" or action=="picked up" then
                             local bar
                             for _,t in ipairs(P.hud.ui.pools.tex) do

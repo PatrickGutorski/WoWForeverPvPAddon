@@ -96,6 +96,34 @@ function UI:bar(x,y,w,h,fraction,color,trackAlpha,fillAlpha)
     self:art("Strip",x,y,w,h,"track",-2,trackAlpha)
     if fraction and fraction>0 then self:art("Strip",x,y,math.max(2,w*math.min(fraction,1)),h,color or "mint",-1,fillAlpha) end
 end
+-- Animate only the highlight. Canvas refreshes reuse it without restarting the sweep.
+local function moveSweep(f,elapsed)
+    f.phase=(f.phase+elapsed/2)%1
+    f:SetPoint("TOPLEFT",f.barX+f.travel*f.phase,-f.barY)
+    f:SetAlpha(.7*math.min(1,f.phase*8,(1-f.phase)*8))
+end
+local function makeSweep(parent)
+    local f=CreateFrame("Frame",nil,parent)
+    f:EnableMouse(false)
+    local clear,bright=CreateColor(1,1,1,0),CreateColor(1,1,1,1)
+    for i=1,2 do
+        local t=f:CreateTexture(nil,"ARTWORK")
+        t:SetColorTexture(1,1,1,1)
+        t:SetPoint(i==1 and "LEFT" or "RIGHT")
+        t:SetSize(28,2)
+        t:SetGradient("HORIZONTAL",i==1 and clear or bright,i==1 and bright or clear)
+    end
+    f:SetSize(56,2)
+    f.phase=0
+    f:SetScript("OnUpdate",moveSweep)
+    return f
+end
+function UI:flagSweep(x,y,width)
+    local f=nextRegion(self,"sweeps",makeSweep)
+    f.barX,f.barY,f.travel=x,y,width-56
+    moveSweep(f,0)
+    f:Show()
+end
 local function text(f) return f:CreateFontString(nil,"OVERLAY","GameFontHighlight") end
 function UI:label(x,y,w,h,value,size,color,align,shadow)
     local l=nextRegion(self,"text",text)

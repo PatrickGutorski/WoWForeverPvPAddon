@@ -1325,6 +1325,7 @@ local function nodeRow(c,m,n,y,icon,flagHome)
     else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
     local atHome=n.state=="Home"
     c:bar(left,y+barTop,right-left,2,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
+    if n.state=="Carried" then c:flagSweep(left,y+barTop,right-left) end
     callButton(c,m,n,right+buttonGap,y,buttonSize)
     return y+rowStep
 end
