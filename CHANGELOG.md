@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.117
+
+- Adjust each HUD panel’s width separately from scale. HUDs now use consistent text sizes and spacing.
+- Right-click an enemy in Threat Tracker to manage Kill on Sight. Dashboard rows have a compact reason dropdown, a remove button and more room for fight results.
+- Battle Alerts includes your own announcements and recognizes more group callouts. Use `/fpvp testalert` to test it. Hovering to open announcement rings is now optional and off by default.
+- Darkspear Islands keeps forecasts through bonus scores and brief score interruptions. Callouts use Ship and Tower. Both Darkspear Islands and Warsong Gulch show estimated flag respawn timers.
+- Epic PvP upgrade costs now exclude owned rare pieces and seals. Green checks identify the items you already have.
+
 ## 0.3.116
 
 - Threat Tracker recovers visible nameplates after reload and shows temporary battleground rows when WoW hides enemy IDs. Use `/fpvp threats` to see why units were skipped.
