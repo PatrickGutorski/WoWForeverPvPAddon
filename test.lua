@@ -3082,11 +3082,34 @@ do
         end
         error("Missing "..tip)
     end
+    local function estimateIcon(asset)
+        for _,tex in ipairs(P.hud.ui.pools.tex) do
+            if tex.visible and tex.x>330 and tex.y<buttons.Estimate.y and tex.y>buttons.Estimate.y-23
+                and tex.texturePath:find(asset..".tga",1,true) then return true end
+        end
+    end
+    local function confirmEstimate(message)
+        assert(estimateIcon("Chat"))
+        O.echo(P.d.live,message,"Other")
+        P.render()
+        assert(estimateIcon("Chat"))
+        event("CHAT_MSG_INSTANCE_CHAT",message,"Player",nil,nil,nil,nil,nil,nil,nil,nil,123,"ID")
+        advance(.25)
+        assert(estimateIcon("Check"))
+        advance(2)
+        P.render()
+        assert(estimateIcon("Chat"))
+    end
+    local estimateTip="Click to announce estimate in instance chat"
     simulateMatch("ab")
-    assert(share("Announce|nCurrent bases")=="Estimated 07:36 left (Win). We need 3 bases to win.")
-    assert(share("Announce|nMinimum"):find("3 bases"))
+    local message=share(estimateTip)
+    assert(message=="Estimated 07:36 left (Win). We need 3 bases to win.")
+    confirmEstimate(message)
+    confirmEstimate(share("Announce|nMinimum"))
     simulateMatch("di")
-    assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
+    message=share(estimateTip)
+    assert(message:find("Aim for about 2 bases"))
+    confirmEstimate(message)
     assert(share("Click to announce timer in instance chat"):find("Ruins contested"))
     for _,code in ipairs({"ab","di"}) do
         simulateMatch(code)
@@ -3112,6 +3135,7 @@ do
         pair.shownState=0
         refresh()
         assert(game.bars=="1124 / 995" and not O.forecast(game,1124,995))
+        assert(not estimateIcon("Chat") and not estimateIcon("Check"))
         pair.shownState,pair.leftText,pair.rightText=1,"1000","900"
         refresh()
         assert(game.bars=="1124 / 995")

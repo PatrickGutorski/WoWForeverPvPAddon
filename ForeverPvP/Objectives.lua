@@ -569,20 +569,24 @@ local function symbol(scene,index)
     return symbols[scene][index]
 end
 
--- Volatile state only. Key by the objective itself, never a recycled button.
+-- Key confirmations by objective for timers and by match for estimates.
 local calls=setmetatable({},{__mode="k"})
-local timerReports=setmetatable({},{__mode="k"})
+local reportFeedback=setmetatable({},{__mode="k"})
+local function confirmReport(key,text)
+    local report=reportFeedback[key]
+    if report and report.message==text and GetTime()-report.at<5 then
+        report.message=nil
+        report.checkedUntil=GetTime()+2
+        return true
+    end
+end
 -- Only mark a call confirmed when the client's own instance message arrives.
 -- Never resend automatically on a missing echo (it can be filtered).
 function O.echo(m,text,guid)
     if not text or not guid or guid~=P.guid then return end
+    if confirmReport(m,text) then return true end
     for _,node in ipairs(m.nodes or {}) do
-        local timer=timerReports[node]
-        if timer and timer.message==text and GetTime()-timer.at<5 then
-            timer.message=nil
-            timer.checkedUntil=GetTime()+2
-            return true
-        end
+        if confirmReport(node,text) then return true end
         local pending=calls[node]
         if pending and pending.message==text and not pending.confirmed then
             pending.confirmed=true
@@ -772,7 +776,7 @@ function O.endCalls()
         local b=reportButtons[i]
         if b.buildReport then
             b:Hide()
-            b.buildReport,b.tip,b.timerNode,b.tipAnchor=nil,nil,nil,nil
+            b.buildReport,b.tip,b.reportKey,b.tipAnchor=nil,nil,nil,nil
             b:SetAttribute("macrotext1",nil)
         end
     end
@@ -1164,14 +1168,14 @@ local function makeReportButton()
         if button=="LeftButton" and not InCombatLockdown() then
             updateReport(self)
             local macro=self:GetAttribute("macrotext1")
-            if self.timerNode and macro then
-                timerReports[self.timerNode]={message=macro:sub(4),at=GetTime()}
+            if self.reportKey and macro then
+                reportFeedback[self.reportKey]={message=macro:sub(4),at=GetTime()}
             end
         end
     end)
     return b
 end
-local function reportHit(c,m,x,y,w,h,build,tip,timerNode)
+local function reportHit(c,m,x,y,w,h,build,tip,reportKey)
     if c.readOnly then return end
     if not build then return c:hit(x,y,w,h,nil,tip) end
     local function current()
@@ -1189,8 +1193,8 @@ local function reportHit(c,m,x,y,w,h,build,tip,timerNode)
     reportCount=reportCount+1
     local b=reportButtons[reportCount] or makeReportButton()
     reportButtons[reportCount]=b
-    b.buildReport,b.tip,b.timerNode=current,tip,timerNode
-    b.tipAnchor=timerNode and "ANCHOR_TOP" or nil
+    b.buildReport,b.tip,b.reportKey=current,tip,reportKey
+    b.tipAnchor=reportKey and "ANCHOR_TOP" or nil
     updateReport(b)
     local scale=hud:GetEffectiveScale()/UIParent:GetEffectiveScale()
     if b.reportX~=left+x or b.reportY~=top-y or b.reportScale~=scale then
@@ -1221,11 +1225,14 @@ local function objectiveHit(c,m,n,x,y,width,tip,height)
 end
 
 local timerWidth=53
+local function reportIcon(c,key,x,y)
+    local report=reportFeedback[key]
+    local checked=report and report.checkedUntil and report.checkedUntil>GetTime()
+    c:icon(checked and "Check" or "Chat",x,y,13,checked and "mint" or "timerGold")
+end
 local function chatTimer(c,n,right,y,height,text)
     local x,top=right-timerWidth,y+math.floor((height-19)/2)
-    local report=timerReports[n]
-    local checked=report and report.checkedUntil and report.checkedUntil>GetTime()
-    c:icon(checked and "Check" or "Chat",x+4,top+3,13,checked and "mint" or "timerGold")
+    reportIcon(c,n,x+4,top+3)
     c:label(x+18,top,timerWidth-18,19,text,11,"timerGold","RIGHT")
 end
 local function fortReport(m)
@@ -1499,9 +1506,11 @@ function O.draw(c,m,y,scoreOnly)
         c:card(12,y+3,innerWidth,23,"raised")
         c:icon("Clock",18,y+7,15,tint)
         c:label(40,y+3,80,23,"Estimate",12,"sub")
-        c:label(125,y+3,223,23,text,13,tint,"RIGHT")
+        local canReport=result and not m.ended and not m.result
+        c:label(125,y+3,canReport and 202 or 223,23,text,13,tint,"RIGHT")
+        if canReport then reportIcon(c,m,335,y+8) end
         local share
-        if result and not c.readOnly then
+        if canReport and not c.readOnly then
             share=function()
                 local outcome,eta,_,target=O.forecast(m,currentScores(m))
                 if not outcome then return end
@@ -1513,7 +1522,9 @@ function O.draw(c,m,y,scoreOnly)
                 return message
             end
         end
-        reportHit(c,m,12,y+3,innerWidth,23,share,share and "Announce|n"..reason or reason or "A forecast needs both scores and enough information about the battle.")
+        local tip=share and "Click to announce estimate in instance chat|n"..reason
+            or reason or "A forecast needs both scores and enough information about the battle."
+        reportHit(c,m,12,y+3,innerWidth,23,share,tip,m)
         bottom=y+3+23
         y=y+28
         if needed then
@@ -1522,7 +1533,7 @@ function O.draw(c,m,y,scoreOnly)
             c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
             local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
                 or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
-            reportHit(c,m,12,y,innerWidth,22,share,"Announce|n"..tip)
+            reportHit(c,m,12,y,innerWidth,22,share,"Announce|n"..tip,m)
             bottom=y+(22+12)/2
             y=y+24
         end
