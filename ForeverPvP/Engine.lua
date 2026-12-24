@@ -8,7 +8,7 @@ local function logMinute()
     P.d.performance=log
     if #log>=60 then table.remove(log,1) end
     metrics={at=now,summaries=0,pages=0,events=0,widgets=0,pois=0,scores=0,batches=0,scans=0,rosters=0,
-        renders=0,requests=0,restricted=0,chatFailures=0,chatAttempts=0,chatEchoes=0}
+        renders=0,requests=0,restricted=0,chatFailures=0,chatAttempts=0,chatEchoes=0,chatReadable=0,chatHidden=0,chatMatched=0}
     log[#log+1]=metrics
     P.metrics=metrics
 end
@@ -617,7 +617,14 @@ local reported={}
 if type(f.RegisterUnitEvent)=="function" then
     pcall(f.RegisterUnitEvent,f,"UNIT_SPELLCAST_SENT","player")
 end
-for _,event in ipairs({"ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN","MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","CHAT_MSG_INSTANCE_CHAT","CHAT_MSG_INSTANCE_CHAT_LEADER","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
+local groupChat={}
+for _,channel in ipairs({"INSTANCE_CHAT","INSTANCE_CHAT_LEADER","RAID","RAID_LEADER","RAID_WARNING",
+    "PARTY","PARTY_LEADER","BATTLEGROUND","BATTLEGROUND_LEADER"}) do
+    local event="CHAT_MSG_"..channel
+    if pcall(f.RegisterEvent,f,event) then groupChat[event]=true
+    elseif not channel:find("^BATTLEGROUND") then table.insert(P.unavailable,event) end
+end
+for _,event in ipairs({"ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN","MERCHANT_SHOW","MERCHANT_UPDATE","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING","GLOBAL_MOUSE_DOWN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_ENTERING_WORLD","ITEM_DATA_LOAD_RESULT","AREA_POIS_UPDATED","UPDATE_UI_WIDGET","START_TIMER","PVP_MATCH_COMPLETE","PVP_MATCH_ACTIVE",
     "UPDATE_BATTLEFIELD_SCORE","PLAYER_DEAD","CURRENCY_DISPLAY_UPDATE","UPDATE_BATTLEFIELD_STATUS",
     "CHAT_MSG_MONSTER_YELL","CHAT_MSG_RAID_BOSS_EMOTE","CHAT_MSG_BG_SYSTEM_ALLIANCE","CHAT_MSG_BG_SYSTEM_HORDE","CHAT_MSG_BG_SYSTEM_NEUTRAL",
     "DUEL_INBOUNDS","DUEL_FINISHED","CHAT_MSG_SYSTEM","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do
@@ -738,6 +745,11 @@ local function schedule(m,key,id)
     end
     if first then C_Timer.After(.2,flush) end
 end
+function P.previewCall(m,text)
+    if m and m==P.d.live and not m.ended and P.objectives.report(m,text,nil,nil,"preview") then
+        schedule(m,"chat")
+    end
+end
 f:SetScript("OnEvent",function(_,event,a,b,...)
     if event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
         if clean(a)=="ForeverPvP" then
@@ -763,11 +775,17 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
         end
         return
     end
-    if event=="CHAT_MSG_INSTANCE_CHAT" or event=="CHAT_MSG_INSTANCE_CHAT_LEADER" then
+    if groupChat[event] then
         if m then
             local text,guid=clean(a),clean(select(10,...))
+            if type(text)~="string" then metrics.chatHidden=metrics.chatHidden+1; return end
+            metrics.chatReadable=metrics.chatReadable+1
+            local sender=clean(b)
+            local own=guid and guid==P.guid or (not guid or guid=="") and sender and (sender==P.key or sender==UnitName("player"))
             local confirmed=P.objectives.echo(m,text,guid)
-            if P.objectives.report(m,text,clean(b)) or confirmed then schedule(m,"chat") end
+            local matched=P.objectives.report(m,text,sender,nil,own and "echo")
+            if matched then metrics.chatMatched=metrics.chatMatched+1 end
+            if matched or confirmed then schedule(m,"chat") end
         end
     elseif event=="START_TIMER" then
         local seconds=clean(b)

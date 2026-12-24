@@ -3102,9 +3102,18 @@ do
     GetTime=function() return arrival+5 end; P.render()
     GetTime=oldTime
     assert(panel.ui.pools.text.used==2 and panel.ui.pools.text[2].text=="0")
+    cmd("testalert")
+    assert(labels[2].text=="1" and labels[3].text=="You" and labels[5].text=="3 Incoming")
     P.d.live.result="Win"; P.render()
     assert(not panel:IsShown())
     P.d.live=nil
+    GetTime=function() return arrival+10 end
+    cmd("testalert")
+    assert(panel:IsShown() and labels[3].text=="You" and labels[5].text=="3 Incoming")
+    GetTime=function() return arrival+15 end
+    P.render()
+    assert(not panel:IsShown() and not P.d.live)
+    GetTime=oldTime
     cmd("edit")
     L.state="Waiting"
     L.refresh()
@@ -3478,9 +3487,32 @@ end
 assert(choices[59].macrotext1=="/i Farm - 3 incoming" and choices[59].type1=="macro")
 assert(choices[62].macrotext1=="/i Farm clear")
 assert(choices[61].macrotext1=="/i Farm - 5+ incoming")
+advance(6)
+cmd("testalert")
+assert(shown("You") and shown("3 Incoming") and #messages==0 and announcementCount()==1)
+advance(6)
 choices[59].scripts.PostClick(nil,"LeftButton",false)
+advance(.21)
+assert(shown("You") and shown("3 Incoming") and announcementCount()==1)
 event("CHAT_MSG_INSTANCE_CHAT_LEADER","Farm - 3 incoming","Player",nil,nil,nil,nil,nil,nil,nil,nil,123,"ID")
-assert(P.metrics.chatEchoes==1)
+advance(.21)
+assert(P.metrics.chatEchoes==1 and shown("You") and announcementCount()==1)
+do
+    local confirmed=false
+    for _,h in ipairs(P.hud.ui.pools.hits) do
+        if h.visible and h.tip=="You (confirmed in chat)|nFarm - 3 incoming" then confirmed=true end
+    end
+    assert(confirmed)
+    event("CHAT_MSG_RAID","Farm - 3 incoming","Scout")
+    event("CHAT_MSG_PARTY_LEADER","inc LM 4","Scout")
+    event("CHAT_MSG_RAID_WARNING","5 BS incoming","Scout")
+    advance(.21)
+    assert(announcementCount()==4 and shown("4 Incoming") and shown("5 Incoming"))
+    local hidden=P.metrics.chatHidden
+    event("CHAT_MSG_INSTANCE_CHAT",secret,secret)
+    assert(P.metrics.chatHidden==hidden+1)
+    advance(6)
+end
 assert(launchers[5].enemy and not launchers[1].enemy)
 local function modeAsset(i)
     return launchers[i].textures[2].texture:match("(%w+)%.tga$")
@@ -3728,6 +3760,7 @@ do
     local message=share(estimateTip)
     assert(message=="Estimated 07:36 left (Win). We need 3 bases to win.")
     confirmEstimate(message)
+    assert(shown("You") and shown("Estimate • Win 07:36") and announcementCount()==1)
     confirmEstimate(share("Announce|nMinimum"))
     P.view=4
     P.render()
@@ -3853,6 +3886,8 @@ do
     assert(shown("Icewing") and not shown("Click an objective timer to announce it in chat"))
     assert(share("Announce|nAlliance"):find("Fortifications remaining"))
     assert(share("Click to announce timer in instance chat"):find("contested"))
+    advance(.21)
+    assert(shown("You") and announcementCount()==2)
     local names={"DB North","DB South","Icewing","Stonehearth","Iceblood","Tower Point","East Frostwolf","West Frostwolf",
         "Aid Station","Stormpike","Stonehearth","Snowfall Graveyard","Iceblood","Frostwolf","Relief Hut"}
     for _,node in ipairs(P.d.live.nodes) do

@@ -1033,6 +1033,10 @@ local function activeReports(m,now)
     end
     return list
 end
+function O.hasReports(m)
+    local list=activeReports(m,GetTime and GetTime() or time())
+    return list and #list>0
+end
 -- Match whole calls only. A source in "(from Lumber Mill)" is never the target.
 local reportNames={}
 for scene,names in pairs(maps) do
@@ -1127,24 +1131,59 @@ function O.message(m,event,text,summary)
     if not duplicate then P.ping(m,"gamePing") end
     return true
 end
-function O.report(m,text,_,sampleAge)
+function O.report(m,text,sender,sampleAge,source)
     if (not announcementsEnabled(m) and not P.cfg.playerPing) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
     if not names then return end
+    if source=="echo" then
+        for _,row in ipairs(activeReports(m,GetTime()) or {}) do
+            if row.pending==text then
+                row.pending=nil
+                row.tip="You (confirmed in chat)|n"..text
+                return true
+            end
+        end
+    end
     local s=reportText(text)
     local function record(node,tag,tint)
-        if not sampleAge then P.ping(m,"playerPing") end
-        addReport(m,{name=node.name,tag=tag,tint=tint or "gold",tip=text},sampleAge)
+        if not sampleAge and not source then P.ping(m,"playerPing") end
+        local preview=source=="preview"
+        local author=preview and "You (local preview)" or source=="echo" and "You (confirmed in chat)"
+            or source=="test" and "You (local test only)" or sender
+        local tip=author and author.."|n"..text or text
+        addReport(m,{name=node and node.name,tag=tag,tint=tint or "gold",tip=tip,
+            pending=preview and text or nil,own=source~=nil},sampleAge)
         return true
     end
+    -- Match the score, estimate and timer macros as well as wheel messages.
+    local eta,outcome=text:match("^Estimated (%d+:%d%d) left %(([%a ]+)%)%.")
+    if eta and (outcome=="Win" or outcome=="Loss" or outcome=="Too close") then
+        return record(nil,"Estimate • "..outcome.." "..eta,"mint")
+    end
+    local a,b=text:match("^Alliance (%d) %- Horde (%d)%. We need ")
+    if a and scene=="Pines" then return record(nil,"Alliance "..a.." • Horde "..b,"blue") end
+    local bunkers,towers=s:match("^fortifications remaining alliance (%d%+?) bunkers horde (%d%+?) towers$")
+    if bunkers and scene=="Frost" then return record(nil,bunkers.." bunkers • "..towers.." towers","blue") end
     if scene=="Pines" then
         local node,tag=flagReport(m,s)
         if node then return record(node,tag) end
     end
     for _,node in ipairs(m.nodes) do
+        local detail=text:match("^"..node.name.." (.+)$")
+        if detail then
+            local timer=detail:match(" (%d+:%d%d) remaining$")
+            if timer and (detail:find("^contested ") or detail:find("^dropped ") or detail:find("^resetting ")) then
+                return record(node,timer)
+            end
+            local reset=detail:match("^%- Respawn (%d+–%d+s) %(estimated%)$")
+            if reset then return record(node,reset) end
+        end
         for _,token in ipairs(names[node.name] or {}) do
             local rest=s:match("^"..token.." (.+)$") or s:match("^(.+) "..token.."$")
+            local count=s:match("^inc "..token.." (%d%d?%+?)$") or s:match("^incoming "..token.." (%d%d?%+?)$")
+                or s:match("^(%d%d?%+?) "..token.." inc$") or s:match("^(%d%d?%+?) "..token.." incoming$")
+            if count then rest=count.." inc" end
             local defenders=s:match("^attack "..token.." (%d%d?%+? defenders?)$")
             if defenders then rest="attack "..defenders end
             if rest then
@@ -1261,6 +1300,7 @@ local function secureCall(m,node,x,y,w,h,rowLeft)
                 if down or button~="LeftButton" then return end
                 if P.d.live~=m then return end
                 P.metrics.chatAttempts=P.metrics.chatAttempts+1
+                P.previewCall(m,text)
                 calls[node]={message=text,at=GetTime(),attempted=GetTime(),count=not wsg and i<6 and i or nil}
             end)
             choice:SetAttribute("type1","macro")
@@ -1389,10 +1429,11 @@ local function makeReportButton()
     b:RegisterForClicks("LeftButtonDown","LeftButtonUp")
     P.UI.hudLayer(b,4)
     b:SetAttribute("type1","macro")
-    b:SetScript("PreClick",function(self,button)
+    b:SetScript("PreClick",function(self,button,down)
         if button=="LeftButton" and not InCombatLockdown() then
             updateReport(self)
             local macro=self:GetAttribute("macrotext1")
+            if macro and not down then P.previewCall(P.d.live,macro:sub(4)) end
             if self.reportKey and macro then
                 reportFeedback[self.reportKey]={message=macro:sub(4),at=GetTime()}
             end
@@ -1701,11 +1742,16 @@ function O.drawAnnouncements(c,m,y,compact)
         local r=list[i]
         local remaining=r.expires-now
         c:rowIndicator(inset,y,24,r.tint)
+        local start=textX
+        if r.own then
+            c:label(start,y,26,24,"You",10,"mint")
+            start=start+27
+        end
         if not r.name or r.tag:match("^E?FC ") then
-            announcementText(c,textX,y,messageEnd-textX-4,r)
+            announcementText(c,start,y,messageEnd-start-4,r)
         else
-            local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
-            c:label(textX,y,messageX-textX-6,24,name,12,"white")
+            local name=(r.own or #r.name>(compact and 12 or 17)) and shortNames[r.name] or r.name
+            c:label(start,y,messageX-start-6,24,name,12,"white")
             announcementText(c,messageX,y,messageEnd-messageX-4,r)
         end
         if not compact then c:bar(width-80,y+11,30,2,remaining/lifetime,r.tint) end

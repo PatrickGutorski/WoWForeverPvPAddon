@@ -615,19 +615,21 @@ local function drawCalls(ui,m)
     end
     return height
 end
+local alertSample={map="Arathi Basin",team=1}
 local function detachedAnnouncements()
     local f=P.announcementPanel
     local m=P.d.live
     -- Outside a match there are no objective rows to host inline calls.
-    local outside=not m and L.area()~="pvp"
+    local testing=not m and O.hasReports(alertSample)
+    local outside=not m and (testing or L.area()~="pvp")
     local separate=P.cfg.separateAnnouncements or outside or P.cfg.hidden or not L.visible(1)
-    if P.uiHidden or not L.visible(2) or not separate or (not m and not outside) or (m and m.result) then
+    if P.uiHidden or (not testing and not L.visible(2)) or not separate or (not m and not outside) or (m and m.result) then
         f:Hide()
         return
     end
     local ui=f.ui
     ui:begin()
-    local height=drawCalls(ui,m or {})
+    local height=drawCalls(ui,m or alertSample)
     ui:finish()
     if height>0 then f:SetHeight(height); f:Show() else f:Hide() end
 end
@@ -3021,7 +3023,7 @@ local function export()
     copyReport("Match CSV selected  •  Copy and paste into a file",out)
 end
 function G.diagnostics()
-    local keys={"events","widgets","pois","scores","batches","scans","rosters","renders","requests","restricted","chatFailures","chatAttempts","chatEchoes","summaries","pages"}
+    local keys={"events","widgets","pois","scores","batches","scans","rosters","renders","requests","restricted","chatFailures","chatAttempts","chatEchoes","chatReadable","chatHidden","chatMatched","summaries","pages"}
     local out={"minute,"..table.concat(keys,",")}
     local log=P.d.performance
     for i=#log,1,-1 do
@@ -3056,10 +3058,21 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="session" then P.startSession()
     elseif cmd=="hud" then P.cfg.hidden=not P.cfg.hidden
     elseif cmd=="minimap" then P.resetMinimap()
+    elseif cmd=="testalert" then
+        local m=P.d.live or alertSample
+        if P.uiHidden or (P.d.live and not L.visible(2)) or P.cfg.showAnnouncements==false or m.result or m.ended then
+            print("Forever PvP • Battle Alerts is hidden here. Check Settings → Battle Alerts → Panel.")
+            return
+        end
+        local samples={Basin="Farm 3 incoming",Pines="EFC mid",Isles="Ship 3 incoming",Frost="TP 3 incoming"}
+        local text=samples[O.scene(m.map)]
+        if not text or not O.report(m,text,nil,nil,"test") then
+            print("Forever PvP • No test alert is available for this map.")
+        end
     elseif cmd=="debug" then view.settings=G.tools; show(11)
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, debug, threats, edit, live, session, gear, export") end
+    else print("/fpvp  •  hud, settings, debug, testalert, threats, edit, live, session, gear, export") end
     P.render()
 end
