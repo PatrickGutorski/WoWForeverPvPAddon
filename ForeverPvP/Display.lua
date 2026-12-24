@@ -1167,10 +1167,24 @@ local function rows(entries,top,all)
         local group=labels[e]
         if y+rowHeight(group,previous)>bottom then break end
         if group~=previous then
-            c:art("Strip",x,y,width,24,"active",-4):SetTexCoord(.25,.75,.25,.75)
-            local arrow=c:icon("Right",x+9,y+6,12,"mint")
+            local background,tint,status="active","mint"
+            if gear.scope=="ranks" then
+                local rank=(profile or P).rank
+                if not rank then
+                    background,tint,status="raised","sub","Rank unavailable"
+                elseif e.rank==rank then
+                    background,tint,status="49381f","gold","Current rank"
+                elseif e.rank<rank then
+                    status="Earned"
+                else
+                    background,tint,status="raised","sub","Locked"
+                end
+            end
+            c:art("Strip",x,y,width,24,background,-4):SetTexCoord(.25,.75,.25,.75)
+            local arrow=c:icon("Right",x+9,y+6,12,tint)
             if not group.closed then arrow:SetTexCoord(0,1,1,1,0,0,1,0) end
-            c:label(x+29,y,width-39,24,group.title,12,"mint")
+            c:label(x+29,y,width-(status and 159 or 39),24,group.title,12,tint)
+            if status then c:label(x+width-130,y,120,24,status,11,tint,"RIGHT") end
             c:hit(x,y,width,24,function()
                 d.collapsedGear=d.collapsedGear or {}
                 d.collapsedGear[group.id]=not group.closed or nil

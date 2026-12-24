@@ -928,6 +928,28 @@ do
             assert(not onCard("All gear"))
             press("Honor & Ranks")
             press("All ranks")
+            do
+                local saved=P.rank
+                local function checkHeader(level,status,tint)
+                    P.rank=level
+                    P.refresh()
+                    rank(1)
+                    assert(buttons[status] and buttons[status].visible,status)
+                    for _,t in ipairs(f.ui.pools.tex) do
+                        if t.visible and t.y==-115 and t.height==24 and t.drawOrder==-4 then
+                            assert(t.tint==tint,status)
+                            return
+                        end
+                    end
+                    error("Missing rank background")
+                end
+                checkHeader(nil,"Rank unavailable","1c2d45")
+                checkHeader(0,"Locked","1c2d45")
+                checkHeader(1,"Current rank","49381f")
+                checkHeader(2,"Earned","163e44")
+                P.rank=saved
+                P.refresh()
+            end
             local tabard=side==1 and "Item #272694" or "Item #272449"
             press("Collapse Rank 1   •   Tabard")
             assert(P.d.collapsedGear["ranks:1"] and not onCard(tabard))
