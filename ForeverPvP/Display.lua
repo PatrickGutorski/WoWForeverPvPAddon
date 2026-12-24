@@ -117,39 +117,53 @@ end
 local function resultColor(r)
     return r=="Win" and "mint" or r=="Loss" and "red" or "sub"
 end
-local function matchStats(c,y,m,value)
-    local width=O.hudWidth-20
+local function matchStats(c,y,m,value,small)
+    local width,gap=O.hudWidth-20,4
+    local half=(width-gap)/2
+    local right=10+half+gap
+    local color=resultColor(m.result)
+    c:card(10,y,half,28,"card")
+    c:art("Tile",10,y,2,28,color,-2)
+    c:label(20,y,56,28,"Result",12,"sub")
+    c:label(76,y,half-76,28,m.result,14,color,"RIGHT")
+    c:card(right,y,half,28,"card")
+    c:icon("Clock",right+9,y+8,12,"sub")
+    c:label(right+26,y,58,28,"Duration",12,"sub")
+    c:label(right+84,y,half-94,28,clock(m.duration),14,"text","RIGHT")
+    y=y+28
+    if small then return y end
+
+    y=y+gap
     local third=width/3
     local deaths=math.max(m.deaths or 0,m.observedDeaths or 0)
-    c:card(10,y,width,48,"card")
-    local function stat(i,label,count,color)
+    c:card(10,y,width,42,"card")
+    local function stat(i,label,count,tint)
         local x=10+i*third
-        if i>0 then c:art("Tile",x,y+9,1,30,"track",-2) end
-        c:label(x,y+3,third,24,count,18,color,"CENTER")
-        c:label(x,y+27,third,18,label,11,"sub","CENTER")
+        if i>0 then c:art("Tile",x,y+7,1,28,"track",-2) end
+        c:label(x,y+1,third,22,count,17,tint,"CENTER")
+        c:label(x,y+23,third,17,label,11,"sub","CENTER")
     end
     stat(0,"Final blows",value(m.killingBlows,"killingBlows"),statColors.killingBlows)
     stat(1,"Honor kills",value(m.honorableKills,"honorableKills"),statColors.honorableKills)
     stat(2,"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),statColors.deaths)
-    c:hit(10+third,y,third,48,nil,"Honorable kills include shared credit.")
+    c:hit(10+third,y,third,42,nil,"Honorable kills include shared credit.")
 
-    local half=(width-6)/2
+    y=y+42+gap
     local function total(x,icon,label,key)
-        local color=statColors[key]
-        local top,center=y+54,x+half/2
+        local tint=statColors[key]
+        local center=x+half/2
         local amount=value(m[key],key)
-        c:card(x,top,half,45,"card")
-        c:art("Strip",x,top,half,45,color,-4,.055)
-        c:label(x+4,top+2,half-8,23,digits(amount),18,amount and color or "dim","CENTER")
-        c:icon(icon,center-32,top+28,12,color)
-        c:label(center-15,top+25,half/2+11,18,label,11,"sub")
+        c:card(x,y,half,41,"card")
+        c:art("Strip",x,y,half,41,tint,-4,.055)
+        c:label(x+4,y+1,half-8,22,digits(amount),18,amount and tint or "dim","CENTER")
+        c:icon(icon,center-32,y+25,12,tint)
+        c:label(center-15,y+23,half/2+11,17,label,11,"sub")
     end
     total(10,"Battle","Damage","damageDone")
-    total(10+half+6,"Plus","Healing","healingDone")
-    return y+99
+    total(right,"Plus","Healing","healingDone")
+    return y+41
 end
 local bannerHeight,stripHeight=74,20
-local stripY=bannerHeight-stripHeight
 local idleHeight,sessionHeight=84,26
 local function strip(c,y,divider,color,height)
     height=height or stripHeight
@@ -627,11 +641,11 @@ local function drawHUD(c,m,mode,cfg)
     local small=view==1
     local scoreOnly=live and mode==4
     local timer,tint
-    -- Folding only changes the content below the banner.
+    -- Results use a single title row above the reward strips.
     local valley=live and scenic(title)=="Frost"
-    local titleTop=(not live or bars or valley) and 3 or 9
-    local headerHeight=m and bannerHeight or idleHeight
-    if m then c:art(scenic(title),0,0,O.hudWidth,bannerHeight,"white",-6)
+    local titleTop=m and m.result and 4 or (not live or bars or valley) and 3 or 9
+    local headerHeight=m and (live and bannerHeight or 54) or idleHeight
+    if m then c:art(scenic(title),0,0,O.hudWidth,headerHeight,"white",-6)
     else
         local sky=factionSky[d.team]
         local art=c:art(sky or "Watch",0,0,O.hudWidth,headerHeight,"white",-7)
@@ -642,8 +656,7 @@ local function drawHUD(c,m,mode,cfg)
     c:icon(UI.panelIcons[1],12,titleTop+4,16,"mint")
     if idle then rankHeader(c,d)
     else c:label(34,titleTop,258,24,title,16) end
-    if m then
-        local x,top=10,27
+    if live then
         local remaining=m.previewSeconds or m==d.live and m.startsAt and math.ceil(m.startsAt-time())
         local countdown=remaining and remaining>0
         local waiting=m.waiting and not m.startsAt
@@ -659,17 +672,7 @@ local function drawHUD(c,m,mode,cfg)
                 tint=P.afkRemaining<=60 and "red" or "gold"
             end
         end
-        if m.result then
-            local color=resultColor(m.result)
-            local w=(m.result=="Win" or m.result=="Loss") and 54 or 78
-            c:card(x,top,w,21,"dark")
-            c:art("Tile",x,top,2,21,color,-2)
-            c:label(x,top,w,21,m.result,13,color,"CENTER")
-            c:icon("Clock",x+w+11,top+4,13,"sub")
-            c:label(x+w+29,top,96,21,clock(m.duration),12,"text")
-            timer=nil
-        end
-    else
+    elseif not m then
         if not idle then c:label(10,27,210,19,"Rank "..val(P.rank).."     "..statText("honorGained",digits(d.honor)).." honor",12,"mint") end
         gainStrip(c,headerHeight-sessionHeight,P.earned,P.earnedRP,time()-P.start,false)
     end
@@ -711,12 +714,13 @@ local function drawHUD(c,m,mode,cfg)
         end
         if m~=d.live then honor=value(honor,"honorGained") end
         local elapsed=m.at and (m.ended or time())-m.at or m.duration
+        local stripY=headerHeight-stripHeight
         local timeY=cfg.showReputation and reputationBar(c,m,stripY,elapsed,cfg) or stripY
         if timeY>stripY then
             y=timeY+stripHeight+6
         end
         gainStrip(c,timeY,honor,rp,elapsed,true,timer,tint)
-        if not small then
+        if not small or m.result then
             c:art("Tile",0,timeY+stripHeight,O.hudWidth,2,"506887",-2)
         end
         if valley then
@@ -748,7 +752,7 @@ local function drawHUD(c,m,mode,cfg)
             local finish=O.inlineAnnouncements(c,m,bottom,bottom)
             if finish>bottom then return finish+6 end
         end
-        if view==3 then y=matchStats(c,y,m,value) end
+        if m.result then return matchStats(c,y,m,value,small)+6 end
     else
         if duel then row(GetRealZoneText(),clock(time()-duel)) end
         local gap,rowHeight=6,30

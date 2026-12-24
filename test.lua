@@ -356,16 +356,16 @@ local function shown(text)
         if l.visible and l.text==text then return true end
     end
 end
-local function checkReputationStrip(rate)
+local function checkReputationStrip(rate,top)
     local found,divider,repRow,timeRow
     for _,h in ipairs(P.hud.ui.pools.hits) do
         if h.visible and type(h.tip)=="string" and h.tip:find(rate.." rep per hour",1,true) then found=true end
     end
     for _,t in ipairs(P.hud.ui.pools.tex) do
         if t.visible and t.width==368 then
-            if t.height==20 and t.y==-54 then repRow=true end
-            if t.height==20 and t.y==-75 then timeRow=true end
-            if t.height==2 and t.y==-95 then divider=true end
+            if t.height==20 and t.y==-top then repRow=true end
+            if t.height==20 and t.y==-top-21 then timeRow=true end
+            if t.height==2 and t.y==-top-41 then divider=true end
         end
     end
     assert(repRow and timeRow and found and divider and not shown(rate.."/h"))
@@ -390,7 +390,7 @@ do
     P.cfg.showReputation=true
     P.tick()
     assert(P.d.live.repGained==100 and shown("+100 rep"))
-    checkReputationStrip("3,000")
+    checkReputationStrip("3,000",54)
 end
 points=34
 event("CURRENCY_DISPLAY_UPDATE")
@@ -405,7 +405,21 @@ assert(m.repGained==100 and P.analytics.summary(5).repGained==100)
 C_Reputation.standing.currentStanding=9100
 P.tick()
 assert(m.repGained==150 and shown("+150 rep"))
-checkReputationStrip("4,500")
+checkReputationStrip("4,500",34)
+do
+    local mode=P.view
+    for _,v in ipairs({1,3}) do
+        P.view=v
+        P.render()
+        assert(shown("Result") and shown("Duration") and shown("Win") and shown("02:00"))
+        assert(buttons.Result.y==-81 and buttons.Duration.y==buttons.Result.y)
+        assert(buttons.Win.y==buttons.Result.y and buttons["02:00"].y==buttons.Duration.y)
+        assert((not not shown("Final blows"))==(v==3))
+        assert(P.hud.h==(v==1 and 115 or 206))
+    end
+    P.view=mode
+    P.render()
+end
 C_Reputation.standing.reaction=8
 C_Reputation.standing.currentStanding=42999
 P.tick()
@@ -2061,6 +2075,43 @@ for j=1,30 do
 end
 assert(O.forecast(di,left,right)=="Win")
 left=left+100; O.update(di); assert(not O.forecast(di,left,right))
+-- Sustained Darkspear income must survive multiple sample windows.
+do
+    local savedTime,savedLeft,savedRight=now,left,right
+    local game={map=di.map,opening=true,team=1}
+    send(game,"ALLIANCE","Alliance controls Shipwreck Cove!")
+    send(game,"HORDE","Horde controls Camp!")
+    left,right=1000,900
+    local function step(da,db)
+        now=now+1
+        left,right=left+da,right+db
+        O.update(game)
+        return O.forecast(game,left,right)
+    end
+    step(0,0)
+    for i=1,200 do
+        local result,eta=step(2,1)
+        if i<25 then assert(not result)
+        else assert(result=="Win" and eta==500-i,"Darkspear forecast at "..i) end
+    end
+    game.team=0
+    assert(O.forecast(game,left,right)=="Loss")
+    for i=1,20 do
+        local result,eta=step(0,0)
+        assert(result=="Loss" and eta==300)
+    end
+    assert(not step(0,0))
+    for i=1,25 do assert(not step(2,1)) end
+    local result,eta=step(2,1)
+    assert(result=="Loss" and eta==274)
+    -- A frozen scoring faction matters even if its opponent still gains points.
+    for i=1,21 do step(2,0) end
+    assert(not O.forecast(game,left,right))
+    send(game,"ALLIANCE","Alliance controls Camp!")
+    for i=1,26 do step(2,0) end
+    assert(O.forecast(game,left,right)=="Loss")
+    now,left,right=savedTime,savedLeft,savedRight
+end
 local wg={map="Warsong Gulch"}
 send(wg,"HORDE","The Alliance flag was picked up by Test!")
 assert(wg.nodes[1].state=="Carried")

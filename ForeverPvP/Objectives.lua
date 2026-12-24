@@ -429,11 +429,33 @@ local function sample(m,a,b)
     local left,right=counts(m)
     local s=m.sample
     local now=time()
-    if not s or left~=s.left or right~=s.right or now-s.at>75 or now-s.last>6
+    if s and left==s.left and right==s.right then
+        local stalledA=left>0 and now-(s.tickA or s.last)>20
+        local stalledB=right>0 and now-(s.tickB or s.last)>20
+        if (stalledA and a==s.a) or (stalledB and b==s.b) then
+            s.stalled=true
+            return
+        end
+        if stalledA or stalledB or s.stalled then s=nil end
+    end
+    if not s or left~=s.left or right~=s.right or now-s.last>6
         or a<s.a or b<s.b or a-s.a>40 or b-s.b>40 then
-        m.sample={at=now,last=now,a=a,b=b,left=left,right=right,firstA=a,firstB=b}
-    else
-        s.a,s.b,s.last=a,b,now
+        m.sample={at=now,last=now,a=a,b=b,left=left,right=right,firstA=a,firstB=b,tickA=now,tickB=now}
+        return
+    end
+    -- Measure each side through its last scoring tick, excluding idle time.
+    s.tickA=a~=s.a and now or s.tickA or s.last
+    s.tickB=b~=s.b and now or s.tickB or s.last
+    s.a,s.b,s.last=a,b,now
+    -- Overlap windows so retiring older points never restarts the warm-up.
+    if s.nextAt and now-s.at>=75 then
+        s.at,s.firstA,s.firstB=s.nextAt,s.nextA,s.nextB
+        s.baseA,s.baseB=s.nextTickA,s.nextTickB
+        s.nextAt=nil
+    end
+    if not s.nextAt and now-s.at>=35 then
+        s.nextAt,s.nextA,s.nextB=now,a,b
+        s.nextTickA,s.nextTickB=s.tickA,s.tickB
     end
 end
 function O.update(m,freshMap)
@@ -512,11 +534,12 @@ function O.forecast(m,a,b)
         reason="Current bases hold and active captures finish uncontested. Server ticks can shift the result."
     elseif scene=="Isles" and m.sample then
         local s=m.sample
-        local span=s.last-s.at
-        if span<25 or (a==s.firstA and b==s.firstB) then return end
+        if s.stalled or s.last-s.at<25 or (a==s.firstA and b==s.firstB) then return end
         if (a==s.firstA and left>0) or (b==s.firstB and right>0) then return end
-        ta=a>s.firstA and (2000-a)*span/(a-s.firstA) or math.huge
-        tb=b>s.firstB and (2000-b)*span/(b-s.firstB) or math.huge
+        local spanA=(s.tickA or s.last)-(s.baseA or s.at)
+        local spanB=(s.tickB or s.last)-(s.baseB or s.at)
+        ta=a>s.firstA and (2000-a)*spanA/(a-s.firstA) or math.huge
+        tb=b>s.firstB and (2000-b)*spanB/(b-s.firstB) or math.huge
         -- Approximate a four-base split assuming equal income per base, without flag deposits.
         local alliance=(m.team or P.team)==1
         local own,other=alliance and a or b,alliance and b or a
