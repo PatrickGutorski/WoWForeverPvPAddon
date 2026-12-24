@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.116
+
+- Threat Tracker recovers visible nameplates after reload and shows temporary battleground rows when WoW hides enemy IDs. Use `/fpvp threats` to see why units were skipped.
+- Left-click a temporary row to ping that enemy without changing targets. If combat prevents a new click binding, hover and use the WoW ping key. Direct row pings still need live confirmation.
+- Favorites separates overall costs from battleground marks. Gold highlights shortages and green checks show which costs you can cover.
+
 ## 0.3.115
 
 - Open announcement wheels from the full objective row. Win estimates now sit with the score, and Small view includes the estimated time remaining.
