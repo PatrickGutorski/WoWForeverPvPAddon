@@ -706,13 +706,12 @@ local function flush()
         m.scoreRead=time()
     end
     local redraw=batch.score or batch.map or batch.chat
-    if batch.map then
+    if batch.map or (batch.score and P.objectives.scene(m.map)=="Frost") then
         m.markers=nil
         battlefield(m)
-        P.objectives.update(m,true)
-    elseif batch.widgetScores then
-        for id in pairs(batch.ids) do P.objectives.widget(m,id) end
-        P.objectives.update(m)
+        P.objectives.update(m,true,batch.ids)
+    elseif batch.widgetScores or batch.score then
+        P.objectives.update(m,false,batch.ids)
         redraw=true
     end
     if redraw then P.render() end
@@ -766,7 +765,7 @@ f:SetScript("OnEvent",function(_,event,a,b,...)
     elseif event=="UPDATE_UI_WIDGET" and m then
         metrics.widgets=metrics.widgets+1
         local id=field(clean(a),"widgetID")
-        if id and m.nodes then
+        if id then
             if widgetMap~=m.map then widgetMap,widgetScene=m.map,P.objectives.scene(m.map) end
             if widgetScene=="Pines" then schedule(m,"widgetScores")
             elseif widgetScene=="Isles" or widgetScene=="Basin" then schedule(m,"widgetScores",id) end

@@ -71,7 +71,20 @@ local function prepare(m)
             end
         end
     end
-    local opening=m.waiting or m.startsAt or m.opening
+    -- The first duration read can be zero while an active match loads.
+    -- Discard only opening guesses, retaining observations and announcements.
+    if not m.joinedLate and not m.waiting and not m.startsAt and m.at
+        and (m.duration or 0)>time()-m.at+5 then
+        m.joinedLate,m.opening=true,nil
+        if scene=="Pines" then
+            if m.bars=="0 / 0" then m.bars=nil end
+            m.flagCaptures=nil
+        end
+        for _,node in ipairs(m.nodes or {}) do
+            if not node.changed and not node.avMapSeen then node.state="Unknown" end
+        end
+    end
+    local opening=not m.joinedLate and (m.waiting or m.startsAt or m.opening)
     if not m.nodes or not m.nodes[1] or m.nodes[1].name~=maps[scene][1] then
         m.nodes={}
         for i,name in ipairs(maps[scene]) do
@@ -344,7 +357,7 @@ local function widgetPoints(label,goal)
     local points=tonumber(text:match("(%d+)%s*/%s*"..goal.."%f[%D]") or text:match("^%s*(%d+)%s*$"))
     if points and points<=goal then return points end
 end
-function O.scores(m,seen)
+function O.scores(m,widgetIDs)
     local scene=O.scene(m.map)
     local goal=scene=="Pines" and 3 or 2000
     local textScores=scene=="Pines" or scene=="Isles" or scene=="Basin"
@@ -352,16 +365,24 @@ function O.scores(m,seen)
     local w=C_UIWidgetManager or {}
     local id=read(w.GetTopCenterWidgetSetID)
     local scores={}
+    -- A loading widget can still show 0 / 0 beside a current score. Prefer
+    -- a more advanced complete pair without mixing two different snapshots.
+    local bestA,bestH
+    local function consider(l,r)
+        if not l or not r or l<0 or r<0 or l>goal or r>goal then return end
+        if not bestA or (l>=bestA and r>=bestH) then bestA,bestH=l,r end
+    end
     local widgets=id and read(w.GetAllWidgetsBySetID,id)
     for index=1,64 do
         local v=widgets and read(element,widgets,index)
         if not v then break end
         local wid=read(function() return v.widgetID end)
-        if seen then O.widget(m,wid,seen) end
+        if widgetIDs and wid then widgetIDs[wid]=true end
         local bar=read(w.GetDoubleStatusBarWidgetVisualizationInfo,wid)
         if bar and read(function() return bar.shownState end)==1 then
             local l,r,limit=read(function() return bar.leftBarValue,bar.rightBarValue,bar.leftBarMax end)
-            if l and r and (scene=="Frost" or (not limit or limit==goal) and l<=goal and r<=goal) then scores.left,scores.right=l,r end
+            if scene=="Frost" and l and r then scores.left,scores.right=l,r
+            elseif not limit or limit==goal then consider(l,r) end
         end
         if textScores then
             local pair=read(w.GetDoubleIconAndTextWidgetVisualizationInfo,wid)
@@ -372,8 +393,7 @@ function O.scores(m,seen)
                 local a,b=widgetPoints(left,goal),widgetPoints(right,goal)
                 if shown==1 and a and b then
                     if faction((lt or ""):lower())==H or faction((rt or ""):lower())==A then a,b=b,a end
-                    -- Continue scanning for base icons after the scores.
-                    scores.pairA,scores.pairH=a,b
+                    consider(a,b)
                 end
             end
         end
@@ -389,10 +409,10 @@ function O.scores(m,seen)
             end
         end
     end
-    if scores.pairA and (scene=="Pines" or not scores.left) then return scores.pairA,scores.pairH end
     if scores.left then return scores.left,scores.right end
-    if scores[A] and scores[H] then return scores[A],scores[H] end
-    return worldScores(pattern)
+    consider(scores[A],scores[H])
+    if not bestA or (bestA==0 and bestH==0) then consider(worldScores(pattern)) end
+    return bestA,bestH
 end
 
 local function counts(m)
@@ -458,7 +478,7 @@ local function sample(m,a,b)
         s.nextTickA,s.nextTickB=s.tickA,s.tickB
     end
 end
-function O.update(m,freshMap)
+function O.update(m,freshMap,widgetIDs)
     local scene=prepare(m)
     if not scene then return end
     -- A missed confirmation must not leave a completed timer running.
@@ -469,24 +489,32 @@ function O.update(m,freshMap)
             else set(node,"Unknown") end
         end
     end
-    local seen={}
-    local a,b=O.scores(m,seen)
+    local resource=scene=="Isles" or scene=="Basin"
+    local ids=resource and (widgetIDs or {})
+    local a,b=O.scores(m,ids)
     if scene=="Pines" then
         if a and b and a>=0 and b>=0 and a<=3 and b<=3 then flagTotals(m,a,b)
         else flagTotals(m) end
         return
     end
-    if scene=="Isles" or scene=="Basin" then
+    if resource then
         local oldA,oldB=currentScores(m)
-        -- Retain the last score across unreadable or stale widget updates.
         if not a or not b or a<0 or b<0 or a>2000 or b>2000 or (oldA and (a<oldA or b<oldB)) then
-            if scene=="Basin" then m.scoreTimes={stale=true} else m.sample=nil end
-            if freshMap then O.markers(m,seen) end
-            return
+            a,b=nil,nil
         end
     end
+    -- Apply scores before icons so the first nonzero score overrides an
+    -- opening placeholder on the same refresh.
     if a and b then m.bars=a.." / "..b end
+    local seen={}
+    if ids then
+        for id in pairs(ids) do O.widget(m,id,seen) end
+    end
     if freshMap then O.markers(m,seen) end
+    if resource and not a then
+        if scene=="Basin" then m.scoreTimes={stale=true} else m.sample=nil end
+        return
+    end
     if scene=="Basin" and a==0 and b==0 then
         for _,node in ipairs(m.nodes) do
             if openingBase(m,node) and (node.state~="Neutral" or node.side) then set(node,"Neutral") end

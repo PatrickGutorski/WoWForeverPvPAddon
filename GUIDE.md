@@ -104,6 +104,8 @@ After a match, the scoreboard shows the result and duration below the rewards. E
 
 ### Reading the objective panel
 
+When you join a battle in progress, the HUD reads current scores and objectives as the client supplies them. A dash means the score is still unavailable. In Warsong Gulch, captures announced after a late join cannot establish the starting score. In Alterac Valley, a plus marks a minimum count when some fortifications are unknown.
+
 Objective timers appear in gold beside the name, with a thin progress bar underneath. In Alterac Valley, an ellipsis indicates an assault with unknown timing. Long names can shrink to fit beside the timer.
 
 In Objectives, Arathi Basin and Darkspear Islands show live points above the icons of bases each faction holds. Hover over an icon to see its name. Both battlegrounds keep the last valid score and pause estimates when score updates are missing or move backward. In Warsong Gulch and Darkspear Islands, a white highlight sweeps across the flag bar while a player carries the flag.

@@ -2159,6 +2159,63 @@ do
     assert(not late.bars)
 end
 bg=false; P.tick()
+-- Joining mid-match can yield a zero clock, then a late score before icons settle.
+do
+    local manager,oldElapsed,view,poi=C_UIWidgetManager,elapsed,P.view,C_AreaPoiInfo
+    local bar={shownState=1,leftBarValue=0,rightBarValue=0,leftBarMax=2000}
+    local pair={shownState=0}
+    local icons={shownState=1,leftIcons={{iconState=1}},rightIcons={}}
+    C_UIWidgetManager={GetTopCenterWidgetSetID=const(1),GetAllWidgetsBySetID=const({{widgetID=1}}),
+        GetDoubleStatusBarWidgetVisualizationInfo=const(bar),
+        GetDoubleIconAndTextWidgetVisualizationInfo=const(pair),
+        GetDoubleStateIconRowVisualizationInfo=const(icons)}
+    -- Widgets can arrive before the first tick builds the objective rows.
+    P.d.live={map="Arathi Basin",at=now,events={},team=1,opening=true,waiting=true,duration=0}
+    icons.leftIcons[1].state1Tooltip="Stables"
+    pair.shownState,pair.leftText,pair.rightText=1,"520","630"
+    event("UPDATE_UI_WIDGET",{widgetID=1})
+    assert(P.d.live.bars=="520 / 630" and P.d.live.nodes[1].state=="Alliance")
+    for _,map in ipairs({"Arathi Basin","Darkspear Islands","Warsong Gulch","Alterac Valley"}) do
+        local game={map=map,at=now,events={},team=1,opening=true,waiting=true,duration=0}
+        P.d.live,P.view=game,2
+        bar.shownState,pair.shownState=0,0
+        O.update(game)
+        elapsed=720
+        event("UPDATE_BATTLEFIELD_SCORE")
+        assert(game.joinedLate and not game.opening and not game.waiting,map)
+        if map=="Alterac Valley" then
+            assert(game.nodes[1].state=="Unknown" and game.nodes[5].state=="Unknown")
+            C_AreaPoiInfo={GetAreaPOIForMap=const({1,2}),GetAreaPOIInfo=function(_,id)
+                if id==1 then return {name="Dun Baldar North",description="Destroyed"} end
+                return {name="Iceblood Tower",description="Horde Controlled"}
+            end}
+            event("UPDATE_BATTLEFIELD_SCORE")
+            assert(game.nodes[1].state=="Destroyed" and game.nodes[5].state=="Horde" and shown("1+/4"))
+        else
+            local wsg=map=="Warsong Gulch"
+            if wsg then assert(not game.bars and game.nodes[1].state=="Unknown") end
+            icons.leftIcons[1].state1Tooltip=game.nodes[1].name
+            bar.leftBarMax=wsg and 3 or 2000
+            bar.shownState,pair.shownState=1,1
+            pair.leftText,pair.rightText=wsg and "2" or "1,290",wsg and "1" or "1,840"
+            event("UPDATE_BATTLEFIELD_SCORE")
+            local score=wsg and "2 / 1" or "1290 / 1840"
+            assert(game.bars==score,map)
+            if not wsg then assert(game.nodes[1].state=="Alliance") end
+            P.view=1
+            pair.shownState=0
+            event("UPDATE_UI_WIDGET",{widgetID=1})
+            assert(shown(score))
+            bar.leftBarValue,bar.rightBarValue=wsg and 2 or 1320,wsg and 2 or 1880
+            pair.shownState=1
+            event("UPDATE_UI_WIDGET",{widgetID=1})
+            assert(shown(wsg and "2 / 2" or "1320 / 1880"))
+            bar.leftBarValue,bar.rightBarValue=0,0
+        end
+    end
+    P.d.live=nil
+    C_UIWidgetManager,elapsed,P.view,C_AreaPoiInfo=manager,oldElapsed,view,poi
+end
 -- A missed defense and a stale Mine owner, as in the 30 / 240 screenshot.
 local live={map="Arathi Basin",at=now,events={},team=1}
 P.d.live=live
