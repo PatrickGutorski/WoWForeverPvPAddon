@@ -82,7 +82,7 @@ Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. 
 
 Choose **Attached** and pick the panel to follow under **Attach to**. Drag the parent to move the group. Drag a linked panel along the edge to slide it or around a corner to change sides. The dashed preview shows the drop location. Pull away until you see **Release to detach** or Shift-drag to detach immediately. Choose **Attached** again to restore the previous link. Attached panels inherit their parent’s scale and follow changes in height. A hidden parent keeps its saved links.
 
-Expand **Position options** to choose an edge and align to the start, center or end. **Offset** moves along the edge and **Gap** changes the space between panels. Shift-click adjusts either value by ten. Occupied edges and circular links are unavailable.
+Use **Panel gap** to change the space between attached panels. Shift-click adjusts the gap by ten. Occupied edges and circular links are unavailable.
 
 Panels stay fixed during play. Drag their samples in Edit HUD to reposition them. Use the X and Y minus and plus buttons to nudge the panel one unit at a time. Shift-click moves it ten units. Click an X or Y value to type a signed coordinate. Enter applies it to the draft, Tab moves to the other axis and Escape cancels the entry. X and Y measure the panel’s top center relative to the center of the screen. Switching back to **Separate** restores the last independent position. **Reset X/Y** restores the selected panel’s position and keeps its scale. Hidden panels appear dimmed so you can still arrange them.
 

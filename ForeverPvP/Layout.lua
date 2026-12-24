@@ -421,8 +421,7 @@ local function controls()
     end
     local linked=not free(i)
     local anchored=attached(i,cfg)
-    local advanced=anchored and L.advanced==i
-    local bottom=advanced and 520 or anchored and 408 or linked and height-54 or height
+    local bottom=anchored and 408 or linked and height-54 or height
     L.window:SetSize(width,bottom)
     local function choice(x,y,w,title,selected,fn,tip)
         ui:card(x,y,w,30,selected and "active" or "card",-3)
@@ -498,40 +497,17 @@ local function controls()
                     ui:hit(x,261,128,30,nil,"Choose a separate panel to avoid a circular attachment.")
                 end
             end
-            ui:label(16,296,358,22,"Drag along an edge to slide. Pull away to detach.",12,"sub")
-            local summary=d.side.."  •  "..d.align.."  •  Gap "..d.gap
-            ui:label(16,318,222,26,summary,12,"text")
-            ui:button(240,318,134,26,advanced and "Hide options" or "Position options",change(function()
-                L.advanced=not advanced and i or nil
-            end))
-            if advanced then
-                for n,side in ipairs(sides) do
-                    local x=16+(n-1)*90
-                    if validSide(i,id,side) then
-                        choice(x,351,86,side,d.side==side,function() setDock(i,id,side,d.align,0,d.gap) end)
-                    else
-                        ui:label(x,351,86,30,side,13,"dim","CENTER")
-                        ui:hit(x,351,86,30,nil,"This edge is occupied.")
-                    end
-                end
-                for n,a in ipairs(alignments) do
-                    choice(16+(n-1)*120,386,116,a,d.align==a,function() setDock(i,id,d.side,a,0,d.gap) end)
-                end
-                for n,key in ipairs({"Offset","Gap"}) do
-                    local x=16+(n-1)*182
-                    ui:label(x,422,112,30,key.."  "..(n==1 and d.offset or d.gap),12,"text")
-                    for _,sign in ipairs({-1,1}) do
-                        local bx=x+(sign==1 and 144 or 110)
-                        ui:card(bx,422,30,30,"raised")
-                        ui:icon(sign==1 and "Plus" or "Minus",bx+9,431,12,"mint")
-                        ui:hit(bx,422,30,30,change(function()
-                            local delta=sign*(P.read(IsShiftKeyDown) and 10 or 1)
-                            local off=n==1 and d.offset+delta or d.offset
-                            local gap=n==2 and math.min(64,math.max(0,d.gap+delta)) or d.gap
-                            setDock(i,id,d.side,d.align,off,gap)
-                        end),(sign==1 and "Increase " or "Decrease ")..key)
-                    end
-                end
+            ui:label(16,296,358,22,"Drag along edges to position. Pull away to detach.",12,"sub")
+            ui:label(16,322,280,30,"Panel gap  "..d.gap,12,"text")
+            for _,sign in ipairs({-1,1}) do
+                local bx=sign==1 and 344 or 310
+                ui:card(bx,322,30,30,"raised")
+                ui:icon(sign==1 and "Plus" or "Minus",bx+9,331,12,"mint")
+                ui:hit(bx,322,30,30,change(function()
+                    local delta=sign*(P.read(IsShiftKeyDown) and 10 or 1)
+                    local gap=math.min(64,math.max(0,d.gap+delta))
+                    setDock(i,id,d.side,d.align,d.offset,gap)
+                end),(sign==1 and "Increase Gap" or "Decrease Gap"))
             end
         else
             ui:card(16,262,358,48,"nav")
@@ -1008,7 +984,6 @@ function L.open(i)
     -- The retired Panels mode takes precedence in older mixed saves.
     L.draft.snapGrid=P.cfg.snapGrid==true and not P.cfg.snapPanels
     L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
-    L.advanced=nil
     L.selected=i or 1
     P.window:Hide()
     P.world.menu:Hide()
