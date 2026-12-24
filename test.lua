@@ -170,7 +170,12 @@ assert(P.d.displayName=="Player Example" and P.key=="Player-Realm")
 local cmd=SlashCmdList.FOREVERPVPCONTROL
 function P.checkPanelIcon(frame,index)
     for _,tex in ipairs(frame.ui.pools.tex) do
-        if tex.visible and type(tex.texturePath)=="string" and tex.texturePath:find(P.UI.panelIcons[index]..".tga",1,true) then return end
+        if tex.visible and type(tex.texturePath)=="string" and tex.texturePath:find(P.UI.panelIcons[index]..".tga",1,true) then
+            local title=index==1 and frame.ui.pools.text[1] or buttons[index==2 and "Battle Alerts" or "Threat Tracker"]
+            assert(title.font==14 and title.height==28)
+            assert(math.abs((tex.y-tex.height/2)-(title.y-title.height/2))<.01)
+            return
+        end
     end
     error("Missing live panel icon "..P.UI.panelIcons[index])
 end
@@ -403,7 +408,7 @@ do
                 local labels=self.pools.text
                 local name,status=labels[labels.used-1],labels[labels.used]
                 assert(name.x==x and status.x+status.width==x+w)
-                assert(name.font==11 and status.font==11,scene)
+                assert(name.font==12 and status.font==12,scene)
                 centers[x+w+6]=9-y
                 checked=checked+1
             elseif scene=="av" and h==2 then
@@ -415,6 +420,10 @@ do
         end
         fixture(scene)
         assert(scores==2 and checked>0,scene)
+        P.checkPanelIcon(P.hud,1)
+        if scene=="ab" or scene=="di" then
+            assert(buttons.Estimate.font==12 and buttons.Estimate.height==26)
+        end
         local stripes=0
         for _,tex in ipairs(P.hud.ui.pools.tex) do
             if tex.visible and tex.height==26 and tex.drawOrder==-5 and (tex.width==344 or tex.width==162) then
@@ -471,11 +480,11 @@ do
     for _,mode in ipairs({1,3}) do
         P.view=mode
         P.render()
-        assert(P.hud.h==162)
-        assert(buttons["Warsong Gulch"].x==34 and buttons["Arathi Basin"].x==34)
-        assert(math.abs(buttons["Warsong Gulch"].y-buttons["Arathi Basin"].y)==36)
+        assert(P.hud.h==152)
+        assert(buttons["Warsong Gulch"].x==40 and buttons["Arathi Basin"].x==40)
+        assert(math.abs(buttons["Warsong Gulch"].y-buttons["Arathi Basin"].y)==30)
         for _,t in ipairs(P.hud.ui.pools.tex) do
-            if t.visible and t.height==30 then assert(-t.y+t.height<=P.hud.h-6) end
+            if t.visible and t.height==26 then assert(-t.y+t.height<=P.hud.h-6) end
         end
     end
     now=now+10
@@ -551,7 +560,7 @@ do
         assert(buttons.Result.y==-81 and buttons.Duration.y==buttons.Result.y)
         assert(buttons.Win.y==buttons.Result.y and buttons["02:00"].y==buttons.Duration.y)
         assert((not not shown("Final blows"))==(v==3))
-        assert(P.hud.h==(v==1 and 115 or 206))
+        assert(P.hud.h==(v==1 and 115 or 207))
     end
     P.view=mode
     P.render()
@@ -1617,7 +1626,7 @@ do
     end
     assert(marks==4)
 end
-assert(P.hud.h==126 and shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
+assert(P.hud.h==122 and shown("Enter now") and not shown("Final blows") and not shown("0W   0L    —") and not shown("0W   1L    0%"))
 assert(shown("+600") and shown("1,200/h") and shown("+100") and shown("200/h"))
 assert(buttons["Enter now"].x+buttons["Enter now"].width==buttons["200/h"].x+buttons["200/h"].width)
 do
@@ -1909,7 +1918,7 @@ local function headerGeometry()
     local positions={}
     for _,key in ipairs({"text","tex","hits"}) do
         for _,v in ipairs(P.hud.ui.pools[key]) do
-            if v.visible and v.y>-74 and not (key=="text" and v.y==-27) then
+            if v.visible and v.y>-74 and not (key=="text" and v.y==-28) then
                 positions[#positions+1]=table.concat({key,v.x,v.y,v.width,v.height,rawget(v,"font") or 0},",")
             end
         end
@@ -2036,14 +2045,14 @@ local function checkBanner(height)
     assert(P.hud.ui.pools.text[1].x==34)
     P.checkPanelIcon(P.hud,1)
 end
-assert(not factionID and P.hud.h==149 and shown("Battle Alerts"))
+assert(not factionID and P.hud.h==155 and shown("Battle Alerts"))
 checkBanner(74)
 visit(11)
 local function toggleRep()
     P.setting("Reputation bar")
 end
 toggleRep()
-assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==170 and shown("Battle Alerts"))
+assert(P.cfg.showReputation and factionID==890 and shown("25.0%") and not shown(rep.name) and P.hud.h==176 and shown("Battle Alerts"))
 checkBanner(74)
 assert(shown("3,000 / 12,000") and buttons["3,000 / 12,000"].y==-54 and buttons["3,000 / 12,000"].height==20)
 local repHit
@@ -2061,12 +2070,12 @@ P.view=1
 P.team=0
 rep.reaction=8; rep.nextReactionThreshold=rep.currentReactionThreshold
 P.render()
-assert(factionID==889 and P.hud.h==149 and not shown("Maximum standing") and not shown("Exalted"))
+assert(factionID==889 and P.hud.h==155 and not shown("Maximum standing") and not shown("Exalted"))
 assert(P.cfg.hideExalted)
 P.setting("Hide Exalted")
-assert(shown("Exalted") and shown("100.0%") and P.hud.h==170)
+assert(shown("Exalted") and shown("100.0%") and P.hud.h==176)
 P.setting("Hide Exalted")
-assert(not shown("Exalted") and P.hud.h==149)
+assert(not shown("Exalted") and P.hud.h==155)
 local colors={}
 local originalBar=P.UI.bar
 function P.UI:bar(x,y,w,h,progress,color,trackAlpha)
@@ -2085,7 +2094,7 @@ for _,name in ipairs({"Alterac Valley","Arathi Basin","Darkspear Islands","Warso
     P.render()
     assert(shown("6,000 / 12,000"))
     P.setting(name)
-    assert(not shown("6,000 / 12,000") and P.hud.h==149)
+    assert(not shown("6,000 / 12,000") and P.hud.h==155)
     P.d.live.map=name==map and "Arathi Basin" or map
     P.render()
     assert(shown("6,000 / 12,000"))
@@ -2100,7 +2109,7 @@ assert(count==1 and colors["674b99"])
 P.UI.bar=originalBar
 rep.currentStanding=secret; rep.reaction=6; rep.nextReactionThreshold=21000
 P.render()
-assert(P.hud.h==149 and shown("Battle Alerts"))
+assert(P.hud.h==155 and shown("Battle Alerts"))
 checkBanner(74)
 toggleRep()
 assert(not P.cfg.showReputation)
@@ -2317,7 +2326,7 @@ do
         -- The feed may repeat the objective name below the map.
         local tower
         for _,label in ipairs(P.hud.ui.pools.text) do
-            if label.visible and label.text=="Tower Point" and label.height==26 then tower=label end
+            if label.visible and label.text=="Tower Point" and (label.x==18 or label.x==200) and label.height==26 then tower=label end
         end
         assert(tower and buttons["DB South"].y==tower.y)
         local matches=0
@@ -2995,7 +3004,7 @@ do
             if i>=11 then
                 assert(sampleShown("Healing") and sampleShown("Damage") and sampleShown("Deaths") and sampleShown("Final blows"))
                 local damage,healing=buttons["124,820"],buttons["12,460"]
-                assert(damage.font==18 and healing.font==18 and damage.y==healing.y)
+                assert(damage.font==16 and healing.font==16 and damage.y==healing.y)
                 assert(buttons["8"].rgb=="ff994d")
                 assert(damage.rgb=="83bfff" and healing.rgb=="60e8c1")
                 assert(damage.y>buttons.Damage.y and buttons.Damage.y==buttons.Healing.y)
@@ -3095,7 +3104,7 @@ do
     P.render()
     assert(panel.ui.pools.text.used==8 and panel.ui.pools.text[2].text=="2" and panel.ui.pools.text[4].text=="3 Incoming")
     local labels=panel.ui.pools.text
-    assert(labels[1].font==12 and labels[2].font==13 and labels[3].font==12 and labels[4].font==13 and labels[5].font==11)
+    assert(labels[1].font==14 and labels[2].font==13 and labels[3].font==12 and labels[4].font==13 and labels[5].font==11)
     local arrival=GetTime and GetTime() or time()
     GetTime=function() return arrival+4.9 end; P.render()
     assert(panel.ui.pools.text.used==8 and panel.ui.pools.text[2].text=="2")

@@ -31,14 +31,16 @@ local function has(frame,text,rgb)
     return false
 end
 local function checkAlertRows(frame,left)
-    local count=0
+    local count,previous=0,nil
     for _,t in ipairs(frame.ui.pools.tex) do
-        if t.visible and t.width==2 and t.height==18 and t.x==left+6 then
+        if t.visible and t.width==2 and t.height==20 and t.x==left+6 then
             local aligned=false
             for _,label in ipairs(frame.ui.pools.text) do
                 if label.visible and label.x==left+14 and label.y==t.y+3 then aligned=true end
             end
             assert(aligned)
+            if previous then assert(previous-t.y==P.UI.hud.step) end
+            previous=t.y
             count=count+1
         end
     end
@@ -255,7 +257,7 @@ assert(has(enemies,"60","ffffff") and has(enemies,"58","ffffff"))
 do
     local labels={}
     for _,l in ipairs(enemies.ui.pools.text) do if l.visible then labels[l.text]=l end end
-    assert(labels.Shadowfang.y-labels.Frostbite.y==28 and labels.Frostbite.y-labels.Bloodrage.y==28)
+    assert(labels.Shadowfang.y-labels.Frostbite.y==30 and labels.Frostbite.y-labels.Bloodrage.y==30)
     assert(labels.Shadowfang.y==labels["15s"].y and labels.Nightleaf.y==labels["?11s"].y)
     assert(labels.Shadowfang.textColor[4]>labels.Ironhide.textColor[4])
     assert(labels.Ironhide.textColor[4]>labels.Nightleaf.textColor[4])
@@ -495,8 +497,9 @@ L.input.scripts.OnEscapePressed()
 assert(L.draft.x==-123 and not L.input:IsShown())
 press("Edit Y")
 L.input:SetText("101")
+local minimumY=hud:GetHeight()-UIParent:GetHeight()/(2*hud:GetScale())
 press("Save")
-assert(cfg.x==-123 and cfg.y==101 and not cfg.snapGrid and cfg.showGrid==nil and cfg.snapPanels==nil)
+assert(cfg.x==-123 and cfg.y==math.max(101,minimumY) and not cfg.snapGrid and cfg.showGrid==nil and cfg.snapPanels==nil)
 cmd("edit")
 press("Reset position")
 press("Off")

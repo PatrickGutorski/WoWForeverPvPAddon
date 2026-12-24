@@ -1,5 +1,6 @@
 local _,P=...
 local O={}
+local style=P.UI.hud
 P.objectives=O
 local read=P.read
 local A,H="Alliance","Horde"
@@ -1354,7 +1355,7 @@ local function callButton(c,m,node,x,y,w,rowLeft)
     local inset=2
     c:card(x+inset,y+inset,w-2*inset,h-2*inset,active and "active" or "raised")
     if active then
-        c:label(x,y,w,h,missing and "!" or active.count or "OK",12,color,"CENTER")
+        c:label(x,y,w,h,missing and "!" or active.count or "OK",style.body,color,"CENTER")
     else
         local asset,tint=modeIcon(enemyHeld(m,node))
         c:icon(asset,x+(w-14)/2,y+(h-14)/2,14,tint)
@@ -1379,11 +1380,11 @@ local function objectiveIcon(c,asset,x,y,tint,contested)
     if contested then c:icon("Clock",x+11,y-3,9,"gold") end
 end
 O.hudWidth=368
-local panelInset,rowInset=12,6
+local panelInset,rowInset=style.inset,6
 local innerWidth=O.hudWidth-2*panelInset
 local columnWidth=(innerWidth-20)/2
 local rightColumn=O.hudWidth-panelInset-columnWidth
-local rowStep,barTop,buttonSize,buttonGap=30,22,26,6
+local rowStep,barTop,buttonSize,buttonGap=style.step,style.row-4,style.row,6
 local barHeight=P.UI.objectiveBarHeight
 -- Group by home territory, so a change of control never moves a button.
 local homeRows={[A]={1,2,3,4,9,10,11},[H]={5,6,7,8,13,14,15}}
@@ -1405,8 +1406,8 @@ local function valleySides(m)
 end
 local function factionScore(c,x,y,side,value,progress)
     local width=columnWidth
-    c:label(x,y,width-60,22,side,13,colors[side])
-    c:label(x+width-60,y,60,22,value or "—",15,"text","RIGHT")
+    c:label(x,y,width-60,22,side,style.value,colors[side])
+    c:label(x+width-60,y,60,22,value or "—",style.score,"text","RIGHT")
     c:bar(x,y+24,width,barHeight,progress,colors[side])
 end
 -- Configure the native action during rendering, just like wheel choices.
@@ -1493,7 +1494,8 @@ local function objectiveHit(c,m,n,x,y,width,tip,height)
     end,state=="Resetting" and "Click to announce estimated flag respawn in instance chat" or "Click to announce timer in instance chat",n)
 end
 
-local timerWidth,respawnWidth=53,122
+local timerWidth,respawnWidth=59,130
+local timeTextWidth=timerWidth-18
 local function rowBackground(c,x,y,width,index)
     c:art("Strip",x,y,width,buttonSize,index%2==1 and "card" or "nav",-5):SetTexCoord(.25,.75,.25,.75)
 end
@@ -1519,7 +1521,7 @@ local function chatTimer(c,n,right,y,height,text)
     local width=n.state=="Resetting" and respawnWidth or timerWidth
     local x,top=right-width,y+math.floor((height-19)/2)
     reportIcon(c,n,x+4,top+3)
-    c:label(x+18,top,width-18,19,text,11,"timerGold","RIGHT")
+    c:label(x+18,top,width-18,19,text,style.body,"timerGold","RIGHT")
 end
 local function fortReport(m)
     return "Fortifications remaining: Alliance "..remainingForts(m,A).." bunkers, Horde "..remainingForts(m,H).." towers"
@@ -1574,7 +1576,7 @@ local function scoreHeader(c,m,scene,y,a,b)
                     k=k+1
                 end
             end
-            if k==0 then c:label(x,y+30,columnWidth,23,"—",12,"dim") end
+            if k==0 then c:label(x,y+30,columnWidth,23,"—",style.body,"dim") end
         end
     end
     return y+54
@@ -1613,10 +1615,10 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
     elseif n.state=="Unknown" or n.state=="Neutral" then fill=0 end
     objectiveIcon(c,icon,rowLeft+rowInset,y+3,flagHome and owner or tint,n.state=="Contested" and status~="")
     local left,split,right=rowLeft+rowInset+24,193,rowLeft+width-buttonSize-buttonGap
-    c:label(left,y,split-left,21,n.name,11,owner or "white")
+    c:label(left,y,split-left,21,n.name,style.body,owner or "white")
     local showChat=rowTimer(c,m,n,rowLeft,y,width,right)
     if showChat then chatTimer(c,n,right,y,21,status)
-    else c:label(split,y,right-split,21,status,11,n.ends and "timerGold" or tint,"RIGHT") end
+    else c:label(split,y,right-split,21,status,style.body,n.ends and "timerGold" or tint,"RIGHT") end
     local isFlag=flagHome or centerFlag
     local atHome=isFlag and n.state=="Home"
     c:bar(left,y+barTop,right-left,barHeight,fill,atHome and "white" or tint,nil,atHome and .5 or 1)
@@ -1627,8 +1629,8 @@ end
 function O.avHeader(c,m)
     prepare(m)
     local own,enemy=valleySides(m)
-    c:label(10,27,175,19,remainingForts(m,own).." / "..remainingForts(m,enemy),12,"gold")
-    reportHit(c,m,10,27,125,19,fortReport,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
+    c:label(panelInset,style.header,170,style.strip,remainingForts(m,own).." / "..remainingForts(m,enemy),style.body,"gold")
+    reportHit(c,m,panelInset,style.header,125,style.strip,fortReport,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
 -- Keep call targets stationary when a timer appears.
 local function avRow(c,m,index,rowLeft,y,w,stripe)
@@ -1641,19 +1643,13 @@ local function avRow(c,m,index,rowLeft,y,w,stripe)
     local timer=contested and (n.ends and clock(n.ends-time()) or "…")
     local width=w-rowInset-buttonSize-buttonGap
     local showChat=timer and rowTimer(c,m,n,rowLeft,y,w,x+width)
-    local nameWidth=width-(showChat and timerWidth+3 or timer and 38 or 0)
+    local nameWidth=width-(showChat and timerWidth+3 or timer and timeTextWidth or 0)
     -- Contested bars show the attacker. Only confirmed control colors the name.
     local owner=ownerColor(n)
-    local label=c:label(x,y,nameWidth,buttonSize,avNames[index],11,destroyed and "dim" or owner or "white")
-    if timer and label.IsTruncated and label:IsTruncated() then
-        local font,_,flags=label:GetFont()
-        for size=10,8,-1 do
-            label:SetFont(font,size,flags)
-            if not label:IsTruncated() then break end
-        end
-    end
+    local label=c:label(x,y,nameWidth,buttonSize,avNames[index],style.body,destroyed and "dim" or owner or "white")
+    P.UI.fitHudText(label,style.body,shortNames[n.name])
     if timer and showChat then chatTimer(c,n,x+width,y,buttonSize,timer)
-    elseif timer then c:label(x+width-38,y,38,buttonSize,timer,11,"timerGold","RIGHT") end
+    elseif timer then c:label(x+width-timeTextWidth,y,timeTextWidth,buttonSize,timer,style.body,"timerGold","RIGHT") end
     if contested and n.ends then
         c:bar(x,y+barTop,width,barHeight,math.max(0,math.min(1,1-(n.ends-time())/n.span)),tint)
     end
@@ -1673,7 +1669,7 @@ local function valley(c,m,y)
             local top=first-22+(j>4 and j or j-1)*rowStep
             if j==1 or j==5 then
                 c:icon(symbol("Frost",index),x,top+3,13,"sub")
-                c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",11,"sub")
+                c:label(x+18,top,width-18,18,j==5 and "Graveyards" or side==A and "Bunkers" or "Towers",style.body,"sub")
             end
             avRow(c,m,index,x,top+22,width,j)
         end
@@ -1685,16 +1681,16 @@ end
 O.announcementWidth=272
 O.announcementHeaderHeight=P.UI.panelHeaderHeight
 function O.announcementHeader(c,y,compact,count)
-    local height=compact and O.announcementHeaderHeight or 28
-    local x=compact and 12 or 18
+    local height=style.header
+    local x=compact and panelInset or panelInset+rowInset
     local muted=P.announcementsMuted()
     if compact then
         c:panelHeader(y,O.announcementWidth,P.UI.panelIcons[2],"Battle Alerts",count or 0,muted)
     else
         if c.readOnly then c.inlineTop=y end
-        c:card(12,y,innerWidth,height,"raised",-4)
-        c:icon(P.UI.panelIcons[2],x,y+7,14,muted and "dim" or "mint")
-        c:label(40,y,O.hudWidth-56,height,"Battle Alerts",12,"white")
+        c:card(panelInset,y,innerWidth,height,"raised",-4)
+        c:icon(P.UI.panelIcons[2],x,y+(height-style.icon)/2,style.icon,muted and "dim" or "mint")
+        c:label(40,y,O.hudWidth-56,height,"Battle Alerts",style.title,"white")
     end
     if muted then c:icon("Close",x+8,y+height/2,9,"red") end
     if not c.readOnly then
@@ -1707,12 +1703,8 @@ function O.announcementHeader(c,y,compact,count)
 end
 -- Match the estimate value, shrinking longer calls to fit the available column.
 local function announcementText(c,x,y,width,r)
-    local label=c:label(x,y,width,24,r.tag,13,r.tint)
-    for size=12,11,-1 do
-        if not label:IsTruncated() then break end
-        local font=label:GetFont()
-        label:SetFont(font,size,"")
-    end
+    local label=c:label(x,y,width,style.row,r.tag,style.value,r.tint)
+    P.UI.fitHudText(label,style.value)
 end
 function O.drawAnnouncements(c,m,y,compact)
     if not announcementsEnabled(m) then return y end
@@ -1727,39 +1719,40 @@ function O.drawAnnouncements(c,m,y,compact)
         -- The editor supplies its own sample when this state has no reports.
         if compact or m.layout then return y end
         O.announcementHeader(c,y,false)
-        return y+28
+        return y+style.header
     end
     local width=compact and O.announcementWidth or O.hudWidth
     local messageX=compact and 116 or 162
     local messageEnd=compact and width-49 or width-80
-    local inset=compact and 0 or 12
+    local inset=compact and 0 or panelInset
     local textX=inset+14
-    local headerHeight=compact and O.announcementHeaderHeight+4 or 28
-    c:card(inset,y,width-2*inset,headerHeight+4+#list*24)
+    local headerHeight=style.header+style.gap
+    c:card(inset,y,width-2*inset,headerHeight+#list*style.step)
     O.announcementHeader(c,y,compact,#list)
     y=y+headerHeight
     for i=#list,1,-1 do
         local r=list[i]
         local remaining=r.expires-now
-        c:rowIndicator(inset,y,24,r.tint)
+        c:rowIndicator(inset,y,style.row,r.tint)
         local start=textX
         if r.own then
-            c:label(start,y,26,24,"You",10,"mint")
+            c:label(start,y,26,style.row,"You",style.detail,"mint")
             start=start+27
         end
         if not r.name or r.tag:match("^E?FC ") then
             announcementText(c,start,y,messageEnd-start-4,r)
         else
             local name=(r.own or #r.name>(compact and 12 or 17)) and shortNames[r.name] or r.name
-            c:label(start,y,messageX-start-6,24,name,12,"white")
+            local label=c:label(start,y,messageX-start-6,style.row,name,style.body,"white")
+            P.UI.fitHudText(label,style.body,shortNames[r.name])
             announcementText(c,messageX,y,messageEnd-messageX-4,r)
         end
-        if not compact then c:bar(width-80,y+11,30,2,remaining/lifetime,r.tint) end
-        c:label(width-49,y,29,24,math.ceil(remaining).."s",11,"sub","RIGHT")
-        c:hit(inset,y,width-2*inset,24,nil,r.tip)
-        y=y+24
+        if not compact then c:bar(width-80,y+(style.row-style.bar)/2,30,style.bar,remaining/lifetime,r.tint) end
+        c:label(width-49,y,29,style.row,math.ceil(remaining).."s",style.detail,"sub","RIGHT")
+        c:hit(inset,y,width-2*inset,style.row,nil,r.tip)
+        y=y+style.step
     end
-    return y+(compact and 4 or 10)
+    return y+(compact and 0 or 6)
 end
 
 -- Measure from the visible content so bars and text get the same clearance.
@@ -1775,7 +1768,7 @@ local function estimate(c,m,scene,y,a,b,compact,scoreOnly)
     local result,seconds,reason,needed=O.forecast(m,a,b)
     local tint=result=="Win" and "mint" or result=="Loss" and "red" or "gold"
     if compact then
-        if result then c:label(185,y,171,19,"Est. "..clock(seconds).." left",12,tint,"RIGHT") end
+        if result then c:label(185,y,171,style.strip,"Est. "..clock(seconds).." left",style.body,tint,"RIGHT") end
         return
     end
     -- Only reserve a second line when there is guidance. Protected objective
@@ -1798,13 +1791,13 @@ local function estimate(c,m,scene,y,a,b,compact,scoreOnly)
         elseif a==0 and b==0 then text="Waiting for first points" end
     end
     if result then text=result.."  "..clock(seconds) end
-    c:card(12,y+3,innerWidth,23,"raised")
-    c:icon("Clock",18,y+7,15,tint)
-    c:label(40,y+3,inline and 175 or 80,23,title,12,"sub")
+    c:card(panelInset,y+3,innerWidth,style.row,"raised",-4)
+    c:icon("Clock",18,y+3+(style.row-style.icon)/2,style.icon,tint)
+    c:label(40,y+3,inline and 175 or 80,style.row,title,style.body,"sub")
     local canReport=result and not m.ended and not m.result
     local start=inline and 215 or 125
-    c:label(start,y+3,(canReport and 327 or 348)-start,23,text,13,tint,"RIGHT")
-    if canReport then reportIcon(c,m,335,y+8) end
+    c:label(start,y+3,(canReport and 327 or 348)-start,style.row,text,style.value,tint,"RIGHT")
+    if canReport then reportIcon(c,m,335,y+3+math.floor((style.row-13)/2)) end
     local share
     if canReport and not c.readOnly then
         share=function()
@@ -1820,12 +1813,12 @@ local function estimate(c,m,scene,y,a,b,compact,scoreOnly)
     end
     local tip=share and "Click to announce estimate in instance chat|n"..reason
         or reason or "A forecast needs both scores and enough information about the battle."
-    reportHit(c,m,12,y+3,innerWidth,23,share,tip,m)
-    y=y+28
+    reportHit(c,m,panelInset,y+3,innerWidth,style.row,share,tip,m)
+    y=y+style.row+5
     if needed and twoLines then
         local own=(m.team or P.team)==1 and select(1,counts(m)) or select(2,counts(m))
         local action=scene=="Isles" and "Aim for about " or own>=needed and "Hold " or "Aim for "
-        c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",12,"sub")
+        c:label(12,y,innerWidth,22,action..needed..(needed==1 and " base" or " bases").." to win at this score",style.body,"sub")
         local tip=scene=="Isles" and "Approximate target assuming equal income per base and no flag deliveries."
             or "Minimum if you held those bases from now on and the enemy held all others. Capture delays can change the target."
         reportHit(c,m,12,y,innerWidth,22,share,"Announce|n"..tip,m)
@@ -1873,9 +1866,9 @@ function O.draw(c,m,y,scoreOnly)
     end
     local bottom=y-rowStep+buttonSize
     if scene=="Pines" and a and b and math.max(a,b)==2 then
-        c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),12,"gold")
+        c:label(12,y,innerWidth,20,"Next capture wins for "..(a==b and "either team" or a==2 and A or H),style.body,"gold")
         reportHit(c,m,12,y,innerWidth,20,flagScore,"Announce|nFlag score and captures needed")
-        bottom=y+(20+12)/2
+        bottom=y+(20+style.body)/2
         y=y+24
     end
     return O.inlineAnnouncements(c,m,y,bottom)

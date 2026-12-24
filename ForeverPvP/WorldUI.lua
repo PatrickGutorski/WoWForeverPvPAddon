@@ -307,13 +307,14 @@ local function bind(slots)
     end
 end
 
+local style=P.UI.hud
 local function enemyHeader(ui,w,count)
     return ui:panelHeader(0,w,P.UI.panelIcons[3],"Threat Tracker",count>0 and count or "")
 end
 
 -- Keep target buttons and names in the same position as warnings come and go.
 local function row(ui,e,y,w,preview,active,assignedName)
-    local now,h=time(),26
+    local now,h=time(),style.row
     local age=math.max(0,now-e.at)
     local selected=preview and e.selected or e.guid and e.guid==W.units.target
     if selected then ui:card(6,y,w-12,h,"active")
@@ -321,16 +322,16 @@ local function row(ui,e,y,w,preview,active,assignedName)
     ui:art("Strip",12,y+h,w-24,1,"track",-2,.35)
     local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class]
     if coords then
-        local icon=ui:art("Strip",14,y+5,16,16,"white")
+        local icon=ui:art("Strip",14,y+(h-style.icon)/2,style.icon,style.icon,"white")
         icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
         icon:SetTexCoord(unpack(coords))
-    else ui:icon("Battle",14,y+5,16,"sub") end
+    else ui:icon("Battle",14,y+(h-style.icon)/2,style.icon,"sub") end
     local targeting=age==0 and e.targeting
     local warning=active and e.warning and now-e.warned<15
     local width=(not active or targeting) and 170 or w-(warning and 130 or 82)
     local kit=preview and e.samplePing or pingKit(e)
     if kit then width=width-24 end
-    local name=ui:label(40,y,width,25,assignedName or e.name,13,color(e))
+    local name=ui:label(40,y,width,h,assignedName or e.name,style.body,color(e))
     if e.plate and active then
         -- A restricted name may be passed directly to a font string, never
         -- measured, compared, stored or used to build a macro.
@@ -340,7 +341,7 @@ local function row(ui,e,y,w,preview,active,assignedName)
         end
     elseif name:GetStringWidth()>width then
         local font,_,flags=name:GetFont()
-        if font then name:SetFont(font,11,flags) end
+        if font then name:SetFont(font,style.detail,flags) end
     end
     if kit then
         local x=44+math.min(width,math.ceil(name:GetStringWidth()))
@@ -355,11 +356,11 @@ local function row(ui,e,y,w,preview,active,assignedName)
         local r,g,b=name:GetTextColor()
         name:SetTextColor(r,g,b,active and math.max(.5,1-age/28) or .5)
     end
-    if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
-    elseif targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
+    if not active then ui:label(211,y,w-299,h,e.dead and "Dead" or "Last seen",style.detail,"dim","RIGHT")
+    elseif targeting then ui:label(211,y,w-299,h,"Targets you",style.detail,"red","RIGHT") end
     local playerLevel=P.read(UnitLevel,"player")
     local danger=playerLevel and playerLevel>0 and e.level and e.level>playerLevel+2
-    ui:label(w-36,y,26,25,level(e),12,danger and "red" or "white","RIGHT")
+    ui:label(w-36,y,26,h,level(e),style.body,danger and "red" or "white","RIGHT")
     if warning then
         local spell=abilities[e.warning]
         local texture=spell and P.read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spell)
@@ -369,7 +370,7 @@ local function row(ui,e,y,w,preview,active,assignedName)
         icon:SetTexture(texture or "Interface\\Icons\\Ability_Stealth")
         icon:SetTexCoord(.07,.93,.07,.93)
         local prefix=e.possible and "?" or ""
-        ui:label(x+19,y,30,25,prefix..(15-now+e.warned).."s",11,"violet","CENTER")
+        ui:label(x+19,y,30,h,prefix..(15-now+e.warned).."s",style.detail,"violet","CENTER")
     end
     if not preview then
         local hit
@@ -394,9 +395,9 @@ end
 
 local function prominentWarning(ui,alert,y,w,now)
     if alert and alert.warning and now-alert.warned<3 and P.cfg.prominent~=false then
-        ui:card(6,y+3,w-12,26,"raised")
-        ui:label(14,y+3,w-28,26,alert.warning.."   •   "..alert.name,13,"violet","CENTER")
-        return y+32
+        ui:card(6,y+3,w-12,style.row,"raised")
+        ui:label(14,y+3,w-28,style.row,alert.warning.."   •   "..alert.name,style.value,"violet","CENTER")
+        return y+style.row+6
     end
     return y
 end
@@ -416,12 +417,12 @@ function W.drawSample(ui,cfg)
         end
     end
     local y,limit=enemyHeader(ui,w,#rows),math.min(#rows,cfg.worldRows or 8)
-    for i=1,limit do y=y+row(ui,rows[i],y,w,true,true)+2 end
+    for i=1,limit do y=y+row(ui,rows[i],y,w,true,true)+style.gap end
     if #rows>limit then
-        ui:label(12,y,w-24,24,"+"..(#rows-limit).." more enemies",12,"sub")
-        y=y+24
+        ui:label(12,y,w-24,style.row,"+"..(#rows-limit).." more enemies",style.body,"sub")
+        y=y+style.row
     end
-    return prominentWarning(ui,rows[1],y,w,now)+4
+    return prominentWarning(ui,rows[1],y,w,now)+style.gap
 end
 
 function W.draw()
@@ -465,8 +466,8 @@ function W.draw()
         if not P.cfg.onlyKos and stats and (stats.unknownPlayer>0 or stats.unknownTeam>0) then
             message="Some nameplates cannot be identified"
         end
-        ui:label(14,y,w-28,24,message,12,"sub")
-        y=y+24
+        ui:label(14,y,w-28,style.row,message,style.body,"sub")
+        y=y+style.row
     end
     local slots,used,live={},{},{}
     for _,e in ipairs(rows) do live[e.guid or e]=e end
@@ -491,7 +492,7 @@ function W.draw()
                 if current.plate then slot.name=current.name end
             end
             used[slot.enemy]=true
-            y=slot.y+row(ui,slot.enemy,slot.y,w,false,current~=nil,slot.name)+2
+            y=slot.y+row(ui,slot.enemy,slot.y,w,false,current~=nil,slot.name)+style.gap
         end
     end
     local drawn,extra=0,0
@@ -504,18 +505,18 @@ function W.draw()
                 if canBind and (e.plate or e.name:match("^[%a\128-\255 '%-]+$")) then
                     slots[#slots+1]={enemy=e,y=y,width=w,height=h}
                 end
-                y=y+h+2
+                y=y+h+style.gap
                 drawn=drawn+1
             else extra=extra+1 end
         end
     end
-    if extra>0 then ui:label(12,y,w-24,24,"+"..extra.." more enemies",12,"sub"); y=y+24 end
+    if extra>0 then ui:label(12,y,w-24,style.row,"+"..extra.." more enemies",style.body,"sub"); y=y+style.row end
     y=prominentWarning(ui,alert,y,w,now)
     if W.nameplatesOff() then
-        ui:label(14,y,w-28,22,"Nameplates off • Threat Tracker → Tracking",12,"gold","CENTER")
-        y=y+22
+        ui:label(14,y,w-28,style.row,"Nameplates off • Threat Tracker → Tracking",style.body,"gold","CENTER")
+        y=y+style.row
     end
-    f:SetSize(w,y+4)
+    f:SetSize(w,y+style.gap)
     ui:finish()
     f:Show()
     if not locked then

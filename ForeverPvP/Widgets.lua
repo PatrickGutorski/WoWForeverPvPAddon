@@ -1,6 +1,15 @@
 local name,P=...
 local UI={}
 P.UI=UI
+-- Live panels and Edit HUD use the same unscaled dimensions. Panel scale
+-- is applied by the frame, never by individual labels or click targets.
+UI.hud={
+    title=14, body=12, value=13, detail=11, score=16,
+    header=28, row=26, gap=4, inset=12, icon=16,
+    strip=20, bar=2,
+}
+local style=UI.hud
+style.step=style.row+style.gap
 -- Independent secure controls must stay above HUD rows but below Blizzard windows.
 function UI.hudLayer(frame,level)
     frame:SetFrameStrata("LOW")
@@ -96,7 +105,7 @@ function UI:bar(x,y,w,h,fraction,color,trackAlpha,fillAlpha)
     self:art("Strip",x,y,w,h,"track",-2,trackAlpha)
     if fraction and fraction>0 then self:art("Strip",x,y,math.max(2,w*math.min(fraction,1)),h,color or "mint",-1,fillAlpha) end
 end
-UI.objectiveBarHeight=2
+UI.objectiveBarHeight=style.bar
 -- Animate only the highlight. Canvas refreshes reuse it without restarting the sweep.
 local function moveSweep(f,elapsed)
     f.phase=(f.phase+elapsed/2)%1
@@ -146,6 +155,21 @@ function UI:label(x,y,w,h,value,size,color,align,shadow)
     l:SetText(tostring(value or "—"))
     return l
 end
+-- Only use on ordinary, readable text. Preserve a legible minimum on
+-- narrow panels and prefer a familiar abbreviation over tiny lettering.
+function UI.fitHudText(label,size,short)
+    if not label:IsTruncated() then return end
+    if short then
+        label:SetText(short)
+        if not label:IsTruncated() then return end
+    end
+    local font,_,flags=label:GetFont()
+    if not font then return end
+    for smaller=size-1,style.detail,-1 do
+        label:SetFont(font,smaller,flags or "")
+        if not label:IsTruncated() then break end
+    end
+end
 local function fade(self)
     if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
 end
@@ -194,14 +218,14 @@ end
 function UI:rowIndicator(left,y,height,tint)
     self:art("Strip",left+6,y+3,2,height-6,tint)
 end
-UI.panelHeaderHeight=28
+UI.panelHeaderHeight=style.header
 function UI:panelHeader(y,w,icon,title,count,muted)
     local h=UI.panelHeaderHeight
     self:card(0,y,w,h,"raised",-4)
-    self:icon(icon,12,y+7,14,muted and "dim" or "mint")
-    self:label(34,y,w-100,h,title,12,"white")
-    self:label(w-60,y,42,h,count,13,"text","RIGHT")
-    return y+h+4
+    self:icon(icon,style.inset,y+(h-style.icon)/2,style.icon,muted and "dim" or "mint")
+    self:label(34,y,w-100,h,title,style.title,"white")
+    self:label(w-60,y,42,h,count,style.value,"text","RIGHT")
+    return y+h+style.gap
 end
 function UI:badge(name,x,y,size,color)
     self:art("Tile",x,y,size,size,color,-2,.14)
