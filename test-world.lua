@@ -321,6 +321,23 @@ assert(label("Threat Tracker").font==12 and label("Shadow Fang").font==13)
 assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
 assert(b.width==P.objectives.hudWidth and b.height==26)
+do
+    local function click(button,down)
+        b.scripts.PreClick(b,button,down)
+        local text=b:GetAttribute("macrotext1")
+        b.scripts.PostClick(b,button,down)
+        assert(b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+        return text
+    end
+    assert(click("LeftButton",true)=="/targetexact Shadow Fang")
+    assert(click("RightButton",false)=="/targetexact Shadow Fang")
+    assert(click("LeftButton",false)=="/ping [@target,nocombat,harm,nodead] 5")
+    players.target=players.party1target
+    assert(click("LeftButton",false)=="/targetexact Shadow Fang")
+    players.target=nil
+    assert(click("LeftButton",false)=="/targetexact Shadow Fang")
+    players.target=players.nameplate1
+end
 assert(b:GetAttribute("type1")=="macro" and label("Shadow Vale"))
 assert(W.targets[2]:GetAttribute("macrotext1")=="/targetexact Shadow Vale")
 do
@@ -334,7 +351,7 @@ do
     b.scripts.OnEnter(b)
     assert(GameTooltip:GetText():find("Shadow Fang",1,true))
     local text=table.concat(lines,"|")
-    assert(text:find("Left-click row to target",1,true) and text:find("Right-click to manage",1,true))
+    assert(text:find("Left-click to ping this enemy",1,true) and text:find("Right-click to manage",1,true))
     assert(text:find("1 encounter") and text:find("Last encounter") and text:find("Watch"))
     assert(not text:find("zone") and not text:find("32.1",1,true))
     GameTooltip,enemy.zone,enemy.subzone,enemy.x,enemy.y=saved,zone,subzone,x,y
@@ -374,6 +391,10 @@ assert(label("Shadow Fang") and b:GetAttribute("macrotext1")=="/targetexact Shad
 shortOnly=false
 assert(groupScans==1 and not label("72%"))
 locked=true
+b.scripts.PreClick(b,"LeftButton",false)
+assert(b:GetAttribute("shift-type1")=="macro")
+assert(b:GetAttribute("shift-macrotext1")=="/ping [@target,combat,harm,nodead] 1")
+b.scripts.PostClick(b,"LeftButton",false)
 W.mark(P.d,W.near["Player-20"],"Rival")
 plates[2]={namePlateUnitToken="nameplate2"}
 scan()

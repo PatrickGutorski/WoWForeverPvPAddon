@@ -146,7 +146,14 @@ local function tooltip(tip,e,clickable)
     if last then tip:AddLine("Last encounter • "..date("%d %b %H:%M",last.at)) end
     if e.warning then tip:AddLine(e.warning) end
     if e.targeting and time()==e.at then tip:AddLine("Targeting you",1,.4,.4) end
-    if clickable then tip:AddLine("Left-click row to target")
+    if clickable then
+        local locked=P.read(InCombatLockdown)
+        if not locked and e.guid and e.guid==P.read(UnitGUID,"target") then
+            tip:AddLine("Left-click to ping this enemy")
+        else
+            tip:AddLine("Left-click row to target")
+        end
+        if locked then tip:AddLine("Shift+left-click to ping Attack on your current target") end
     elseif P.cfg.worldClick~=false and P.read(InCombatLockdown) then
         tip:AddLine("New targeting assignments unlock after combat.")
     end
@@ -159,6 +166,26 @@ end
 -- inherit the panel's level + 1, so target buttons must sit one level higher.
 local trackerStrata,trackerLevel="LOW",1
 local bindings={}
+-- Forever /ping types 5 and 1 are informational and Attack. Secure actions
+-- cannot be reassigned in combat, so reserve a modifier for the live target.
+local infoPing="/ping [@target,nocombat,harm,nodead] 5"
+local attackPing="/ping [@target,combat,harm,nodead] 1"
+local function beforeTargetClick(self,button,down)
+    if down or button~="LeftButton" or P.read(InCombatLockdown) then return end
+    local slot=bindings[self.trackerIndex]
+    if not slot then return end
+    -- Read the actual target before /targetexact runs, not the last scan.
+    if slot.enemy.guid and slot.enemy.guid==P.read(UnitGUID,"target") then
+        self:SetAttribute("macrotext1",infoPing)
+    end
+end
+local function afterTargetClick(self,button,down)
+    if down or button~="LeftButton" or P.read(InCombatLockdown) then return end
+    local slot=bindings[self.trackerIndex]
+    if slot and self:GetAttribute("macrotext1")==infoPing then
+        self:SetAttribute("macrotext1","/targetexact "..slot.name)
+    end
+end
 W.targets={}
 local function createTargets()
     if W.targets[1] or P.read(InCombatLockdown) then return end
@@ -170,6 +197,9 @@ local function createTargets()
         b:SetFrameLevel(trackerLevel+2)
         b:RegisterForClicks("AnyDown","AnyUp")
         b:SetAttribute("useOnKeyDown",false)
+        b.trackerIndex=i
+        b:SetScript("PreClick",beforeTargetClick)
+        b:SetScript("PostClick",afterTargetClick)
         b:HookScript("OnClick",function(_,button,down)
             if button=="RightButton" and not down and bindings[i] then menu(bindings[i].enemy) end
         end)
@@ -182,14 +212,19 @@ local function createTargets()
         b:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     end
 end
+local function clearBinding(i,b)
+    b:Hide()
+    b:SetAttribute("type1",nil)
+    b:SetAttribute("macrotext1",nil)
+    b:SetAttribute("shift-type1",nil)
+    b:SetAttribute("shift-macrotext1",nil)
+    bindings[i]=nil
+end
 function W.clearTargets()
     if P.read(InCombatLockdown) then return end
     for i,b in ipairs(W.targets) do
         if bindings[i] then
-            b:Hide()
-            b:SetAttribute("type1",nil)
-            b:SetAttribute("macrotext1",nil)
-            bindings[i]=nil
+            clearBinding(i,b)
         end
     end
 end
@@ -203,6 +238,8 @@ local function bind(slots)
         if slot then
             local name=slot.enemy.name
             if not bindings[i] or bindings[i].name~=name then
+                b:SetAttribute("shift-type1","macro")
+                b:SetAttribute("shift-macrotext1",attackPing)
                 b:SetAttribute("type1","macro")
                 b:SetAttribute("macrotext1","/targetexact "..name)
             end
@@ -214,10 +251,7 @@ local function bind(slots)
             b:SetSize(slot.width,slot.height)
             b:Show()
         elseif bindings[i] then
-            b:Hide()
-            b:SetAttribute("type1",nil)
-            b:SetAttribute("macrotext1",nil)
-            bindings[i]=nil
+            clearBinding(i,b)
         end
     end
 end
