@@ -444,12 +444,30 @@ local function finishIn(points,n,pending)
     if n==0 then return math.huge end
     return t+(2000-points)/rate[n]
 end
--- Sample stable Darkspear income. Reject jumps (flag deposits), changed
--- ownership and long gaps instead of extrapolating them across the match.
+-- A deposit changes the real score but is not recurring income. Shift
+-- both overlapping baselines by the jump without advancing the tick clock.
+local function scoreTick(s,side,points,delta,now)
+    if delta==0 then return end
+    local first,base,tick="first"..side,"base"..side,"tick"..side
+    if delta>40 then
+        s[first]=s[first]+delta
+        if s.nextAt then s["next"..side]=s["next"..side]+delta end
+        return
+    end
+    -- Discard the partial interval at entry. Count distinct scoring
+    -- seconds, not the number of widget callbacks in the same frame.
+    if not s[base] then s[base],s[first]=now,points end
+    if now~=s[tick] then
+        s["ticks"..side]=(s["ticks"..side] or 0)+1
+        s["interval"..side]=now-(s[tick] or s.last)
+        s[tick]=now
+    end
+end
 local function sample(m,a,b)
     local left,right,unknown=counts(m)
     local s=m.sample
     local now=time()
+    if s then s.stale=nil end
     if s and left==s.left and right==s.right then
         local stalledA=(left>0 or unknown) and now-(s.tickA or s.last)>20
         local stalledB=(right>0 or unknown) and now-(s.tickB or s.last)>20
@@ -460,20 +478,12 @@ local function sample(m,a,b)
         if stalledA or stalledB or s.stalled then s=nil end
     end
     if not s or left~=s.left or right~=s.right or now-s.last>6
-        or a<s.a or b<s.b or a-s.a>40 or b-s.b>40 then
+        or a<s.a or b<s.b then
         m.sample={at=now,last=now,a=a,b=b,left=left,right=right,firstA=a,firstB=b,tickA=now,tickB=now}
         return
     end
-    -- The first score may have been read halfway through a scoring interval.
-    -- Start each faction's rate at its first observed increase instead.
-    if a~=s.a then
-        if not s.baseA then s.baseA,s.firstA=now,a end
-        s.intervalA,s.tickA=now-(s.tickA or s.last),now
-    end
-    if b~=s.b then
-        if not s.baseB then s.baseB,s.firstB=now,b end
-        s.intervalB,s.tickB=now-(s.tickB or s.last),now
-    end
+    scoreTick(s,"A",a,a-s.a,now)
+    scoreTick(s,"B",b,b-s.b,now)
     s.a,s.b,s.last=a,b,now
     -- Overlap windows so retiring older points never restarts the warm-up.
     if s.nextAt and now-s.at>=75 then
@@ -649,7 +659,8 @@ function O.update(m,freshMap,widgetIDs)
     end
     if freshMap then O.markers(m,seen) end
     if resource and not a then
-        if scene=="Basin" then m.scoreTimes={stale=true} else m.sample=nil end
+        if scene=="Basin" then m.scoreTimes={stale=true}
+        elseif m.sample then m.sample.stale=true end
         return
     end
     if scene=="Basin" and a==0 and b==0 then
@@ -706,7 +717,15 @@ function O.forecast(m,a,b)
         reason="Current bases hold and active captures finish uncontested. Server ticks can shift the result."
     elseif scene=="Isles" and m.sample then
         local s=m.sample
-        if s.stalled or s.last-s.at<25 then return end
+        if s.stale or s.stalled or s.left~=left or s.right~=right then return end
+        -- Fast ticks need less warm-up. Keep the longer observation window
+        -- for sparse updates, including offset ticks after a late join.
+        local elapsed=s.last-s.at
+        if elapsed<25 then
+            if elapsed<8 then return end
+            if (left>0 or unknown or a>s.firstA) and (s.ticksA or 0)<3 then return end
+            if (right>0 or unknown or b>s.firstB) and (s.ticksB or 0)<3 then return end
+        end
         ta=paceETA(a,s.firstA,s.baseA or s.at,s.tickA or s.last,s.intervalA,s.last)
         tb=paceETA(b,s.firstB,s.baseB or s.at,s.tickB or s.last,s.intervalB,s.last)
         -- A flat score is evidence of no income only with confirmed zero bases.
@@ -1686,6 +1705,12 @@ local function estimate(c,m,scene,y,a,b,compact)
     -- Keep secure wheel positions fixed while the forecast warms up or stalls.
     if not needed then y=y+12 end
     local text=not a and "Waiting for score" or scene=="Isles" and "Measuring pace" or "Awaiting control"
+    if scene=="Isles" and a and m.sample then
+        local s=m.sample
+        if s.stale then text="Waiting for score update"
+        elseif s.stalled then text="Waiting for points"
+        elseif a==0 and b==0 then text="Waiting for first points" end
+    end
     if result then text=result.."  "..clock(seconds) end
     c:card(12,y+3,innerWidth,23,"raised")
     c:icon("Clock",18,y+7,15,tint)

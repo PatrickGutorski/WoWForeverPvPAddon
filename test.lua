@@ -2378,7 +2378,9 @@ for j=1,30 do
     now=now+1; left=100+j*2; right=200+j; O.update(di)
 end
 assert(O.forecast(di,left,right)=="Win")
-left=left+100; O.update(di); assert(not O.forecast(di,left,right))
+-- Deposits change the remaining score, never the measured scoring rate.
+left=left+100; O.update(di)
+assert(di.bars=="260 / 230" and select(2,O.forecast(di,left,right))==870)
 -- Sustained Darkspear income must survive multiple sample windows.
 do
     local savedTime,savedLeft,savedRight=now,left,right
@@ -2395,7 +2397,7 @@ do
     step(0,0)
     for i=1,200 do
         local result,eta=step(2,1)
-        if i<25 then assert(not result)
+        if i<8 then assert(not result)
         else assert(result=="Win" and eta==500-i,"Darkspear forecast at "..i) end
     end
     game.team=0
@@ -2405,7 +2407,7 @@ do
         assert(result=="Loss" and eta==300)
     end
     assert(not step(0,0))
-    for i=1,25 do assert(not step(2,1)) end
+    for i=1,25 do assert((step(2,1)~=nil)==(i>=9)) end
     local result,eta=step(2,1)
     assert(result=="Loss" and eta==274)
     -- A frozen scoring faction matters even if its opponent still gains points.
@@ -2414,6 +2416,61 @@ do
     send(game,"ALLIANCE","Alliance controls Camp!")
     for i=1,26 do step(2,0) end
     assert(O.forecast(game,left,right)=="Loss")
+    now,left,right=savedTime,savedLeft,savedRight
+end
+-- Interrupted Darkspear widgets and repeated flag deposits must not
+-- force a fresh warm-up while both sides keep their bases and pace.
+do
+    local savedTime,savedLeft,savedRight=now,left,right
+    local game={map=di.map,opening=true,team=1}
+    send(game,"ALLIANCE","Alliance controls Shipwreck Cove!")
+    send(game,"HORDE","Horde controls Camp!")
+    for i=0,90 do
+        now=now+1
+        left,right=500+2*i+100*math.floor(i/15),500+i+60*math.floor(i/18)
+        if i%15==0 or i%18==0 then
+            local a,b=left,right
+            if i%15==0 and i>0 then left=left-100 end
+            if i%18==0 and i>0 then right=right-60 end
+            O.update(game)
+            left,right=a,b
+        end
+        if i%13==0 and i>0 then
+            local a=left
+            left=secret
+            O.update(game)
+            assert(not O.forecast(game,a,right))
+            left=a
+        end
+        O.update(game)
+        local result,eta=O.forecast(game,left,right)
+        if i>=8 then assert(result=="Win" and eta==(2000-left)/2,"Darkspear interruption at "..i) end
+    end
+    -- A full missed second should pause the forecast, then recover.
+    local previous=left
+    now=now+1
+    left=secret
+    O.update(game)
+    assert(not O.forecast(game,previous,right))
+    now,left,right=now+1,previous+4,right+2
+    O.update(game)
+    assert(select(2,O.forecast(game,left,right))==(2000-left)/2)
+    local valid=game.bars
+    left=left-100
+    O.update(game)
+    assert(game.bars==valid and not O.forecast(game,left+100,right))
+    now=now+7
+    left=left+114
+    O.update(game)
+    assert(not O.forecast(game,left,right))
+    for i=1,8 do
+        now,left,right=now+1,left+2,right+1
+        O.update(game)
+    end
+    assert(O.forecast(game,left,right)=="Win")
+    send(game,"HORDE","Horde controls Shipwreck Cove!")
+    O.update(game)
+    assert(not O.forecast(game,left,right))
     now,left,right=savedTime,savedLeft,savedRight
 end
 -- Late entry: a loading zero and a partial first tick are not scoring history.
@@ -3657,6 +3714,7 @@ do
         pair.shownState=0
         refresh()
         assert(game.bars=="1124 / 995" and not O.forecast(game,1124,995))
+        if code=="di" then assert(shown("Waiting for score update")) end
         assert(not estimateIcon("Chat") and not estimateIcon("Check"))
         assert(buttons[base].y==firstY,code.." objectives moved on stalled forecast")
         P.view=1
