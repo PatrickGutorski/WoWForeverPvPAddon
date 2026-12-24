@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.113
+
+- Games, wins, losses and win rates now follow the selected time range across the Overview summary, battleground cards and map details.
+- All Time uses WoW lifetime statistics when available and falls back to saved matches. Shorter periods use saved matches, with undecided battles excluded from win rates.
+
 ## 0.3.112
 
 - Joining Warsong Gulch or Darkspear Islands mid-match now restores flag states from live markers, visible carrier buffs and objective tooltips. A steady absence of carrier markers can also indicate a flag at home.
