@@ -31,6 +31,14 @@ P.read=read
 local function field(t,k)
     if type(t)=="table" and clean(t) then return clean(t[k]) end
 end
+-- Forever stores the plate's displayed unit in unitToken. Older clients
+-- used namePlateUnitToken. A cleared or inaccessible plate has no unit.
+function P.plateUnit(plate)
+    if not plate then return end
+    local get=read(field,plate,"GetUnit")
+    local unit=read(get,plate) or read(field,plate,"unitToken") or read(field,plate,"namePlateUnitToken")
+    if type(unit)=="string" and unit~="" then return unit end
+end
 local function bounded(t,v,n)
     t[#t+1]=v
     if #t>n then table.remove(t,1) end

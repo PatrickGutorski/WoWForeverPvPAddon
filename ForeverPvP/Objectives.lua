@@ -584,7 +584,7 @@ local function recoverFlags(m,scene,ids,freshMap)
             if carrying[first] and carrying[last] then break end
             local plate=plates and read(element,plates,k)
             if not plate then break end
-            local unit=read(function() return plate.namePlateUnitToken end)
+            local unit=P.plateUnit(plate)
             if unit then check(unit) end
         end
     end

@@ -149,6 +149,7 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 | /fpvp session | Start a new session without clearing records |
 | /fpvp gear | Open the gear catalog |
 | /fpvp export | Select match CSV for copying |
+| /fpvp threats | Show the last Threat Tracker scan counts in chat without player names. Other includes friendly players and non-player units. |
 | /fpvp debug | Open Settings → Tools for diagnostics |
 
 In **Battlegrounds → Match history**, choose All battlegrounds or a map, then click a match to see its roster. Open the time range dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.

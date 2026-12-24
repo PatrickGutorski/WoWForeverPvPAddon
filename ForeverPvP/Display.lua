@@ -2995,6 +2995,7 @@ end
 SLASH_FOREVERPVPCONTROL1="/fpvp"
 SlashCmdList.FOREVERPVPCONTROL=function(input)
     local cmd=input:match("^(%S*)")
+    if cmd=="threats" then return P.world.diagnose() end
     if cmd=="edit" then
         if L.draft then L.close(false) else L.open() end
         return
@@ -3014,6 +3015,6 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, debug, edit, live, session, gear, export") end
+    else print("/fpvp  •  hud, settings, debug, threats, edit, live, session, gear, export") end
     P.render()
 end

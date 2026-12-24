@@ -590,6 +590,37 @@ do
         now=now+8
         scan()
         assert(not W.near["Player-70"])
+        -- Reload in Warsong with a nameplate already on screen, no add
+        -- event, no selected enemy, and no group target to mask a missed scan.
+        local oldPlayers,oldPlates,oldMap=players,plates,P.d.live.map
+        P.d.live.map="Warsong Gulch"
+        players={nameplate2="Player-2"}
+        plates={{GetUnit=function() return "nameplate2" end}}
+        emit("PLAYER_ENTERING_WORLD")
+        scan()
+        W.draw()
+        assert(label("Frostbite") and W.units.nameplate2=="Player-2","WSG reload missed GetUnit plate")
+        plates={{unitToken="nameplate2"},{GetUnit=function() error("unavailable") end}}
+        now=now+16
+        scan()
+        assert(W.near["Player-2"].at==now,"WSG lost a visible nameplate")
+        local output,previous=nil,print
+        print=function(line) output=line end
+        SlashCmdList.FOREVERPVPCONTROL("threats")
+        print=previous
+        assert(output:find("Enemy plates 1") and output:find("Rows 1") and not output:find("Frostbite"))
+        emit("PLAYER_ENTERING_WORLD")
+        plates={}
+        players.nameplate2=nil
+        add(2)
+        assert(not W.near["Player-2"])
+        players.nameplate2="Player-2"
+        scan()
+        assert(W.units.nameplate2=="Player-2")
+        remove(2)
+        scan()
+        assert(not W.units.nameplate2 and W.plateStats.units==0)
+        players,plates,P.d.live.map=oldPlayers,oldPlates,oldMap
         P.teamMatch={}
         emit("CHAT_MSG_PING","Threatening alert: Ember Vale")
         assert(not W.near["Player-70"])

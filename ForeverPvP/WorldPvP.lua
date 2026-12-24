@@ -19,6 +19,8 @@ local function reset()
     W.pending,W.removedAt,W.removed,W.massRemoval=nil,0,0,nil
     W.nextGroup=nil
     W.group={}
+    W.plates={}
+    W.plateStats=nil
     W.generation=(W.generation or 0)+1
 end
 reset()
@@ -232,19 +234,20 @@ local function observedEnemy(u,id)
 end
 local function observe(u)
     W.units[u]=nil
-    if read(UnitIsVisible,u)==false then return end
+    if read(UnitIsVisible,u)==false then return nil,"hidden" end
     local id=read(UnitGUID,u)
     if not id and P.d.live and roster() and read(UnitIsPlayer,u) then
         local row=byName[enemyName(u)]
         id=row and row.guid
     end
-    if not id or id==P.guid then return end
+    if not id then return nil,"noID" end
+    if id==P.guid then return nil,"other" end
     local enemy,r=observedEnemy(u,id)
-    if not enemy then return end
+    if not enemy then return nil,"other" end
     local watch=W.list(P.d)[id]
     local name=enemyName(u,W.near[id] or watch)
     if not name and r and r.name~="—" then name=r.name end
-    if not name then return end
+    if not name then return nil,"noName" end
     local now=time()
     local e=W.near[id] or {guid=id}
     local fresh=not e.at or now-e.at>=15
@@ -343,8 +346,11 @@ function W.event(_,event,a,b,c)
     if tokens[event] then
         observe(tokens[event])
         if event=="PLAYER_TARGET_CHANGED" then W.draw() end
-    elseif event=="NAME_PLATE_UNIT_ADDED" then observe(a)
+    elseif event=="NAME_PLATE_UNIT_ADDED" then
+        W.plates[a]=true
+        observe(a)
     elseif event=="NAME_PLATE_UNIT_REMOVED" then
+        W.plates[a]=nil
         local e=W.near[W.units[a]]
         W.units[a]=nil
         if e and not e.dead and e.close and time()-e.close<=1 and time()>=(W.ready or 0) then
@@ -379,19 +385,27 @@ end
 local function scanPlates()
     local plates=read(C_NamePlate and C_NamePlate.GetNamePlates)
     local seen={}
+    local stats={frames=0,units=0,hidden=0,noID=0,other=0,noName=0,enemies=0}
     if plates then
-        for i=1,#plates do
-            local unit=safe(safe(plates,i),"namePlateUnitToken")
+        for _,plate in pairs(plates) do
+            stats.frames=stats.frames+1
+            local unit=P.plateUnit(plate)
             if unit then seen[unit]=true end
         end
     end
+    -- The add event may precede the GUID/name becoming readable. Keep its
+    -- token until removal even if a frame temporarily has no accessible unit.
+    for u in pairs(W.plates) do seen[u]=true end
     for u in pairs(W.units) do
-        if u:match("^nameplate") then
-            if not plates then seen[u]=true
-            elseif not seen[u] then W.units[u]=nil end
-        end
+        if u:match("^nameplate") and not seen[u] then W.units[u]=nil end
     end
-    for u in pairs(seen) do observe(u) end
+    for u in pairs(seen) do
+        local enemy,reason=observe(u)
+        stats.units=stats.units+1
+        local key=enemy and "enemies" or reason
+        stats[key]=stats[key]+1
+    end
+    W.plateStats=stats
 end
 local function scanGroup()
     for u in pairs(W.group) do W.units[u]=nil end
@@ -461,6 +475,13 @@ function W.rows()
         return a.guid<b.guid
     end)
     return rows
+end
+function W.diagnose()
+    local s=W.plateStats
+    if not tracking() then print("Threat Tracker • Scanning disabled in this area"); return end
+    if not s then print("Threat Tracker • Waiting for first scan"); return end
+    print(("Threat Tracker • %s • Plates %d • Units %d • Hidden %d • No ID %d • Other %d • No name %d • Enemy plates %d • Rows %d"):format(
+        P.layout.area(),s.frames,s.units,s.hidden,s.noID,s.other,s.noName,s.enemies,#W.rows()))
 end
 function W.start()
     P.d.realm=GetRealmName()
