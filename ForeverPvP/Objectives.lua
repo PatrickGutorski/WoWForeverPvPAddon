@@ -347,6 +347,7 @@ end
 function O.scores(m,seen)
     local scene=O.scene(m.map)
     local goal=scene=="Pines" and 3 or 2000
+    local textScores=scene=="Pines" or scene=="Isles" or scene=="Basin"
     local pattern="(%d+)%s*/%s*"..goal.."%f[%D]"
     local w=C_UIWidgetManager or {}
     local id=read(w.GetTopCenterWidgetSetID)
@@ -362,7 +363,7 @@ function O.scores(m,seen)
             local l,r,limit=read(function() return bar.leftBarValue,bar.rightBarValue,bar.leftBarMax end)
             if l and r and (scene=="Frost" or (not limit or limit==goal) and l<=goal and r<=goal) then scores.left,scores.right=l,r end
         end
-        if scene=="Pines" or scene=="Isles" then
+        if textScores then
             local pair=read(w.GetDoubleIconAndTextWidgetVisualizationInfo,wid)
             if pair then
                 local shown,left,right,lt,rt=read(function()
@@ -371,7 +372,7 @@ function O.scores(m,seen)
                 local a,b=widgetPoints(left,goal),widgetPoints(right,goal)
                 if shown==1 and a and b then
                     if faction((lt or ""):lower())==H or faction((rt or ""):lower())==A then a,b=b,a end
-                    -- Continue scanning for Darkspear base icons after the scores.
+                    -- Continue scanning for base icons after the scores.
                     scores.pairA,scores.pairH=a,b
                 end
             end
@@ -382,7 +383,7 @@ function O.scores(m,seen)
             if shown==1 and label then
                 local who=faction((label.." "..(tooltip or "")):lower())
                 local points
-                if scene=="Pines" or scene=="Isles" then points=widgetPoints(label,goal)
+                if textScores then points=widgetPoints(label,goal)
                 else points=label:match(pattern) end
                 if who and points then scores[who]=tonumber(points) end
             end
@@ -453,11 +454,11 @@ function O.update(m,freshMap)
         else flagTotals(m) end
         return
     end
-    if scene=="Isles" then
+    if scene=="Isles" or scene=="Basin" then
         local oldA,oldB=currentScores(m)
         -- Retain the last score across unreadable or stale widget updates.
         if not a or not b or a<0 or b<0 or a>2000 or b>2000 or (oldA and (a<oldA or b<oldB)) then
-            m.sample=nil
+            if scene=="Basin" then m.scoreTimes={stale=true} else m.sample=nil end
             if freshMap then O.markers(m,seen) end
             return
         end
@@ -490,6 +491,7 @@ function O.forecast(m,a,b)
         end
         local last=m.scoreTimes
         if last then
+            if last.stale then return end
             -- Estimate progress between ticks. Stop if the score feed stalls.
             local ageA=time()-last.atA
             local ageH=time()-last.atH

@@ -1869,8 +1869,10 @@ ab.team=0
 assert(O.forecast(ab,left,right)=="Loss")
 now=now+21; O.update(ab)
 assert(not O.forecast(ab,left,right))
-left=secret; O.update(ab); assert(not ab.bars)
+left=secret; O.update(ab)
+assert(ab.bars=="1240 / 980" and not O.forecast(ab,1240,980))
 left=1240
+O.update(ab)
 send(ab,"HORDE","Someone has assaulted the Gold Mine!")
 local projected,eta=O.forecast(ab,1240,980)
 assert(projected=="Win" and eta>600 and eta<650)
@@ -2969,15 +2971,19 @@ do
     simulateMatch("di")
     assert(share("Announce|nRecent resource"):find("Aim for about 2 bases"))
     assert(share("Click to announce timer in instance chat"):find("Ruins contested"))
-    do
+    for _,code in ipairs({"ab","di"}) do
+        simulateMatch(code)
         local game,manager=P.d.live,C_UIWidgetManager
+        game.bars=nil
+        local base=game.nodes[1].name
+        game.nodes[1].state="Unknown"
         local pair={shownState=1,leftText="995",rightText="|cffffffff1,124 / 2,000|r",
             leftTooltip="Horde",rightTooltip="Alliance"}
         C_UIWidgetManager={GetTopCenterWidgetSetID=const(1),
             GetAllWidgetsBySetID=const({{widgetID=9},{widgetID=10}}),
             GetDoubleIconAndTextWidgetVisualizationInfo=function(id) if id==9 then return pair end end,
             GetDoubleStateIconRowVisualizationInfo=function(id)
-                if id==10 then return {shownState=1,leftIcons={{iconState=1,state1Tooltip="Shipwreck Cove"}}} end
+                if id==10 then return {shownState=1,leftIcons={{iconState=1,state1Tooltip=base}}} end
             end}
         local function refresh()
             event("UPDATE_UI_WIDGET",{widgetID=9})
@@ -2988,14 +2994,17 @@ do
         assert(game.nodes[1].state=="Alliance")
         pair.shownState=0
         refresh()
-        assert(game.bars=="1124 / 995" and not game.sample)
-        pair.shownState,pair.leftText,pair.rightText=1,"800","900"
+        assert(game.bars=="1124 / 995" and not O.forecast(game,1124,995))
+        pair.shownState,pair.leftText,pair.rightText=1,"1000","900"
         refresh()
         assert(game.bars=="1124 / 995")
         pair.leftText,pair.rightText="1000","1250"
         refresh()
         assert(game.bars=="1250 / 1000" and shown("1250") and shown("1000"))
         C_UIWidgetManager=manager
+    end
+    do
+        local game=P.d.live
         for team=0,1 do
             game.team=team
             local function checkFlag(side,action,rgb)
