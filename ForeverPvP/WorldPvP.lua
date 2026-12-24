@@ -186,14 +186,29 @@ local function aura(u,e)
     end
     if e.aura then e.aura,e.warning=nil,nil end
 end
+-- Forever returns the surname separately. Keep the same full name for
+-- the label and /targetexact even if a later scan only exposes a first name.
+local function enemyName(u,known)
+    local first,last=read(UnitNameUnmodified,u)
+    if not first or first=="" then first,last=read(UnitName,u) end
+    if type(first)~="string" or first=="" then return end
+    if first:find(" ",1,true) then return first end
+    if type(last)=="string" and last~="" then return first.." "..last end
+    local full=read(GetUnitName,u,false)
+    if type(full)=="string" and full:sub(1,#first+1)==first.." " then return full end
+    if known and known.name and known.name:sub(1,#first+1)==first.." " then return known.name end
+    return first
+end
 local function observe(u)
     W.units[u]=nil
     if not read(UnitIsPlayer,u) or read(UnitIsVisible,u)==false then return end
     local faction=read(UnitFactionGroup,u)
     if faction~=(P.team==1 and "Horde" or "Alliance") then return end
     local id=read(UnitGUID,u)
-    local name=read(UnitNameUnmodified,u) or read(UnitName,u)
-    if not id or not name then return end
+    if not id then return end
+    local watch=W.list(P.d)[id]
+    local name=enemyName(u,W.near[id] or watch)
+    if not name then return end
     local now=time()
     local e=W.near[id] or {guid=id}
     local fresh=not e.at or now-e.at>=15
@@ -209,7 +224,6 @@ local function observe(u)
     if u:match("^nameplate") and (e.class=="ROGUE" or e.class=="DRUID") then
         e.close=read(CheckInteractDistance,u,3) and now or nil
     end
-    local watch=W.list(P.d)[id]
     if watch then
         watch.guild=e.guild or watch.guild
         watch.at,watch.zone,watch.name,watch.level,watch.class=now,e.zone,name,e.level,e.class

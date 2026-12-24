@@ -276,7 +276,16 @@ players.raid1target="Player-21"
 players.target=players.nameplate1
 UnitIsUnit=function(u) return u=="nameplate1target" or u=="targettarget" end
 local names={["Player-1"]="Shadow Fang",["Player-2"]="Frostbite",["Player-20"]="Rival",["Player-21"]="Blade"}
-UnitNameUnmodified=function(u) return names[players[u]] end
+local shortOnly=false
+UnitNameUnmodified=function(u)
+    local guid=players[u]
+    if guid=="Player-1" then
+        if shortOnly then return "Shadow" end
+        return "Shadow","Fang"
+    end
+    if guid=="Player-20" then return "Shadow","Vale" end
+    return names[guid]
+end
 local healthReads=0
 UnitHealth=function() healthReads=healthReads+1; return 72 end
 UnitHealthMax=function() healthReads=healthReads+1; return 100 end
@@ -312,6 +321,8 @@ assert(label("Threat Tracker").font==12 and label("Shadow Fang").font==13)
 assert(not label("72%") and not label("Health bars"))
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
 assert(b.width==P.objectives.hudWidth and b.height==26)
+assert(b:GetAttribute("type1")=="macro" and label("Shadow Vale"))
+assert(W.targets[2]:GetAttribute("macrotext1")=="/targetexact Shadow Vale")
 do
     local enemy=W.near["Player-1"]
     local saved,zone,subzone,x,y=GameTooltip,enemy.zone,enemy.subzone,enemy.x,enemy.y
@@ -321,6 +332,7 @@ do
     GameTooltip=CreateFrame()
     function GameTooltip:AddLine(line) lines[#lines+1]=line end
     b.scripts.OnEnter(b)
+    assert(GameTooltip:GetText():find("Shadow Fang",1,true))
     local text=table.concat(lines,"|")
     assert(text:find("Left-click row to target",1,true) and text:find("Right-click to manage",1,true))
     assert(text:find("1 encounter") and text:find("Last encounter") and text:find("Watch"))
@@ -335,8 +347,11 @@ assert(not b:IsShown() and not b:GetAttribute("macrotext1") and not W.panel:IsSh
 P.layout.close(false)
 assert(b:IsShown() and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
 now=now+1
+shortOnly=true
 scan()
 W.draw()
+assert(label("Shadow Fang") and b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
+shortOnly=false
 assert(groupScans==1 and not label("72%"))
 locked=true
 W.mark(P.d,W.near["Player-20"],"Rival")

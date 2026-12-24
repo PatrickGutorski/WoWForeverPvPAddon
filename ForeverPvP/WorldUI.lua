@@ -170,7 +170,6 @@ local function createTargets()
         b:SetFrameLevel(trackerLevel+2)
         b:RegisterForClicks("AnyDown","AnyUp")
         b:SetAttribute("useOnKeyDown",false)
-        b:SetAttribute("type1","macro")
         b:HookScript("OnClick",function(_,button,down)
             if button=="RightButton" and not down and bindings[i] then menu(bindings[i].enemy) end
         end)
@@ -188,6 +187,7 @@ function W.clearTargets()
     for i,b in ipairs(W.targets) do
         if bindings[i] then
             b:Hide()
+            b:SetAttribute("type1",nil)
             b:SetAttribute("macrotext1",nil)
             bindings[i]=nil
         end
@@ -203,6 +203,7 @@ local function bind(slots)
         if slot then
             local name=slot.enemy.name
             if not bindings[i] or bindings[i].name~=name then
+                b:SetAttribute("type1","macro")
                 b:SetAttribute("macrotext1","/targetexact "..name)
             end
             slot.name=name
@@ -214,6 +215,7 @@ local function bind(slots)
             b:Show()
         elseif bindings[i] then
             b:Hide()
+            b:SetAttribute("type1",nil)
             b:SetAttribute("macrotext1",nil)
             bindings[i]=nil
         end
@@ -238,17 +240,24 @@ local function row(ui,e,y,w,preview,active,assignedName)
         icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
         icon:SetTexCoord(unpack(coords))
     else ui:icon("Battle",14,y+5,16,"sub") end
-    local name=ui:label(40,y,170,25,assignedName or e.name,13,color(e))
+    local targeting=age==0 and e.targeting
+    local warning=active and e.warning and now-e.warned<15
+    local width=(not active or targeting) and 170 or w-(warning and 130 or 82)
+    local name=ui:label(40,y,width,25,assignedName or e.name,13,color(e))
+    if name:GetStringWidth()>width then
+        local font,_,flags=name:GetFont()
+        if font then name:SetFont(font,11,flags) end
+    end
     if age>0 or not active then
         local r,g,b=name:GetTextColor()
         name:SetTextColor(r,g,b,active and math.max(.5,1-age/28) or .5)
     end
     if not active then ui:label(211,y,w-299,25,e.dead and "Dead" or "Last seen",11,"dim","RIGHT")
-    elseif age==0 and e.targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
+    elseif targeting then ui:label(211,y,w-299,25,"Targets you",11,"red","RIGHT") end
     local playerLevel=P.read(UnitLevel,"player")
     local danger=playerLevel and playerLevel>0 and e.level and e.level>playerLevel+2
     ui:label(w-36,y,26,25,level(e),12,danger and "red" or "white","RIGHT")
-    if active and e.warning and now-e.warned<15 then
+    if warning then
         local spell=abilities[e.warning]
         local texture=spell and P.read(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture,spell)
         local x=w-85
