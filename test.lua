@@ -136,7 +136,14 @@ do
     TooltipDataProcessor={AddTooltipPostCall=function(kind,fn) assert(kind==0); post=fn end}
     hooksecurefunc=function(name) error("Unexpected Blizzard hook "..name) end
     ContainerFrame_GenerateFrame,MerchantFrame_UpdateMerchantInfo,MerchantFrame_UpdateBuybackInfo=noop,noop,noop
+    -- A protected event can trigger Blizzard's popup even inside pcall.
+    -- Record attempts outside the call so a swallowed error cannot pass.
+    local registered={}
+    function widget:RegisterEvent(name) registered[name]=true end
     event("PLAYER_LOGIN")
+    widget.RegisterEvent=nil
+    assert(registered.NAME_PLATE_UNIT_ADDED)
+    assert(not registered.UNIT_PING_PIN_ADDED and not registered.UNIT_PING_PIN_REMOVED)
     C_Timer.NewTicker=oldTicker
     P.testIndicators={post=post,poll=poll}
     local output,previous={},print

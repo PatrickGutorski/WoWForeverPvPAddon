@@ -136,16 +136,8 @@ local function menu(e)
 end
 local abilities={Stealth=1784,Vanish=1856,Prowl=5215,Shadowmeld=20580,
     ["Possible stealth"]=1784,["Possible prowl"]=5215}
-local pingLabels={Attack="Attack",Warning="Warning",Assist="Assist",OnMyWay="On my way",
-    NonThreat="Information",Threat="Threat"}
-local function pingKit(e)
-    local pin=W.pins[e.guid]
-    if pin and pin.expires>time() then return pin.kit end
-end
 local function tooltip(tip,e,clickable)
     details(tip,e)
-    local kit=pingKit(e)
-    if kit then tip:AddLine("Ping • "..(pingLabels[kit] or kit),1,.82,.5) end
     local count,last=0,nil
     for _,r in ipairs(P.d.encounters or {}) do
         if r.guid==e.guid then count=count+1; last=r end
@@ -285,21 +277,10 @@ local function row(ui,e,y,w,preview,active,assignedName)
     local targeting=age==0 and e.targeting
     local warning=active and e.warning and now-e.warned<15
     local width=(not active or targeting) and 170 or w-(warning and 130 or 82)
-    local kit=preview and e.samplePing or pingKit(e)
-    if kit then width=width-24 end
     local name=ui:label(40,y,width,25,assignedName or e.name,13,color(e))
     if name:GetStringWidth()>width then
         local font,_,flags=name:GetFont()
         if font then name:SetFont(font,11,flags) end
-    end
-    if kit then
-        local x=44+math.min(width,math.ceil(name:GetStringWidth()))
-        local atlas="Ping_Marker_Icon_"..kit
-        if P.read(C_Texture and C_Texture.GetAtlasInfo,atlas) then
-            ui:art("Chat",x,y+3,20,20,"white"):SetAtlas(atlas,false)
-        else
-            ui:icon(kit=="Attack" and "Battle" or "Chat",x+2,y+5,16,kit=="Attack" and "red" or "gold")
-        end
     end
     if age>0 or not active then
         local r,g,b=name:GetTextColor()
@@ -330,7 +311,7 @@ end
 
 local function sampleRows(now,warned)
     return {{name="Shadowfang",class="ROGUE",level=60,reason="Corpse camping",warning="Vanish",warned=warned,at=now,selected=true},
-            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now,samplePing="Attack"},
+            {name="Frostbite",class="MAGE",level=58,reason="Ganking",at=now},
             {name="Bloodrage",class="WARRIOR",level=60,at=now,targeting=true}}
 end
 

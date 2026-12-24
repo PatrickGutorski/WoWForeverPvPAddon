@@ -391,40 +391,6 @@ assert(label("Shadow Fang") and b:GetAttribute("macrotext1")=="/targetexact Shad
 shortOnly=false
 assert(groupScans==1 and not label("72%"))
 locked=true
--- Native events supply only the target GUID and texture kit. No sender
--- addon or local targeting action is required, including in lockdown.
-do
-    local widget=getmetatable(W.panel)
-    local oldTexture,oldAtlas=C_Texture,widget.SetAtlas
-    C_Texture={GetAtlasInfo=function(atlas) return {name=atlas} end}
-    function widget:SetAtlas(atlas) self:SetTexture(atlas) end
-    local function marker(kit)
-        for _,t in ipairs(W.panel.ui.pools.tex) do
-            if t.visible and t.texturePath=="Ping_Marker_Icon_"..kit then return t end
-        end
-    end
-    local y=label("Shadow Vale").y
-    emit("UNIT_PING_PIN_ADDED","Player-20","Attack")
-    assert(marker("Attack").y==y-3 and label("Shadow Vale").y==y)
-    assert(b:GetAttribute("macrotext1")=="/targetexact Shadow Fang")
-    emit("UNIT_PING_PIN_ADDED","Player-20","NonThreat")
-    assert(not marker("Attack") and marker("NonThreat").y==y-3)
-    emit("UNIT_PING_PIN_REMOVED","Player-20")
-    assert(not marker("NonThreat"))
-    emit("UNIT_PING_PIN_ADDED","Creature-2","Attack")
-    assert(not next(W.pins))
-    emit("UNIT_PING_PIN_ADDED","Player-2","Warning")
-    assert(not W.near["Player-2"] and not marker("Warning"))
-    plates[2]={namePlateUnitToken="nameplate2"}
-    scan()
-    W.draw()
-    assert(marker("Warning").y==label("Frostbite").y-3)
-    W.pins["Player-2"].expires=now
-    scan()
-    W.draw()
-    assert(not marker("Warning") and not next(W.pins))
-    C_Texture,widget.SetAtlas=oldTexture,oldAtlas
-end
 b.scripts.PreClick(b,"LeftButton",false)
 assert(b:GetAttribute("shift-type1")=="macro")
 assert(b:GetAttribute("shift-macrotext1")=="/ping [@target,combat,harm,nodead] 1")

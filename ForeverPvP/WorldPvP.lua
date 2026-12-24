@@ -19,7 +19,6 @@ local function reset()
     W.pending,W.removedAt,W.removed,W.massRemoval=nil,0,0,nil
     W.nextGroup=nil
     W.group={}
-    W.pins={}
     W.generation=(W.generation or 0)+1
 end
 reset()
@@ -252,18 +251,6 @@ function W.event(_,event,a,b,c)
         W.ready=time()+3
         return
     end
-    -- Native unit pings supply the pinged GUID, not a unit token. They can
-    -- arrive before the first sighting and never create a contact by themselves.
-    if event=="UNIT_PING_PIN_ADDED" or event=="UNIT_PING_PIN_REMOVED" then
-        if type(a)~="string" or not a:match("^Player%-") then return end
-        if event=="UNIT_PING_PIN_REMOVED" then
-            W.pins[a]=nil
-        elseif tracking() and type(b)=="string" and b~="" then
-            W.pins[a]={kit=b,expires=time()+10}
-        else return end
-        if W.near[a] and W.panel then W.draw() end
-        return
-    end
     if event:match("^UNIT_") and not W.units[a] then return end
     if not tracking() then return end
     if tokens[event] then
@@ -335,14 +322,10 @@ function W.nameplatesOff()
 end
 function W.scan()
     if not tracking() then
-        if P.encounter or next(W.near) or next(W.fight) or next(W.pins) then reset() end
+        if P.encounter or next(W.near) or next(W.fight) then reset() end
         return
     end
     local now=time()
-    -- Bound the lifetime if the matching removal event never arrives.
-    for guid,pin in pairs(W.pins) do
-        if now>=pin.expires then W.pins[guid]=nil end
-    end
     scanPlates()
     for _,u in pairs(tokens) do observe(u) end
     if not W.nextGroup or now>=W.nextGroup then
@@ -393,7 +376,6 @@ function W.start()
     local frame=CreateFrame("Frame")
     for event in pairs(tokens) do pcall(frame.RegisterEvent,frame,event) end
     for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","ZONE_CHANGED_NEW_AREA",
-        "UNIT_PING_PIN_ADDED","UNIT_PING_PIN_REMOVED",
         "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
         "PARTY_KILL","UNIT_SPELLCAST_SUCCEEDED","UNIT_AURA","UNIT_FLAGS","UNIT_TARGET",
         "DUEL_REQUESTED","DUEL_FINISHED"}) do
