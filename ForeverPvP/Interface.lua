@@ -140,6 +140,15 @@ local function maps(v)
         map.rates={hour=pace.hour,rpHour=pace.rpHour,honorN=pace.honorN or pace.timed,rpN=pace.rpN}
         if map.scene==screen.scene then v.focus=map end
         map.bests=records(v,a)
+        if P.design.mapFavorites then
+            local scene=map.scene
+            map.pinned=not (P.cfg.unpinnedMaps and P.cfg.unpinnedMaps[scene])
+            map.togglePin=function()
+                P.cfg.unpinnedMaps=P.cfg.unpinnedMaps or {}
+                P.cfg.unpinnedMaps[scene]=map.pinned or nil
+                P.refresh()
+            end
+        end
         map.objectives=objectiveText(a.objectives)
     end
     v.records=function(entry) go("records",{scene=entry and entry.scene}) end

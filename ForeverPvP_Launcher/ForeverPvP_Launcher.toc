@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Forever PvP - Launcher
+## Notes: A battleground library with favorites, featured battles and quick access to reports.
+## Dependencies: ForeverPvP
+Launcher.lua
+Battles.lua
+Tools.lua
+Panels.lua
