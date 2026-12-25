@@ -2157,6 +2157,14 @@ function G.panelSettings(group)
         switch(X+20,346,440,"Hide when empty",cfg.worldHideEmpty,function() cfg.worldHideEmpty=not cfg.worldHideEmpty end)
     end
     local right=X+496
+    if i==2 then
+        c:card(right,460,W-496,130)
+        c:label(right+20,471,400,24,"INSTANCE CHAT",12,"mint")
+        switch(right+20,497,W-536,"Announce missing buffs",cfg.buffReminder,function()
+            cfg.buffReminder=not cfg.buffReminder
+        end)
+        c:label(right+20,545,400,24,"Post once, 10 seconds before the battleground starts.",13,"sub")
+    end
     c:card(right,124,W-496,322)
     c:label(right+20,139,400,24,enabled and "SHOW IN" or "SHOW IN WHEN ENABLED",12,"mint")
     for n,area in ipairs(L.areas) do

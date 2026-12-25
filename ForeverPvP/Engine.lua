@@ -160,6 +160,16 @@ local function countdown(m,deadline,estimated)
     m.estimatedStart=estimated
     m.waiting,m.opening,m.duration=true,true,0
     m.engaged,m.startedAt,m.joinedLate=nil,nil,nil
+    -- Target the server warning directly. The ordinary tick also covers
+    -- reloads and reminders enabled partway through preparation.
+    local delay=deadline-time()-10
+    if not estimated and delay>=0 and P.cfg.buffReminder and not m.buffChecked then
+        C_Timer.After(delay,function()
+            if P.d.live~=m or m.startsAt~=deadline then return end
+            local map,kind,_,_,_,_,_,id=GetInstanceInfo()
+            if kind=="pvp" and map==m.map and id==m.instance then P.checkBuffs(m) end
+        end)
+    end
 end
 local function started(m)
     m.startsAt,m.estimatedStart,m.waiting=nil,nil,nil
@@ -621,7 +631,8 @@ local function sync()
     battlefield(m)
     P.objectives.update(m,true)
     local winner=read(GetBattlefieldWinner)
-    if winner==0 or winner==1 then finish(winner) end
+    if winner==0 or winner==1 then finish(winner)
+    else P.checkBuffs(m) end
 end
 
 local f=CreateFrame("Frame")

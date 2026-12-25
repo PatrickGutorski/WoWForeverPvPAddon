@@ -82,6 +82,12 @@ To show a panel everywhere, enable it and turn on all five areas on its settings
 
 Threat Tracker stays visible in enabled areas and shows a header count only when it detects matching enemies. Turn on **Settings → Threat Tracker → Panel → Hide when empty** to show it only when there are matching enemies. Instance contacts stay out of World PvP encounter history. Outside battlegrounds, enabled announcements show a separate header. When the HUD is hidden, attached panels use their separate positions. In combat, secure buttons may delay hiding a panel until combat ends. Edit HUD still displays samples.
 
+### Missing buff reminders
+
+Enable **Settings → Battle Alerts → Panel → Announce missing buffs** to post one summary in instance chat at 10 seconds on a confirmed battleground countdown. The switch defaults to off and works independently of panel visibility. Counts show how many players need each buff. A complete group, an estimated countdown or a late join produces no message.
+
+The check covers visible, connected, living players with readable buffs. It checks Fortitude when a priest is present, Mark of the Wild with a druid, and Arcane Intellect with a mage (excluding warriors and rogues). One Paladin means one blessing per player. With two or more Paladins, each player needs any two different blessings. Normal and greater versions count as the same blessing.
+
 ### Edit HUD
 
 Choose **Edit HUD** in the journal sidebar or type `/fpvp edit` outside combat. The dashboard hides while you work. The editor opens in the center each time. Drag its title to move it aside. Choose a preview map and state in the banner, then select Battle, Alerts or Threats. All three previews stay visible as you switch panels. Battle Alerts appear inside the Battle HUD or separately according to your settings. Click a sample or choose a tab, then adjust the selected panel under **Size & Position**.

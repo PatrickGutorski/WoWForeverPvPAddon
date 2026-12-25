@@ -4,6 +4,7 @@
 ## Version: 0.3.118
 ## SavedVariables: ForeverPvPDB
 Engine.lua
+Buffs.lua
 Rewards.lua
 Widgets.lua
 ItemIndicators.lua

@@ -256,6 +256,11 @@ do
     P.cfg.mapViews,P.cfg.bgView=nil,initial
     P.nav[12].action()
     checkSettings("Battle Alerts  •  Panel","Watch","BattleAlerts",alerts)
+    assert(not P.cfg.buffReminder)
+    P.setting("Announce missing buffs")
+    assert(P.cfg.buffReminder)
+    P.setting("Announce missing buffs")
+    assert(not P.cfg.buffReminder)
     P.setting("Mouse-only callout wheel")
     P.setting("Hide when empty")
     assert(P.cfg.wheelMouseOnly and P.cfg.alertHideEmpty)
@@ -2107,7 +2112,79 @@ P.tick()
 assert(shown("01:25"))
 event("CHAT_MSG_BG_SYSTEM_NEUTRAL","30 seconds until the battle for Alterac Valley begins!")
 assert(shown("00:30"))
-now=now+21; P.tick()
+do
+    local oldCount,oldChat,oldAuras=GetNumGroupMembers,C_ChatInfo,C_UnitAuras
+    local roster={raid1="PRIEST",raid2="PALADIN",raid3="WARRIOR"}
+    local buffs={raid1={"Prayer of Fortitude","Blessing of Kings"},raid2={"Power Word: Fortitude","Greater Blessing of Might"},
+        raid3={"Blessing of Wisdom"}}
+    local calls,scans={},0
+    C_ChatInfo={SendChatMessage=function(text,channel)
+        assert(channel=="INSTANCE_CHAT")
+        calls[#calls+1]=text
+    end}
+    IsInRaid=const(true)
+    GetNumGroupMembers=const(6)
+    UnitClass=function(u) return u,roster[u] end
+    UnitIsConnected=function(u) return u~="raid5" end
+    UnitIsVisible=function(u) return u~="raid6" end
+    C_UnitAuras={GetAuraDataByIndex=function(u,i,filter)
+        assert(filter=="HELPFUL")
+        scans=scans+1
+        local name=buffs[u] and buffs[u][i]
+        if name then return {name=name} end
+    end}
+    P.cfg.buffReminder=true
+    local after,timers=C_Timer.After,{}
+    C_Timer.After=function(delay,fn) timers[delay]=fn end
+    event("START_TIMER",0,29)
+    event("START_TIMER",0,30)
+    C_Timer.After=after
+    now=now+19; timers[19](); P.tick()
+    assert(scans==0)
+    now=now+1; timers[20]()
+    assert(#calls==1)
+    P.tick(); P.tick()
+    assert(#calls==1 and calls[1]=="Missing buffs (players): Fortitude (1)")
+    now=now+1; P.tick()
+    local function check(expected,options)
+        local m=options or {}
+        m.waiting=true
+        m.startsAt=m.startsAt or now+10
+        local before=#calls
+        P.checkBuffs(m)
+        P.checkBuffs(m)
+        assert(#calls==before+(expected and 1 or 0))
+        if expected then assert(calls[#calls]=="Missing buffs (players): "..expected,calls[#calls]) end
+    end
+    check(nil,{estimatedStart=true})
+    check(nil,{startsAt=now+9})
+    check(nil,{engaged=true})
+    P.cfg.buffReminder=false
+    check(nil)
+    P.cfg.buffReminder=true
+    assert(#calls==1)
+    roster.raid5,roster.raid6="MAGE","DRUID"
+    buffs.raid3[2]="Power Word: Fortitude"
+    check(nil)
+    roster.raid4="PALADIN"
+    buffs.raid4={"Prayer of Fortitude","Blessing of Kings","Greater Blessing of Kings"}
+    check("Blessings - need 2 different (4)")
+    for i=1,4 do buffs["raid"..i][3]="Blessing of Sanctuary" end
+    check(nil)
+    roster.raid3="PALADIN"
+    check(nil)
+    buffs.raid3={secret}
+    check(nil)
+    IsInRaid=const(false)
+    GetNumSubgroupMembers=const(2)
+    roster.player,roster.party1,roster.party2="MAGE","DRUID","ROGUE"
+    buffs.player={"Arcane Brilliance","Mark of the Wild"}
+    buffs.party2={"Gift of the Wild"}
+    check("Mark of the Wild (1), Arcane Intellect (1)")
+    P.cfg.buffReminder=false
+    GetNumGroupMembers,C_ChatInfo,C_UnitAuras=oldCount,oldChat,oldAuras
+    IsInRaid,GetNumSubgroupMembers,UnitClass,UnitIsConnected,UnitIsVisible=nil,nil,nil,nil,nil
+end
 assert(shown("00:09"))
 event("PVP_MATCH_ACTIVE")
 assert(shown("00:00") and not P.d.live.startsAt)
