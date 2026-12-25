@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Forever PvP - Trophy
+## Notes: Browse your battlegrounds, earn personal trophies and revisit milestone matches.
+## Dependencies: ForeverPvP
+Console.lua
+Collection.lua
+Matches.lua
+Menu.lua
+Battle.lua

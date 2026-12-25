@@ -744,6 +744,15 @@ local combatFields={
     {"KB","killingBlows","gold"},{"HK","honorableKills","mint"},{"Deaths","deaths","red"},
     {"Damage","damageDone","blue"},{"Healing","healingDone","mint"},
 }
+function I.battleStats(m)
+    local honor,rp,elapsed,value=battleGains(m,P.d)
+    local stats={}
+    for i,field in ipairs(combatFields) do
+        local key=field[2]
+        stats[i]={label=field[1],value=digits(value(m[key],key)),color=field[3]}
+    end
+    return stats,honor,rp,elapsed
+end
 local function designHUD(c,m,cfg,h)
     local d=P.d
     h.rank="Rank "..val(P.rank)
@@ -764,13 +773,8 @@ local function designHUD(c,m,cfg,h)
         end
         if P.duel or P.encounter then h.queues[#h.queues+1]={name=GetRealZoneText(),time=h.timer} end
     else
-        local value
-        honor,rp,elapsed,value=battleGains(m,d)
+        h.stats,honor,rp,elapsed=I.battleStats(m)
         h.result=m.result
-        for i,field in ipairs(combatFields) do
-            local key=field[2]
-            h.stats[i]={label=field[1],value=digits(value(m[key],key)),color=field[3]}
-        end
         if cfg.showReputation and cfg.reputationMaps[h.scene]~=false then
             local faction,label,pct,tip,points=reputation(h.scene)
             local gain=m.repGained
@@ -848,6 +852,7 @@ local function drawHUD(c,m,mode,cfg)
             scene=m and scenic(title) or factionSky[d.team] or "Dusk",small=small,mode=L.views[mode],
             timer=timer or clock(m and m.duration or duel and time()-duel or time()-P.start),tint=tint or "mint",
             cycle=switch,teams=openTeams,open=P.openHome,dismiss=dismissSummary,preview=c.readOnly}
+        if P.design.contextual and not m then h.activity=I.activity() end
         return designHUD(c,m,cfg,h)
     end
     if m then c:art(scenic(title),0,0,c.panelWidth,headerHeight,"white",-6)
@@ -2441,20 +2446,21 @@ local function settings()
     if group==G.tools and #P.designs>1 then
         c:label(X,312,W,28,"Interface design",16,"text")
         c:label(X,342,W,22,"Switch outside combat. All designs share your matches, settings and HUD layout.",13,"sub")
-        local cols=#P.designs<=4 and #P.designs or math.ceil(#P.designs/2)
+        local cols=math.min(4,#P.designs)
+        local step=#P.designs>8 and 84 or 100
         for i,choice in ipairs(P.designs) do
             local x,w=grid((i-1)%cols,cols)
-            local y=378+math.floor((i-1)/cols)*100
+            local y=378+math.floor((i-1)/cols)*step
             local active=choice==(P.design or P.designs[1])
             local colors=choice.palette or {}
             local accent=colors.accent or colors.mint or "60e8c1"
-            c:card(x,y,w,90,colors.nav or "101929",-5)
+            c:card(x,y,w,step-10,colors.nav or "101929",-5)
             c:rect(x+5,y,w-10,3,accent,-4)
             c:icon(choice.icon,x+15,y+18,22,accent)
-            c:label(x+48,y+14,w-82,30,choice.title,17,colors.text or "f2f6ff")
+            c:label(x+48,y+14,w-82,30,choice.displayTitle or choice.title,17,colors.text or "f2f6ff")
             if active then c:icon("Check",x+w-30,y+21,16,accent) end
-            c:label(x+16,y+51,w-32,26,choice.caption,13,colors.sub or "a9bcd4")
-            c:hit(x,y,w,90,function() run("ui "..choice.key) end,
+            c:label(x+16,y+(step==84 and 45 or 51),w-32,24,choice.caption,13,colors.sub or "a9bcd4")
+            c:hit(x,y,w,step-10,function() run("ui "..choice.key) end,
                 active and "Current design" or "Switch to "..choice.title)
         end
     end
@@ -2964,7 +2970,7 @@ end
 G.filterKeys={"classIndex","spec","slot","afford","unlocked"}
 function G.book(state)
     gear=state
-    if P.cfg.remember~=false then
+    if not gear.transient and P.cfg.remember~=false then
         local d=character()
         d.gearFilters=d.gearFilters or {}
         if not gear.initialized then
@@ -3048,6 +3054,7 @@ function G.snapshot()
     end
     return {
         name=displayName(d,profileKey or P.key),characters=characters,d=d,offline=not not profile,
+        session=P.design.sessionRecap and not profile and A.summary(1) or nil,openTeams=openTeams,
         period=period,periods=periods,setPeriod=function(i) period=i; I.periodChanged() end,
         rank=r.rank,step=r.step,threshold=r.threshold,honor=d.honor,rp=d.rp,weekly=amount,
         rankTip=G.rankTip(tip,remaining,amount,left),
@@ -3473,7 +3480,7 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="ui" then
         local key=input:match("^ui%s+(%S+)")
         if not key then
-            if #P.designs==1 then print("Forever PvP • Enable Atlas, Epic, Guide, Launcher, Linear, Nova or Signal in the AddOns list."); return end
+            if #P.designs==1 then print("Forever PvP • Enable an optional Forever PvP interface in the AddOns list."); return end
             view.settings=G.tools
             show(P.design and 12 or 11)
         elseif P.selectDesign(key) then

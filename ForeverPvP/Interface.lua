@@ -151,7 +151,7 @@ local function maps(v)
         end
         map.objectives=objectiveText(a.objectives)
     end
-    v.records=function(entry) go("records",{scene=entry and entry.scene}) end
+    v.records=function(entry,view) go("records",{scene=entry and entry.scene,view=view}) end
     v.map=function(entry) go("maps",{scene=entry and entry.scene}) end
     v.history=function(entry)
         local prev=stack[#stack]
@@ -162,8 +162,10 @@ local function maps(v)
     v.match=function(m,entry)
         go("match",{m=m,scene=entry and entry.scene or screen.scene,result=screen.result})
     end
-    v.rewards=function(scope,entry)
-        go("gear",{gear={scope=scope,scene=entry and entry.scene,tier=0}})
+    v.rewards=function(scope,entry,ready)
+        local g={scope=scope,scene=entry and entry.scene,tier=0}
+        if ready==true then g.afford,g.unlocked,g.transient=true,true,true end
+        go("gear",{gear=g})
     end
     v.results,v.result={"All","Wins","Losses"},screen.result or 1
     v.setResult=function(i) screen.result=i; redraw() end
@@ -359,10 +361,10 @@ local function options(v)
     end
 end
 
-local function gearView(v)
-    local g=screen.gear or {scope="ranks"}
+local function gearView(v,preview)
+    local g=preview or screen.gear or {scope="ranks"}
     if g.scope=="maps" and not g.scene then g.scene,g.tier=v.maps[1].scene,0 end
-    screen.gear=g
+    if not preview then screen.gear=g end
     v.scope=g.scope
     local catalog=I.catalog
     local book=catalog.open(g)
@@ -486,9 +488,46 @@ local function gearView(v)
             local missing=P.cfg.showShort~=false and #short>0 and "Missing "..table.concat(short," + ") or nil
             if missing then tip[#tip+1]=missing end
             v.items[#v.items+1]={id=e.id,name=name,slot=G.slotLabel(e.id),requirement=req,
-                price=cost,gain=gain and "+"..gain.." ilvl" or nil,short=missing,saved=not not saved[e.id],
+                price=cost,owned=owned and owned>0 or false,gain=gain and "+"..gain.." ilvl" or nil,short=missing,saved=not not saved[e.id],
                 components=components,tip=table.concat(tip,"|n"),favorite=function() catalog.favorite(e.id) end}
         end
+    end
+end
+
+-- A current battle takes priority over an outstanding invite. Keep the
+-- post-match report available for the same interval as the result HUD.
+function I.activity()
+    if P.d.live then return "live",P.d.live end
+    if P.summary then return "result",P.summary end
+    local queues=P.queues or {}
+    for _,q in ipairs(queues) do if q.ready then return "queue",q end end
+    if queues[1] then return "queue",queues[1] end
+    return L.area()=="city" and "city" or "field"
+end
+
+local function context(v)
+    local kind,entry
+    if v.offline then kind="field" else kind,entry=I.activity() end
+    local ctx={kind=kind,title=entry and entry.map,queues=not v.offline and P.queues or {}}
+    v.context=ctx
+    if ctx.title then
+        local scene=P.objectives.scene(ctx.title)
+        for _,e in ipairs(v.maps) do if e.scene==scene then ctx.map=e; break end end
+    end
+    if kind=="queue" then ctx.queue=entry
+    elseif kind=="result" then ctx.battle=entry
+    elseif kind=="live" then
+        ctx.battle,ctx.teams=entry,v.openTeams
+        ctx.stats,ctx.honor,ctx.rp=I.battleStats(entry)
+        -- Use the HUD's objective model. Dashboard views never receive
+        -- protected report/callout binders, which belong to the HUD only.
+        local h={mode="Objectives"}
+        P.objectives.describe(nil,entry,h)
+        ctx.scores,ctx.nodes,ctx.estimate=h.scores,h.nodes,h.estimate
+        for _,node in ipairs(ctx.nodes) do node.bind=nil end
+    end
+    if kind=="city" and P.design.cityShopping and screen.page=="home" then
+        gearView(v,{scope="ranks",tier=0,transient=true,afford=true,unlocked=true})
     end
 end
 
@@ -533,7 +572,7 @@ function I.draw(f,v)
     v.edit=function(panel) L.open(panel or 1) end
     v.designs={}
     for i,design in ipairs(P.designs) do
-        v.designs[i]={title=design.title,key=design.key,caption=design.caption,icon=design.icon,active=D==design,
+        v.designs[i]={title=design.displayTitle or design.title,key=design.key,caption=design.caption,icon=design.icon,active=D==design,
             choose=function() v.run("ui "..design.key) end}
     end
     v.groups,v.group=groups,screen.group or 1
@@ -541,6 +580,7 @@ function I.draw(f,v)
     v.worldTabs={"Encounters","Kill on Sight","Rivals"}
     v.world=function(i) go("world",{tab=i}) end
     maps(v)
+    if D.contextual then context(v) end
     if screen.page=="match" then match(v)
     elseif screen.page=="gear" then gearView(v)
     elseif screen.page=="world" then world(v)
@@ -559,8 +599,13 @@ function I.draw(f,v)
     D.draw(f.ui,v)
     f.ui:finish()
     if not searchVisible then W.search:Hide() end
+    I.activityKind=v.context and not v.offline and v.context.kind or nil
     I.revision,I.worldRevision=A.detailRevision,W.revision
 end
 function I.changed()
+    if I.activityKind and (screen.page=="home" or screen.page=="maps") then
+        local kind=I.activity()
+        if kind~=I.activityKind or ((kind=="live" or kind=="queue") and time()>P.last) then return true end
+    end
     return time()-P.last>=4 or I.revision~=A.detailRevision or screen.page=="world" and I.worldRevision~=W.revision
 end

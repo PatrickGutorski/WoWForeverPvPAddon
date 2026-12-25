@@ -1,4 +1,4 @@
--- luajit test-designs.lua [Atlas|Guide|Nova|Signal|Linear|Launcher|Epic]
+-- luajit test-designs.lua [Atlas|Guide|Nova|Signal|Linear|Launcher|Epic|Director|Rival|Trophy|WarRoom]
 local P=assert(loadfile("test.lua"))("design-tests")
 -- Verify actual media references even when a design bypasses the common art helper.
 local checked={}
@@ -17,7 +17,7 @@ function P.UI:finish()
 end
 local cmd=SlashCmdList.FOREVERPVPCONTROL
 local specific=...
-local names=specific and {specific} or {"Nova","Signal","Guide","Linear","Atlas","Launcher","Epic"}
+local names=specific and {specific} or {"Nova","Signal","Guide","Linear","Atlas","Launcher","Epic","Director","Rival","Trophy","WarRoom"}
 local model,hud,editor,teams,anchors
 for _,title in ipairs(names) do
     local name="ForeverPvP_"..title
@@ -93,7 +93,7 @@ local function explore()
     end
     home()
 end
--- Exercise the visible controls as a player would, starting with the seven
+-- Exercise the visible controls as a player would, starting with the eleven
 -- different paths for inspecting the latest match.
 local function click(x,y,button)
     local hits=P.window.ui.pools.hits
@@ -109,7 +109,51 @@ local function click(x,y,button)
     target.scripts.OnClick(target,button or "LeftButton")
 end
 local function inspectMatch(title)
-    if title=="Atlas" then
+    if title=="Director" then
+        click(158,376)
+        assert(model.m==character.matches[23])
+        model.back()
+        click(238,681)
+        click(348,216)
+        assert(model.view.frame==2)
+        click(90,588)
+        assert(model.m==character.matches[22])
+    elseif title=="Rival" then
+        click(551,443) -- latest game on profile
+        assert(model.m==character.matches[23])
+        model.back()
+        click(319,28) -- Battles
+        click(764,421) -- compare third game against the second
+        assert(model.view.left==character.matches[21])
+        click(964,259) -- open the left side of the comparison
+        assert(model.m==character.matches[21])
+    elseif title=="Trophy" then
+        click(365,477) -- Latest match
+        assert(model.m==character.matches[23])
+        model.back()
+        click(133,662) -- Bronze trophies
+        click(246,354) -- First qualifying final blow
+        assert(model.m==character.matches[1])
+        model.back()
+        click(734,354) -- Personal best
+        assert(model.m==character.matches[23])
+        model.back()
+        click(346,37) -- Matches
+        click(291,355) -- Second saved report
+        assert(model.m==character.matches[22])
+    elseif title=="WarRoom" then
+        click(348,100) -- Arathi Basin
+        assert(model.focus.scene=="Basin")
+        click(492,383) -- Blacksmith
+        assert(model.view.node==2)
+        click(1080,585) -- latest report
+        assert(model.m==character.matches[22])
+        model.back()
+        click(335,30) -- after action
+        assert(model.page=="history")
+        click(260,300) -- second report
+        assert(model.m==character.matches[22])
+    elseif title=="Atlas" then
         assert(P.window.width==1368 and P.window.height==750)
         for i,page in ipairs({"home","maps","history","quests","gear","world","settings","designs"}) do
             click(85,math.floor((96+(i-1)*63)*750/640))
@@ -473,6 +517,290 @@ local function checkEpic()
     end
     assert(model.s==s)
 end
+local function checkDirector()
+    local s=model.s
+    local getZone=GetRealZoneText
+    local prior=P.d.gearFilters
+    P.d.gearFilters={slot=3}
+    GetRealZoneText=function() return "Stormwind City" end
+    P.render()
+    assert(model.context.kind=="city" and model.items and P.d.gearFilters.slot==3)
+    click(143,577)
+    assert(model.page=="gear" and model.scope=="ranks" and P.d.gearFilters.slot==3)
+    model.back()
+    assert(model.context.kind=="city")
+    P.d.gearFilters=prior
+    local oldQueues=P.queues
+    P.queues={{map="Warsong Gulch",wait=14},{map="Arathi Basin",wait=25,estimate=34,ready=true}}
+    P.render()
+    assert(model.context.kind=="queue" and model.context.map.scene=="Basin")
+    click(145,329)
+    assert(model.m==character.matches[22])
+    model.back()
+    for _,name in ipairs(maps) do
+        local live={map=name,duration=720,events={},deaths=1,observedDeaths=2}
+        P.objectives.preview(live,true)
+        P.d.live=live
+        home()
+        assert(model.context.kind=="live" and model.context.title==name and #model.context.nodes>0)
+        assert(model.context.stats[3].value=="2" and type(model.context.teams)=="function")
+        for _,n in ipairs(model.context.nodes) do assert(not n.bind) end
+    end
+    P.d.live=nil
+    P.summary=character.matches[23]
+    P.view=3
+    P.render()
+    assert(model.context.kind=="result")
+    click(351,589)
+    assert(P.summary.bookmarked)
+    click(351,589)
+    assert(not P.summary.bookmarked)
+    click(161,593)
+    assert(model.page=="match" and model.m==P.summary)
+    P.summary=nil
+    P.queues=oldQueues
+    GetRealZoneText=getZone
+    P.render()
+    assert(model.page=="match")
+    model.back()
+    assert(model.context.kind=="field" and model.s==s)
+    click(230,674)
+    click(340,585)
+    click(800,585)
+    assert(model.view.saved and character.matches[23].bookmarked)
+    click(90,585)
+    assert(model.m==character.matches[23])
+    model.back()
+    assert(model.view.saved)
+    click(340,585)
+    assert(not character.matches[23].bookmarked)
+    click(800,585)
+    assert(not model.view.saved)
+    P.interface.scroll(-1)
+    click(105,241)
+    assert(model.page=="match" and model.m==character.matches[17])
+    click(370,240)
+    assert(model.view.tab==2)
+    click(1033,119)
+    click(1003,104)
+    assert(model.focus.scene=="Frost")
+    home()
+    click(112,539)
+    assert(model.m==character.matches[23])
+    model.back()
+    click(905,126)
+    assert(model.page=="records" and not model.focus)
+    click(95,476)
+    assert(model.m==character.matches[23])
+    home()
+end
+local function checkRival()
+    click(1203,221) -- chart metric
+    assert(model.view.metric==2)
+    click(1206,302)
+    assert(model.m==character.matches[23])
+    click(685,225) -- timeline
+    assert(model.view.tab==2)
+    click(854,225) -- equipment
+    assert(model.view.tab==3)
+    model.back()
+    assert(model.view.metric==2)
+    click(1126,369) -- compare battles
+    assert(model.view.left==character.matches[23] and model.view.right==character.matches[22])
+    click(119,318,"RightButton")
+    click(512,103) -- saved
+    assert(model.view.saved and character.matches[22].bookmarked)
+    click(314,221)
+    assert(model.m==character.matches[22])
+    click(962,120)
+    assert(not model.m.bookmarked)
+    click(1126,120)
+    assert(model.view.saved)
+    click(512,103)
+    click(407,155) -- Arathi Basin
+    assert(model.focus.name=="Arathi Basin")
+    click(795,326) -- B slot on second Arathi Basin game
+    assert(model.view.left==character.matches[23] and model.view.right==character.matches[18])
+    click(923,247) -- A still points at Warsong Gulch
+    assert(model.m==character.matches[23] and model.focus.name=="Warsong Gulch")
+    model.back()
+    assert(model.focus.name=="Arathi Basin")
+    click(779,26) -- opponents
+    assert(model.worldTab==3 and model.enemies[1].total==1)
+    click(849,527)
+    assert(model.enemies[1].reason==model.reasons[1])
+    click(1138,464)
+    assert(not model.enemies[1].reason)
+    click(922,421)
+    assert(model.filtered)
+    click(984,99)
+    assert(not model.filtered)
+    home()
+end
+local function checkTrophy()
+    local s=model.s
+    local book=P.design.ui.collection(s)
+    assert(book[1][1]==character.matches[1] and book[1][2]==character.matches[7])
+    assert(book[2][3]==character.matches[15] and not book[2][4])
+    local fragment={result="Partial",killingBlows=20,honorGained=2000}
+    assert(P.design.ui.collection({matches={fragment},w=0}).earned==0)
+    local blank={result="Loss",matchHonor=2000}
+    assert(P.design.ui.collection({matches={blank},w=0}).earned==0)
+    click(321,153) -- Focus Arathi Basin
+    assert(model.view.pick==2)
+    click(764,668) -- Gold trophy shelf for this map
+    assert(model.page=="records" and model.focus.name=="Arathi Basin" and model.view.tier==3)
+    click(954,124)
+    click(126,615)
+    assert(model.m==character.matches[22])
+    model.back()
+    model.back()
+    assert(model.page=="home" and model.view.pick==2)
+    click(135,475)
+    assert(model.page=="maps" and model.focus.name=="Arathi Basin")
+    click(361,664) -- Map trophies
+    assert(model.page=="records" and model.focus.name=="Arathi Basin")
+    click(527,185) -- Gold
+    click(251,352) -- First qualifying match for 15 KB
+    assert(model.m==character.matches[18])
+    for i=2,4 do
+        click(149+(i-1)*182,234)
+        assert(model.view.tab==i)
+    end
+    model.back()
+    assert(model.view.tier==3)
+    click(1160,121) -- Next map
+    assert(model.focus.name=="Warsong Gulch")
+    click(345,36)
+    local box=P.world.search
+    assert(box:IsShown() and box.rgb==P.design.palette.text:lower())
+    box:SetText("Arathi")
+    box.scripts.OnTextChanged(box,true)
+    click(259,272)
+    assert(model.m==character.matches[22])
+    model.back()
+    assert(model.query=="Arathi")
+    box:SetText("")
+    box.scripts.OnTextChanged(box,true)
+    click(675,270)
+    assert(character.matches[23].bookmarked)
+    click(218,189)
+    click(345,275)
+    assert(model.m==character.matches[23] and model.m.bookmarked)
+    click(1270,124)
+    click(930,123)
+    assert(model.page=="history" and model.view.group==2 and not character.matches[23].bookmarked)
+    click(332,190)
+    click(342,274)
+    assert(book.reports[model.m])
+    model.back()
+    click(98,189)
+    click(742,341) -- Preview the second report
+    assert(model.view.preview==character.matches[22])
+    click(932,675)
+    assert(model.m==character.matches[22])
+    model.back()
+    click(885,186) -- Losses
+    click(539,191)
+    click(539,191)
+    assert(model.focus.name=="Arathi Basin" and model.result==3)
+    click(233,270)
+    assert(model.m==character.matches[18])
+    home()
+    click(590,142)
+    click(129,471)
+    assert(model.page=="quests")
+    click(720,37)
+    assert(model.page=="world")
+    click(1188,265)
+    click(240,311)
+    assert(model.enemies[1].reason==model.reasons[1])
+    click(1188,265)
+    click(164,663)
+    assert(not model.enemies[1].reason)
+    click(986,38)
+    assert(model.period==1)
+    click(869,38)
+    assert(model.period==5)
+    for _,offline in ipairs({true,false}) do
+        click(1094,39)
+        for i,p in ipairs(model.characters) do
+            if not p.selected then click(215+(i-1)*312,219); break end
+        end
+        assert(model.page=="home" and model.offline==offline and P.d==character)
+        if offline then
+            click(114,482)
+            assert(model.page=="records" and P.design.ui.collection(model.s).earned==0)
+            click(1153,677)
+            assert(model.page=="quests")
+        end
+    end
+    assert(model.s==s)
+end
+local function checkWarRoom()
+    P.queues={{map="Arathi Basin",wait=20,estimate=72}}
+    home()
+    assert(model.context.kind=="queue" and model.context.map.scene=="Basin")
+    P.queues={}
+    P.summary=character.matches[11]
+    home()
+    click(1080,585)
+    assert(model.m==P.summary)
+    P.summary=nil
+    for _,offline in ipairs({true,false}) do
+        home()
+        click(1103,28)
+        assert(model.page=="characters")
+        for i,c in ipairs(model.characters) do if not c.selected then click(144+430*(i-1),203); break end end
+        assert(model.offline==offline and model.page=="home")
+    end
+    for i,name in ipairs(maps) do
+        local live={map=name,duration=720,events={{at=time()-10,text="Blacksmith captured"},{at=time()-12,text="Blacksmith attacked"}}}
+        P.objectives.preview(live,true)
+        P.d.live=live
+        home()
+        assert(model.context.map.scene==model.maps[i].scene and model.context.kind=="live")
+        for _,node in ipairs(model.context.nodes) do assert(not node.bind) end
+        for j,p in ipairs(P.design.charts[model.context.map.scene]) do
+            click(20+math.floor(p[1]*.944),146+math.floor(p[2]*1.028))
+            assert(model.view.node==j)
+        end
+        if i==2 then
+            click(492,383)
+            click(1057,414)
+            assert(model.view.dispatch==2)
+            click(492,383,"RightButton")
+            assert(model.page=="history" and model.focus.scene=="Basin")
+        end
+        P.d.live=nil
+        model.records(model.maps[i])
+        click(270,418)
+        assert(model.m==model.maps[i].bests[1].match)
+        for tab=1,4 do click(124+233*(tab-1),161); assert(model.view.tab==tab) end
+        click(1088,537)
+        assert(model.m.bookmarked)
+        click(1088,537)
+        assert(not model.m.bookmarked)
+    end
+    home()
+    click(325,30)
+    click(919,230)
+    click(560,155)
+    assert(model.view.pinned and character.matches[23].bookmarked)
+    click(254,225)
+    assert(model.m==character.matches[23])
+    model.back()
+    click(919,230)
+    assert(not character.matches[23].bookmarked)
+    click(814,30)
+    click(1160,210)
+    click(221,275)
+    assert(model.enemies[1].reason==model.reasons[1])
+    click(1160,210)
+    click(125,625)
+    assert(not model.enemies[1].reason)
+    home()
+end
 local function checkDesign(title)
     cmd("ui "..title)
     assert(P.design.title==title and P.cfg.design==title:lower() and model.page=="home")
@@ -480,7 +808,11 @@ local function checkDesign(title)
     if title=="Signal" then checkSignal()
     elseif title=="Linear" then checkLinear()
     elseif title=="Launcher" then checkLauncher()
-    elseif title=="Epic" then checkEpic() end
+    elseif title=="Epic" then checkEpic()
+    elseif title=="Director" then checkDirector()
+    elseif title=="Rival" then checkRival()
+    elseif title=="Trophy" then checkTrophy()
+    elseif title=="WarRoom" then checkWarRoom() end
     local s=model.s
     assert(s==P.analytics.summary(5) and #model.maps==4)
     for _,m in ipairs(model.maps) do
@@ -508,7 +840,11 @@ local function checkDesign(title)
     end
     model.rewards("ranks")
     local item=model.items[1]
-    if title=="Linear" then click(1181,349)
+    if title=="Director" then click(1162,262)
+    elseif title=="Rival" then click(1198,254)
+    elseif title=="WarRoom" then click(922,238)
+    elseif title=="Trophy" then click(1244,274)
+    elseif title=="Linear" then click(1181,349)
     elseif title=="Epic" then click(981,292)
     elseif title=="Launcher" then click(722,268)
     elseif title=="Signal" then click(1125,330)
@@ -647,11 +983,11 @@ for _,name in ipairs(names) do checkDesign(name) end
 if not specific then
     local native=P.world.search
     cmd("ui")
-    click(565,512) -- Linear on the second row in the original chooser
+    click(799,503) -- Linear on the second row in the original chooser
     assert(P.design.key=="linear" and P.world.search~=native)
     cmd("ui original")
     assert(P.world.search==native)
-    for _,name in ipairs({"atlas","signal","linear","epic","launcher","nova","guide","atlas"}) do
+    for _,name in ipairs({"atlas","signal","linear","director","epic","rival","trophy","warroom","launcher","nova","guide","atlas"}) do
         cmd("ui "..name)
         assert(P.design.key==name and model.page=="home")
     end

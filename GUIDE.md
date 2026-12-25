@@ -25,17 +25,23 @@ With the [optional folders installed](INSTALL.md#optional-interface-designs), Sh
 | Command | What to try |
 |---|---|
 | `/fpvp ui atlas` | Select a numbered seal on the map. Use the **Battles** ribbon on the left, right-click an entry for a preview, then select **Follow the timeline** to read the events. In battle, use the pins on the field map to call objectives. |
+| `/fpvp ui director` | Open **Now** for the current activity. In **Matches**, select a frame to preview the battle and click again for its report. Use **Bookmarks only** to revisit saved reports. |
 | `/fpvp ui epic` | Pick a title beside the **Discover** banner to preview it. Use **Quick Launch** for the latest report on a map, or right-click for the battleground page. **Library** opens your saved match history. |
 | `/fpvp ui guide` | Choose **Rank**, **Weekly quest** or **Queue** under **Next objective**. In the queue comparison, toggle **Include queue time** and select a battleground for its records and rewards. Select a record to open the corresponding scoreboard. |
 | `/fpvp ui launcher` | Select a battleground emblem to see its map page. The blue button beside a **Last Played** emblem opens its latest match report. Select **View Progress** for rank rewards and personal records. |
 | `/fpvp ui linear` | Open **My battles** in light mode. Pick a card on the **Board**, or switch to **List** and expand wins and losses. Select a match to see its scoreboard, timeline and properties. |
 | `/fpvp ui nova` | Choose **Match reel** on the dial. Select a poster or jump directly to a battle in the filmstrip. In the **Armory**, select a socket to inspect an item or right-click it to change your wish list. **Instruments** opens the settings and HUD editor. |
+| `/fpvp ui rival` | Click a bar on **Profile** to open its battle. In **Battles**, choose **A** and **B** on two rows to compare results. Click either map in **Head to head** for its full report. |
 | `/fpvp ui signal` | Select **Honor / hour**, **RP / hour**, **Win rate** or **Avg. queue**. Click a chart point to open its scoreboard. In **Match log**, select a row to inspect the match alongside the list or right-click for the scoreboard. |
+| `/fpvp ui trophy` | Scroll the **Play** shelf with the mouse wheel or select a tile. Click the focused tile to open it. Right-click a battleground for its match history. |
+| `/fpvp ui warroom` | Select an objective on the **Tactical map** to inspect it. Click its latest message to cycle through reports. Right-click a point to open that map’s history. |
 | `/fpvp ui original` | Return to the original overview. |
 
 All designs read the same characters, sessions, rewards and scoreboards. Changes to favorites, marked enemies, tracked areas and panel positions carry across designs. A single core handles tracking, calculations, secure targeting, the callout wheel and text export. Open `/fpvp edit` to preview all four battlegrounds without joining a queue. Type a precise value by clicking a numeric field, or hold Shift while adjusting it to move in steps of ten. **Cancel** discards your layout edits.
 
 **Atlas** uses a 1368 × 750 journal with chapter ribbons, a close button and **Return** on the left. The journal scales down to fit smaller screens. The HUD keeps its own size settings.
+
+**Director** shows unowned rank gear you can afford and unlock while in a capital. These suggestions leave your usual shopping filters intact. In a queue, compare wait times and review the last match on that map. Accept invitations in the game prompt. In battle, **Now** shows scores and objectives. When the result arrives, open the scoreboard or bookmark it. Out in the field you see this session’s recap, or the selected period if you have no session matches. You can keep another page open through these transitions.
 
 In **Epic**, search the **Library** by battleground, result or the date displayed on a report. Combine that search with map and result filters. Click **Most recent** to cycle through sort orders and use the adjacent icons for grid or list view. Select the bookmark on a cover or **Save to collection** in a report to find it under **Saved**. Bookmarks belong to each character and follow the selected time period. **Wishlist** holds saved gear. **Browse** compares hourly rates and opens map pages for faction rewards and personal records.
 
@@ -43,11 +49,17 @@ In **Launcher**, the period arrows filter **Last Played**, **Recent battles**, m
 
 In **Linear**, the arrows for a column or result group move just that section. The mouse wheel pages all visible sections together. Use **Search** for a battle ID, map, date or action. In a report, the upper arrows step through older and newer matches. When you open a card from the board, these arrows stay within that battleground. **Back** returns to the previous view with its filters and page. **Progress** shows rank rewards, map comparisons and personal bests. Select a record to open the match that set it.
 
+In **Rival**, the chart arrow cycles through damage, healing, honor per hour and final blows for up to 20 battles. Your **A** and **B** selections stay in place as you filter the list. Right-click a row to toggle its bookmark. In **Enemies**, select a rival to see your past encounters or mark them for alerts.
+
 In **Signal**, pick a period and select a battleground in the sidebar to narrow the dashboard. The four totals use saved matches for that selection. The chart shows the latest 20, oldest first. Hover a point for the match and its value. Win rate at each point counts wins and losses among the last five matches through that point. The queue chart shows individual waits. A gap means the measurement is missing. **Personal bests** also shows lifetime totals from the game when available.
 
 **Including queues** adds known waits to battle time for hourly rates. It excludes partial matches and unknown waits. Select **Play time only** to use battle time alone. **Find in workspace** searches tools, battlegrounds and matches in the selected period. Click your character name to open another saved character’s dashboard.
 
-See the [comparison previews](README.md#try-seven-interface-designs). The walkthrough below describes the original interface.
+**Trophy** calculates 24 personal milestones from saved battles for the selected character, period and map. Each tier tracks wins and five single-match targets. Partial results and estimated honor do not qualify. Select a medal to open the earliest qualifying battle, or the personal best on the right to open your strongest performance. These achievements exist only in the addon and change with your filters or saved history.
+
+**War Room** uses schematic maps. The points show objective locations relative to one another and do not track player positions. In battle, the markers show control and timers when available. Select a point to read events that mention it. Use the HUD for calls. In **After action**, select a result square for the corresponding report or use **+** to pin a report.
+
+See the [comparison previews](README.md#try-eleven-interface-designs). The walkthrough below describes the original interface.
 
 ## First battle
 

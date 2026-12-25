@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Forever PvP - Rival
+## Notes: Review your performance, compare battles and track opponents.
+## Dependencies: ForeverPvP
+Profile.lua
+Battles.lua
+Tools.lua
+Live.lua
