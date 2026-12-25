@@ -82,7 +82,7 @@ local function reasons(f,d,e,trigger,up)
         y=y+itemHeight
     end
     if not trigger then
-        ui:label(14,y,menuWidth-48,24,e.name,14,color(e))
+        ui:label(14,y,menuWidth-48,24,e.name,14,P.design and P.design.light and "text" or color(e))
         ui:icon("Close",menuWidth-27,y+5,14,"sub")
         ui:hit(menuWidth-34,y,30,26,function() f:Hide() end,"Close")
         ui:label(14,y+24,menuWidth-28,22,saved and "Change Kill on Sight reason" or "Add to Kill on Sight",12,"sub")
@@ -644,8 +644,31 @@ function W.setup(fixedPanel)
     W.menu:SetFrameLevel(trackerLevel+3)
     W.dropdown=CreateFrame("Frame",nil,P.window)
     setupMenu(W.dropdown)
-    local search=CreateFrame("EditBox",nil,P.window.body,"InputBoxTemplate")
-    W.search=search
+    W.selectSearch()
+end
+
+-- The native input template has a dark background. A light design draws
+-- its own border behind a plain edit box, leaving the original box intact.
+local searchBoxes={}
+function W.selectSearch()
+    local light=P.design and P.design.light or false
+    if W.search then
+        W.search:ClearFocus()
+        W.search:Hide()
+    end
+    if searchBoxes[light] then
+        W.search=searchBoxes[light]
+        return
+    end
+    local template
+    if not light then template="InputBoxTemplate" end
+    local search=CreateFrame("EditBox",nil,P.window.body,template)
+    if light then
+        search:SetFontObject(GameFontHighlight)
+        search:SetTextColor(P.UI.rgb("text"))
+        search:SetTextInsets(6,6,0,0)
+    end
+    W.search,searchBoxes[light]=search,search
     search:SetAutoFocus(false)
     search:SetText("")
     search:SetSize(180,30)

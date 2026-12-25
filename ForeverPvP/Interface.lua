@@ -13,6 +13,7 @@ local function clearSearch()
     box:SetText(screen.query or "")
 end
 function I.reset()
+    W.selectSearch()
     stack,screen,wheel={},{page="home",pages={}},nil
     clearSearch()
 end
@@ -71,24 +72,27 @@ function I.searchChanged()
     redraw()
 end
 local searchVisible
+local prompts={}
 local function search(x,y,w,h,hint)
     local box=W.search
     searchVisible=true
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT",P.window.body,"TOPLEFT",x+5,-y)
     box:SetSize(w-10,h)
-    if not W.prompt then
-        local prompt=box:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-        W.prompt=prompt
+    local prompt=prompts[box]
+    if not prompt then
+        prompt=box:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+        prompts[box]=prompt
         prompt:SetPoint("LEFT",6,0)
-        prompt:SetTextColor(.75,.78,.79)
+        if P.design.light then prompt:SetTextColor(P.UI.rgb("dim"))
+        else prompt:SetTextColor(.75,.78,.79) end
         box:SetScript("OnEditFocusGained",function() prompt:Hide() end)
         box:SetScript("OnEditFocusLost",function()
             if P.design and box:GetText()=="" then prompt:Show() end
         end)
     end
-    W.prompt:SetText(hint or screen.page=="gear" and "Search by item or ID" or "Search by player")
-    if box:GetText()=="" and not box:HasFocus() then W.prompt:Show() else W.prompt:Hide() end
+    prompt:SetText(hint or screen.page=="gear" and "Search by item or ID" or "Search by player")
+    if box:GetText()=="" and not box:HasFocus() then prompt:Show() else prompt:Hide() end
     box:Show()
 end
 local function contains(text)
@@ -146,7 +150,9 @@ local function maps(v)
         if screen.page=="match" and prev and prev.page=="history" and prev.scene==scene then return back() end
         go("history",{scene=scene})
     end
-    v.match=function(m) go("match",{m=m,scene=screen.scene}) end
+    v.match=function(m,entry)
+        go("match",{m=m,scene=entry and entry.scene or screen.scene,result=screen.result})
+    end
     v.rewards=function(scope,entry)
         go("gear",{gear={scope=scope,scene=entry and entry.scene,tier=0}})
     end
@@ -483,7 +489,7 @@ function I.restore(f,width,height,header)
     if f.canvasTop==0 then
         size(f,width,height,header)
         W.search:SetSize(180,30)
-        if W.prompt then W.prompt:Hide() end
+        if prompts[W.search] then prompts[W.search]:Hide() end
         f.navFill:Show()
     end
 end
@@ -496,6 +502,9 @@ end
 function I.draw(f,v)
     local D=P.design
     wheel,searchVisible=nil,false
+    -- A renderer can keep local choices on a back-stack entry without saving them to disk.
+    screen.view=screen.view or {}
+    v.view=screen.view
     v.page,v.query=screen.page,screen.query or ""
     v.go=function(page)
         go(page)
@@ -519,6 +528,7 @@ function I.draw(f,v)
     elseif screen.page=="gear" then gearView(v)
     elseif screen.page=="world" then world(v)
     elseif screen.page=="settings" then options(v) end
+    v.matchCount=#v.d.matches
     v.d=nil
     v.w,v.h=D.width,D.height
     if D.size then v.w,v.h=D.size(v) end

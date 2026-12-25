@@ -29,6 +29,10 @@ local function activate(choice)
     P.design=choice~=original and choice or nil
     UI.palette,UI.font=choice.palette,choice.font
     for texture,key in pairs(backgrounds) do texture:SetColorTexture(UI.rgb(key)) end
+    if P.copy then
+        P.copy.heading:SetTextColor(UI.rgb("text"))
+        P.copy.edit:SetTextColor(UI.rgb("text"))
+    end
 end
 function P.initDesign()
     if #choices==1 then return end

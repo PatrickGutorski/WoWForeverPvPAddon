@@ -24,19 +24,24 @@ With the [optional folders installed](INSTALL.md#optional-interface-designs), Sh
 
 | Command | What to try |
 |---|---|
-| `/fpvp ui atlas` | Select a numbered seal on the map. Turn to **Battles**, right-click an entry for a preview, then select **Follow the timeline** to read the events. In battle, use the pins on the field map to call objectives. |
+| `/fpvp ui atlas` | Select a numbered seal on the map. Use the **Battles** ribbon on the left, right-click an entry for a preview, then select **Follow the timeline** to read the events. In battle, use the pins on the field map to call objectives. |
 | `/fpvp ui guide` | Choose **Rank**, **Weekly quest** or **Queue** under **Next objective**. In the queue comparison, toggle **Include queue time** and select a battleground for its records and rewards. Select a record to open the corresponding scoreboard. |
+| `/fpvp ui linear` | Open **My battles** in light mode. Pick a card on the **Board**, or switch to **List** and expand wins and losses. Select a match to see its scoreboard, timeline and properties. |
 | `/fpvp ui nova` | Choose **Match reel** on the dial. Select a poster or jump directly to a battle in the filmstrip. In the **Armory**, select a socket to inspect an item or right-click it to change your wish list. **Instruments** opens the settings and HUD editor. |
 | `/fpvp ui signal` | Select **Honor / hour**, **RP / hour**, **Win rate** or **Avg. queue**. Click a chart point to open its scoreboard. In **Match log**, select a row to inspect the match alongside the list or right-click for the scoreboard. |
 | `/fpvp ui original` | Return to the original overview. |
 
 All designs read the same characters, sessions, rewards and scoreboards. Changes to favorites, marked enemies, tracked areas and panel positions carry across designs. A single core handles tracking, calculations, secure targeting, the callout wheel and text export. Open `/fpvp edit` to preview all four battlegrounds without joining a queue. Type a precise value by clicking a numeric field, or hold Shift while adjusting it to move in steps of ten. **Cancel** discards your layout edits.
 
+**Atlas** uses a 1368 × 750 journal with chapter ribbons, a close button and **Return** on the left. The journal scales down to fit smaller screens. The HUD keeps its own size settings.
+
+In **Linear**, the arrows for a column or result group move just that section. The mouse wheel pages all visible sections together. Use **Search** for a battle ID, map, date or action. In a report, the upper arrows step through older and newer matches. When you open a card from the board, these arrows stay within that battleground. **Back** returns to the previous view with its filters and page. **Progress** shows rank rewards, map comparisons and personal bests. Select a record to open the match that set it.
+
 In **Signal**, pick a period and select a battleground in the sidebar to narrow the dashboard. The four totals use saved matches for that selection. The chart shows the latest 20, oldest first. Hover a point for the match and its value. Win rate at each point counts wins and losses among the last five matches through that point. The queue chart shows individual waits. A gap means the measurement is missing. **Personal bests** also shows lifetime totals from the game when available.
 
 **Including queues** adds known waits to battle time for hourly rates. It excludes partial matches and unknown waits. Select **Play time only** to use battle time alone. **Find in workspace** searches tools, battlegrounds and matches in the selected period. Click your character name to open another saved character’s dashboard.
 
-See the [comparison previews](README.md#try-four-interface-designs). The walkthrough below describes the original interface.
+See the [comparison previews](README.md#try-five-interface-designs). The walkthrough below describes the original interface.
 
 ## First battle
 

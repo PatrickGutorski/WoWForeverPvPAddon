@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Forever PvP - Linear
+## Notes: A light workspace for browsing battles as boards, lists and detailed reports.
+## Dependencies: ForeverPvP
+Workspace.lua
+Battles.lua
+Tools.lua
+Panels.lua

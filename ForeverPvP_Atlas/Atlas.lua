@@ -1,7 +1,7 @@
 local name = ...
 local D = {
     title = "Atlas", icon = "Maps", caption = "An adventurer's journal",
-    width = 1152, height = 640,
+    width = 1368, height = 750,
     palette = {
         bg = "241815", nav = "34221B", card = "432C21", raised = "503728",
         text = "FFF2CE", sub = "E6C796", dim = "C9A97B", gold = "FFD67E",
@@ -10,8 +10,21 @@ local D = {
     },
 }
 
--- All measurements are in book space. Keep the two writing areas clear of
--- the gutter, the fore-edge tabs and the dog-eared page turns.
+-- Keep the printed pages in the artwork's original 1024 x 640 coordinates.
+-- The enlarged spread starts to the right of a separate chapter rail.
+-- Only the journal uses this projection. HUD scale belongs to the player.
+local rail = 168
+local zoom = D.height/640
+local page = {}
+function page:label(x,y,w,h,t,size,...)
+    return self.canvas:label(rail+x*zoom,y*zoom,w*zoom,h*zoom,t,math.floor(size*zoom+.5),...)
+end
+function page:rect(x,y,w,h,...) return self.canvas:rect(rail+x*zoom,y*zoom,w*zoom,h*zoom,...) end
+function page:art(file,x,y,w,h,...) return self.canvas:art(file,rail+x*zoom,y*zoom,w*zoom,h*zoom,...) end
+function page:icon(file,x,y,size,...) return self.canvas:icon(file,rail+x*zoom,y*zoom,size*zoom,...) end
+function page:item(x,y,size,...) return self.canvas:item(rail+x*zoom,y*zoom,size*zoom,...) end
+function page:hit(x,y,w,h,...) return self.canvas:hit(rail+x*zoom,y*zoom,w*zoom,h*zoom,...) end
+local function search(v,x,y,w,h) v.search(rail+x*zoom,y*zoom,w*zoom,h*zoom) end
 local L, R, W = 54, 560, 410
 local ink, sepia, rust = "36231A", "715035", "8A3026"
 local pine, ocean, gilt = "235646", "27465E", "D5A660"
@@ -21,6 +34,7 @@ local function paint(c, file, x, y, w, h, color, layer, alpha)
     local t = c:art("Strip", x, y, w, h, color or "FFFFFF", layer or -3, alpha or 1)
     t:SetTexture(path .. file .. ".tga")
     t:SetTexCoord(0, 1, 0, 1)
+    return t
 end
 
 local function write(c, x, y, w, h, str, size, color, align)
@@ -133,29 +147,31 @@ end
 
 local function binding(c, v)
     paint(c, "Binding", 0, 0, 1024, 640, nil, -7)
-    c:rect(1024, 0, 128, 640, dark, -7)
-    c:rect(1146, 4, 1, 632, gilt, -6, .39)
+    local left = -rail/zoom
+    c:rect(left, 0, -left, 640, dark, -7)
+    c:rect(left+4, 4, 1, 632, gilt, -6, .39)
     local current = 1
     for i, a in ipairs(chapters) do
         local active = v.page == a[1] or (v.page == "match" and i == 3)
         if active then current = i end
-        local x, y = active and 980 or 1000, 68 + (i-1)*63
-        paint(c, "Bookmark", x, y+3, 1143-x, 56, "130903", -5, .82)
-        paint(c, "Bookmark", x, y, 1143-x, 56, a[4], -4)
+        local x,y = left+9,68+(i-1)*63
+        local edge = active and 44 or 24
+        paint(c, "Bookmark", x, y+3, edge-x, 56, "130903", -5, .82):SetTexCoord(1,0,0,1)
+        paint(c, "Bookmark", x, y, edge-x, 56, a[4], -4):SetTexCoord(1,0,0,1)
         if active then
-            paint(c, "Seal", x-4, y+10, 36, 36, nil, -2)
-            write(c, x, y+9, 28, 37, folios[i], 11, ivory, "CENTER")
+            paint(c, "Seal", edge-32, y+10, 36, 36, nil, -2)
+            write(c, edge-28, y+9, 28, 37, folios[i], 11, ivory, "CENTER")
         end
-        c:icon(a[3], 1014, y+17, 22, active and "FFE396" or "DCAE72")
-        write(c, 1040, y, 94, 56, a[2], 15, active and "FFFFFF" or ivory, "CENTER")
-        c:hit(x, y, 1143-x, 56, function() chapter(v,i) end)
+        c:icon(a[3], x+14, y+17, 22, active and "FFE396" or "DCAE72")
+        write(c, x+46, y, 92, 56, a[2], 15, active and "FFFFFF" or ivory)
+        c:hit(x, y, edge-x, 56, function() chapter(v,i) end)
     end
-    write(c, 1027, 16, 75, 35, "ATLAS", 17, "gold", "CENTER")
-    c:icon("Close", 1110, 23, 23, "gold")
-    c:hit(1103, 15, 37, 38, function() showRoll = nil; v.close() end, "Close journal")
-    c:icon("Left", 1037, 586, 17, gilt)
-    write(c, 1056, 580, 76, 29, "Return", 13, "sub")
-    c:hit(1031, 578, 102, 34, function() showRoll = nil; v.back() end, "Go back")
+    write(c, left+8, 16, 86, 35, "ATLAS", 17, "gold", "CENTER")
+    c:icon("Close", -36, 22, 23, "gold")
+    c:hit(-43, 15, 37, 38, function() showRoll = nil; v.close() end, "Close journal")
+    c:icon("Left", left+24, 586, 17, gilt)
+    write(c, left+46, 580, 76, 29, "Return", 13, "sub")
+    c:hit(left+15, 578, 118, 34, function() showRoll = nil; v.back() end, "Go back")
     -- Masthead doubles as a roll of characters and a torn-off calendar.
     c:icon("Characters", L, 47, 26, sepia)
     write(c, L+36, 43, 220, 32, v.name, 20, ink)
@@ -495,7 +511,7 @@ local function gear(c,v)
     local selected
     for i,scope in ipairs(categories) do if v.scope==scope then selected=i end end
     choices(c,L,142,W,{"Ranks","Honor","Sets","Saved"},selected,function(i) v.rewards(categories[i]) end)
-    v.search(L,182,W-99,29)
+    search(v,L,182,W-99,29)
     button(c,L+W-90,182,90,29,"Reset",function() v.resetFilters() end)
     for i,f in ipairs(v.filters) do
         local y=222+(i-1)*31
@@ -535,7 +551,7 @@ local function world(c,v)
     heading(c,L,"Bounty register")
     heading(c,R,"Field dossier")
     choices(c,L,142,W,v.worldTabs,v.worldTab,function(i) suspect=nil; v.world(i) end)
-    v.search(L,181,v.filtered and W-105 or W,28)
+    search(v,L,181,v.filtered and W-105 or W,28)
     if v.filtered then button(c,L+W-97,181,97,28,"Clear filter",function() suspect=nil; v.world(1) end) end
     local first,last=flip(c,v,"bounty",v.enemies,6,L,519)
     if #v.enemies==0 then
@@ -636,7 +652,9 @@ end
 
 local pages = { home=home, maps=maps, history=history, match=match, gear=gear,
                 quests=quests, world=world, settings=settings, designs=editions }
-function D.draw(c,v)
+function D.draw(canvas,v)
+    page.canvas=canvas
+    local c=page
     if showRoll ~= v.page then showRoll = nil end
     binding(c,v)
     if showRoll then roll(c,v)

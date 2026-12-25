@@ -2441,18 +2441,20 @@ local function settings()
     if group==G.tools and #P.designs>1 then
         c:label(X,312,W,28,"Interface design",16,"text")
         c:label(X,342,W,22,"Switch outside combat. All designs share your matches, settings and HUD layout.",13,"sub")
+        local cols=#P.designs<=4 and #P.designs or math.ceil(#P.designs/2)
         for i,choice in ipairs(P.designs) do
-            local x,w=grid(i-1,#P.designs)
+            local x,w=grid((i-1)%cols,cols)
+            local y=378+math.floor((i-1)/cols)*100
             local active=choice==(P.design or P.designs[1])
             local colors=choice.palette or {}
-            local accent=colors.mint or "60e8c1"
-            c:art("Strip",x,378,w,90,colors.nav or "101929",-5)
-            c:art("Strip",x,378,w,3,accent,-4)
-            c:icon(choice.icon,x+15,396,22,accent)
-            c:label(x+48,392,w-82,30,choice.title,17,colors.text or "f2f6ff")
-            if active then c:icon("Check",x+w-30,399,16,accent) end
-            c:label(x+16,429,w-32,26,choice.caption,13,colors.sub or "a9bcd4")
-            c:hit(x,378,w,90,function() run("ui "..choice.key) end,
+            local accent=colors.accent or colors.mint or "60e8c1"
+            c:card(x,y,w,90,colors.nav or "101929",-5)
+            c:rect(x+5,y,w-10,3,accent,-4)
+            c:icon(choice.icon,x+15,y+18,22,accent)
+            c:label(x+48,y+14,w-82,30,choice.title,17,colors.text or "f2f6ff")
+            if active then c:icon("Check",x+w-30,y+21,16,accent) end
+            c:label(x+16,y+51,w-32,26,choice.caption,13,colors.sub or "a9bcd4")
+            c:hit(x,y,w,90,function() run("ui "..choice.key) end,
                 active and "Current design" or "Switch to "..choice.title)
         end
     end
@@ -3400,6 +3402,8 @@ local function copyReport(title,out)
         edit:SetScript("OnEscapePressed",function() f:Hide() end)
         P.copy=f; f.edit=edit
     end
+    P.copy.heading:SetTextColor(UI.rgb("text"))
+    P.copy.edit:SetTextColor(UI.rgb("text"))
     P.copy.heading:SetText(title)
     P.copy:Show(); P.copy.edit:SetText(table.concat(out,"\n")); P.copy.edit:SetFocus(); P.copy.edit:HighlightText()
 end
@@ -3469,7 +3473,7 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="ui" then
         local key=input:match("^ui%s+(%S+)")
         if not key then
-            if #P.designs==1 then print("Forever PvP • Enable Atlas, Guide, Nova or Signal in the AddOns list."); return end
+            if #P.designs==1 then print("Forever PvP • Enable Atlas, Guide, Linear, Nova or Signal in the AddOns list."); return end
             view.settings=G.tools
             show(P.design and 12 or 11)
         elseif P.selectDesign(key) then

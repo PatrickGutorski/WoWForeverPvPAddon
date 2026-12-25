@@ -23,8 +23,8 @@ Copy the entire addon folder, including all media files. Development files such 
 ## Optional interface designs
 
 1. Download **main** from the [project](https://github.com/PatrickGutorski/WoWForeverPvPAddon) using **Code → Download ZIP**. The release archive contains the previous standalone addon.
-2. Copy `ForeverPvP` and your choice of `ForeverPvP_Atlas`, `ForeverPvP_Guide`, `ForeverPvP_Nova` and `ForeverPvP_Signal` from that same download directly into `Interface/AddOns`. They belong side by side. Update the core and designs together. Copy each folder in full, including the Lua files, manifest and artwork.
-3. Restart the client. At character selection, enable **Forever PvP** and the designs you want to test. You can enable all four together.
+2. Copy `ForeverPvP` and your choice of `ForeverPvP_Atlas`, `ForeverPvP_Guide`, `ForeverPvP_Linear`, `ForeverPvP_Nova` and `ForeverPvP_Signal` from that same download directly into `Interface/AddOns`. They belong side by side. Update the core and designs together. Copy each folder in full, including the Lua files, manifest and artwork.
+3. Restart the client. At character selection, enable **Forever PvP** and the designs you want to test. You can enable all five together.
 4. Type `/fpvp ui` or Shift-click the minimap helmet and choose a design outside combat. Changes apply immediately. Finish any open HUD edits first.
 
 The addon remembers your choice. Without an available saved choice, one enabled design opens automatically. With several enabled it starts on Original until you choose. To return to the original interface, type `/fpvp ui original` or disable all optional designs. Keep **Forever PvP** enabled for all designs.
