@@ -20,14 +20,18 @@ This addon targets **World of Warcraft Forever 1.60.1**. See [INSTALL.md](INSTAL
 
 ## Interface designs
 
-With the [optional designs installed](INSTALL.md#optional-interface-designs), Shift-click the minimap helmet or type `/fpvp ui` to switch outside combat. All use the same live tracker, session, match history, calculations, settings and HUD layout. Changes to filters and panel positions carry over. The detailed reports, gear catalog, quests, world encounters, settings and HUD editor are available in every design.
+With the [optional folders installed](INSTALL.md#optional-interface-designs), Shift-click the minimap helmet or type `/fpvp ui` outside combat. You can also switch directly with the commands below. Changes apply immediately. Each design has its own navigation, match reports, gear browser, quests, world encounters, settings, combat HUD, alerts, enemy tracker, team comparison and positioning editor.
 
 | Command | What to try |
 |---|---|
-| `/fpvp ui atlas` | Select a map pin, switch its labels between reputation, marks and win rate, then open the destination’s rewards. Right-click a pin for match history. **Open atlas** on the expanded HUD selects the current battlefield. |
-| `/fpvp ui guide` | Choose honor or rank points and compare the sample sizes with and without queue time. Right-click a map for history or a panel name to edit its layout. The expanded HUD shows a map tip. |
-| `/fpvp ui nova` | Choose a saved battle or a personal best to preview its stats. Right-click to jump to the scoreboard. During a match, click the HUD helmet for the reel. The expanded HUD shows killing blows, honorable kills and deaths. |
+| `/fpvp ui atlas` | Select a numbered seal on the map. Turn to **Battles**, right-click an entry for a preview, then select **Follow the timeline** to read the events. In battle, use the pins on the field map to call objectives. |
+| `/fpvp ui guide` | Choose **Rank**, **Weekly quest** or **Queue** under **Next objective**. In the queue comparison, toggle **Include queue time** and select a battleground for its records and rewards. Select a record to open the corresponding scoreboard. |
+| `/fpvp ui nova` | Choose **Match reel** on the dial. Select a poster or jump directly to a battle in the filmstrip. In the **Armory**, select a socket to inspect an item or right-click it to change your wish list. **Instruments** opens the settings and HUD editor. |
 | `/fpvp ui original` | Return to the original overview. |
+
+All designs read the same characters, sessions, rewards and scoreboards. Changes to favorites, marked enemies, tracked areas and panel positions carry across designs. A single core handles tracking, calculations, secure targeting, the callout wheel and text export. Open `/fpvp edit` to preview all four battlegrounds without joining a queue. Type a precise value by clicking a numeric field, or hold Shift while adjusting it to move in steps of ten. **Cancel** discards your layout edits.
+
+See the [comparison previews](README.md#try-three-interface-designs). The walkthrough below describes the original interface.
 
 ## First battle
 

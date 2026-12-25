@@ -282,6 +282,12 @@ function UI:favorite(x,y,saved,click)
     star:SetAlpha(saved and 1 or .42)
     self:hit(x,y,24,24,click,saved and "Remove from Favorites" or "Add to Favorites")
 end
+-- Icon-only tiles leave clicks to the surrounding item selector.
+function UI:thumbnail(x,y,size,id)
+    local n,_,q=itemData(id)
+    if not n then UI.requestItem(id) end
+    return self:inventoryIcon(x,y,size,read(items.GetItemIconByID or GetItemIcon,id),quality[q] or "track")
+end
 function UI:item(x,y,size,key,slot,live,borderless)
     local id=UI.itemID(key)
     local icon,n,link,q
@@ -336,4 +342,11 @@ function UI:equipment(x,y,w,gear,live,links)
         end
     end
     if n==0 then self:label(x,y,w,30,"No equipment recorded",13,"sub") end
+end
+
+-- A solid fill with no implicit rounding, insets or inherited layout.
+function UI:rect(x,y,w,h,tint,layer,opacity)
+    local t=self:art("Strip",x,y,w,h,tint or "white",layer or -5,opacity)
+    t:SetTexCoord(.25,.75,.25,.75)
+    return t
 end

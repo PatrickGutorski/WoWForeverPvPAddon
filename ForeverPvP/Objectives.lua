@@ -1748,6 +1748,17 @@ local function announcementText(c,x,y,width,r)
     local short=r.incoming and r.tag:gsub("Incoming","Inc")
     P.UI.fitHudText(label,style.value,short)
 end
+function O.designAlertHeader(c,y,compact,count)
+    local inset=compact and 0 or panelInset
+    if not compact and c.readOnly then c.inlineTop=y end
+    local function toggle()
+        P.toggleAnnouncementAudio()
+        if P.window:IsShown() then P.refresh() end
+        P.render()
+    end
+    return P.design.panel(c,{title="Battle Alerts",count=count,x=inset,y=y,w=c.panelWidth-2*inset,
+        muted=P.announcementsMuted(),toggle=not c.readOnly and toggle or nil})
+end
 function O.drawAnnouncements(c,m,y,compact)
     if not announcementsEnabled(m) then return y end
     local now=GetTime and GetTime() or time()
@@ -1759,6 +1770,20 @@ function O.drawAnnouncements(c,m,y,compact)
     end
     if list then
         for i=#list,1,-1 do if list[i].hidden then table.remove(list,i) end end
+    end
+    if P.design then
+        local count=list and #list or 0
+        if count==0 and (compact or m.layout or P.cfg.alertHideEmpty) then return y end
+        local inset=compact and 0 or panelInset
+        y=y+O.designAlertHeader(c,y,compact,count)
+        for i=count,1,-1 do
+            local r=list[i]
+            local remaining=r.expires-now
+            local name=r.name and not r.tag:match("^E?FC ") and (shortNames[r.name] or r.name) or ""
+            y=y+P.design.alert(c,{x=inset,y=y,w=c.panelWidth-2*inset,name=name,message=r.tag,tint=r.tint,
+                seconds=math.ceil(remaining),pct=remaining/lifetime,tip=r.name and r.name.." • "..r.tag or r.tag})
+        end
+        return y+(compact and 0 or 6)
     end
     if not list or #list==0 then
         -- The editor supplies its own sample when this state has no reports.
@@ -1957,5 +1982,83 @@ function O.preview(m,flagCarried)
         set(n[6],"Contested",A,avSeconds); n[6].ends=time()+42
         set(n[3],"Contested",H,avSeconds); n[3].ends=time()+83
         set(n[12],"Contested",A,avSeconds)
+    end
+end
+
+-- Supply facts and secure interactions separately from the geometry. A renderer
+-- chooses its own score layout and assigns a rectangle to each objective.
+function O.describe(c,m,h)
+    local scene=prepare(m)
+    local a,b=currentScores(m)
+    h.nodes,h.scores={},{}
+    local report
+    if scene=="Frost" then report=fortReport
+    elseif scene=="Pines" and a and b and a<3 and b<3 then report=flagScore end
+    for i,side in ipairs({A,H}) do
+        local n=({a,b})[i]
+        local value,pct=n and tostring(n) or "—",0
+        if scene=="Frost" then
+            value,pct=remainingForts(m,side)
+            if value~="—" then value=value.."/4" end
+        elseif n then
+            pct=math.min(1,n/(scene=="Pines" and 3 or 2000))
+            if scene=="Pines" then value=value.."/3" end
+        end
+        h.scores[i]={label=side,value=value,pct=pct,color=colors[side]}
+    end
+    h.scoreHit=function(x,y,w,height)
+        reportHit(c,m,x,y,w,height,report,report and "Announce battle score" or "Battleground score")
+    end
+    local outcome,seconds,reason,needed
+    if scene=="Basin" or scene=="Isles" then
+        outcome,seconds,reason,needed=O.forecast(m,a,b)
+        h.estimate=outcome and outcome.." "..clock(seconds) or not a and "Waiting for score" or "Measuring pace"
+        if needed then
+            h.estimate=h.estimate.." • "..(scene=="Isles" and "~" or "")..needed..(needed==1 and " base" or " bases").." to win"
+        end
+    elseif scene=="Pines" and a and b and math.max(a,b)==2 then
+        h.estimate="Next capture wins for "..(a==b and "either team" or a==2 and A or H)
+    end
+    h.estimateHit=function(x,y,w,height)
+        local function share()
+            local result,eta=O.forecast(m,currentScores(m))
+            if result then return "Estimated "..clock(eta).." left ("..result..")." end
+        end
+        reportHit(c,m,x,y,w,height,outcome and share or scene=="Pines" and report or nil,
+            reason or h.estimate or "Waiting for scores",m)
+    end
+    if not scene or h.mode~="Objectives" then return end
+    for i,node in ipairs(m.nodes) do
+        local state=node.state
+        local left=node.ends and node.ends-time()
+        local pct=(state=="Unknown" or state=="Neutral" or state=="Contested") and 0 or 1
+        local timer=left and left>0
+        local status=stateLabel(node)
+        local color=colors[node.side or state] or "sub"
+        local icon=symbol(scene,i)
+        if unclaimed(m,node) then status,color,pct="Neutral","dim",0
+        elseif left then
+            status=timer and (state=="Resetting" and respawnText(node,left) or clock(left)) or "Confirming"
+            pct=math.min(1,math.max(0,1-left/(node.span or 1)))
+        elseif state=="Carried" then
+            local own,enemy=factionSides(m)
+            local flag=scene=="Pines" and (i==1 and A or H)
+            if flag==enemy or not flag and node.side==own then icon="CapturedFlag" end
+            if flag then color=colors[flag==A and H or A] end
+        end
+        h.nodes[i]={name=node.name,short=shortNames[node.name] or avNames[scene=="Frost" and i or 0] or node.name,
+            icon=icon,color=color,status=status,pct=pct,timer=not not timer,
+            bind=function(x,y,w,height)
+                local size=math.min(24,height)
+                local top=y+math.floor((height-size)/2)
+                if state=="Destroyed" then
+                    c:icon("Close",x+w-18,top+4,14,"dim")
+                    return
+                end
+                callButton(c,m,node,x+w-size,top,size,x)
+                if timer and objectiveHit(c,m,node,x+w-44,top,19,nil,size) then
+                    reportIcon(c,node,x+w-41,top+math.floor((size-13)/2))
+                end
+            end}
     end
 end

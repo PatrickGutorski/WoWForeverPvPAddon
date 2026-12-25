@@ -18,8 +18,14 @@ Updating? Replace the addon folder and keep your **WTF** folder to preserve save
 
 ## Try three interface designs
 
-[Atlas](previews/Design-Atlas.png) puts battlegrounds on a campaign map. [Guide](previews/Design-Guide.png) compares queues. [Nova](previews/Design-Nova.png) lets you browse matches and personal bests.
+[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All three use the same match history, calculations, settings and live event handlers.
 
-[Install the optional folders from main](INSTALL.md#optional-interface-designs) and use `/fpvp ui` to switch. All three use Forever PvP’s existing calculations and saved matches. The previews use sample data and approximate game fonts and icons.
+| Design | How to explore | Previews |
+|---|---|---|
+| **Atlas** | Open a two-page journal, follow map seals to a battlefield and preview battle reports on the facing page. | [Journal](previews/Design-Atlas.png) · [Battle index](previews/Design-Atlas-history.png) · [Field map HUD](previews/Design-Atlas-HUD.png) |
+| **Guide** | Pick a rank, quest or queue objective. Compare hourly rates, inspect a scoreboard and adjust your panels. | [Overview](previews/Design-Guide.png) · [History](previews/Design-Guide-history.png) · [Tactical HUD](previews/Design-Guide-HUD.png) |
+| **Nova** | Navigate a star dial and pick a battle from a filmstrip. Track time and combat stats in the central instrument. | [Dial](previews/Design-Nova.png) · [Match reel](previews/Design-Nova-history.png) · [Combat HUD](previews/Design-Nova-HUD.png) |
+
+These previews use sample data rendered by the addon with approximate fonts and icons.
 
 [Installation help](INSTALL.md) · [Full guide](GUIDE.md) · [Changelog](CHANGELOG.md)

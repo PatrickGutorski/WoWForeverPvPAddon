@@ -1,5 +1,5 @@
 ## Interface: 16001
 ## Title: Forever PvP - Guide
-## Notes: Compare battleground rewards, plan your next queue and track your progress in a compact interface.
+## Notes: Compact PvP guide with chapter navigation, queue comparisons and a tactical HUD.
 ## Dependencies: ForeverPvP
 Guide.lua

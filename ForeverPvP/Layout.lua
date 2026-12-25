@@ -328,7 +328,7 @@ local function finishInput(apply)
     return true
 end
 
-local function editValue(n)
+local function editValue(n,left,top,w,h)
     if finishInput(true) then L.refresh() end
     closePicker()
     local x,y=L.coordinates(L.frames[L.selected])
@@ -345,10 +345,21 @@ local function editValue(n)
         field:SetPoint("TOPLEFT",46+(n-1)*136,-positionY)
         L.originalText=string.format("%.0f",n==1 and x or y)
     end
+    if left then
+        field:ClearAllPoints()
+        field:SetPoint("TOPLEFT",left,-top)
+    end
+    field:SetSize(w or 70,h or 32)
     field:SetText(L.originalText)
     field:Show()
     field:SetFocus()
     field:HighlightText()
+end
+
+local function selectMap(n)
+    L.map=n
+    if L.state=="Flag carried" and not hasFlag(maps[n]) then L.state="Objectives"
+    elseif L.state=="Outside battle" then L.state=L.views[L.viewFor(maps[n][2])] end
 end
 
 -- The two-column state list fits within the editor even at minimum UI scale.
@@ -378,11 +389,7 @@ local function openPicker(key)
         end
         ui:label(x+9,y,span-33,29,name,12,active and "mint" or "text")
         ui:hit(x,y,span,29,function()
-            if map then
-                L.map=n
-                if L.state=="Flag carried" and not hasFlag(maps[n]) then L.state="Objectives"
-                elseif L.state=="Outside battle" then L.state=L.views[L.viewFor(maps[n][2])] end
-            else L.state=name end
+            if map then selectMap(n) else L.state=name end
             L.refresh()
         end)
     end
@@ -448,13 +455,98 @@ local function placement(i,mode)
     end
 end
 
+local function resetDraft()
+    local cfg=L.draft
+    copyLayout({},cfg)
+    cfg.snapGrid=false
+    cfg.hudScale,cfg.callScale,cfg.worldScale=1,1,1
+    updateGrid(cfg)
+end
+
+-- Keep all placement rules here. A design decides where and how to present
+-- the currently applicable controls, including the shared numeric input.
+local function designControls(ui,change)
+    local D,cfg,i=P.design,L.draft,L.selected
+    local p=panels[i]
+    local v={w=D.editorWidth,h=D.editorHeight,selected=i,grid=cfg.snapGrid,fields={},
+        map=maps[L.map][2],state=L.state,scene=O.scene(maps[L.map][2])}
+    L.window:SetSize(v.w,v.h)
+    L.scaleSlider:Hide()
+    L.widthSlider:Hide()
+    local function step(button) return button=="RightButton" and -1 or 1 end
+    local function nextValue(values,current,button)
+        for k,value in ipairs(values) do
+            if value==current then return values[1+(k-1+step(button))%#values] end
+        end
+        return values[1]
+    end
+    v.select=change(function(n) L.selected=n end)
+    v.nextMap=change(function(button) selectMap(1+(L.map-1+step(button))%#maps) end)
+    v.nextState=change(function(button)
+        L.state=nextValue(hasFlag(maps[L.map]) and flagStates or states,L.state,button)
+    end)
+    v.toggleGrid=change(function() cfg.snapGrid=not cfg.snapGrid; updateGrid(cfg) end)
+    v.reset=change(resetDraft)
+    v.save=function() L.close(true) end
+    v.cancel=function() L.close(false) end
+
+    local function field(label,value,tip,fn,key)
+        local entry={label=label,value=tostring(value),tip=tip,change=fn and change(fn)}
+        if key then entry.edit=function(x,y,w,h) editValue(key,x,y,w,h) end end
+        v.fields[#v.fields+1]=entry
+    end
+    local anchored,independent=attached(i,cfg),free(i)
+    if i>1 then
+        local modes=i==2 and {"Inline","Attached","Separate"} or {"Attached","Separate"}
+        local mode=anchored and "Attached" or independent and "Separate" or "Inline"
+        field("Placement",mode,"Cycle placement. Drag an attached panel away to detach it.",function(button)
+            placement(i,nextValue(modes,mode,button))
+        end)
+    end
+    local function delta(button) return step(button)*(P.read(IsShiftKeyDown) and 10 or 1) end
+    if anchored then
+        local d,id=dock(i,cfg),parent(i,cfg)
+        local other=id==1 and 5-i or 1
+        field("Attach to",panels[id].name,"Drag along an edge to reposition.",canParent(i,other) and function()
+            setDock(i,other,d.side,d.align,0,d.gap)
+        end or nil)
+        field("Panel gap",d.gap,"0–64 px • Shift-click for ±10",function(button)
+            setDock(i,id,d.side,d.align,d.offset,math.max(0,math.min(64,d.gap+delta(button))))
+        end)
+    elseif independent then
+        local percent=math.floor(L.scale(i,cfg)*100+.5)
+        field("Scale",percent.."%","50–200% • Shift-click for ±10",function(button)
+            cfg[p.scale]=panelScale(percent+delta(button))
+        end,"scale")
+        local x,y=L.coordinates(L.frames[i])
+        for n,label in ipairs({"X","Y"}) do
+            field(label,string.format("%.0f",n==1 and x or y),"Shift-click for ±10",function(button)
+                local a,b=L.coordinates(L.frames[i])
+                local offset=delta(button)
+                setPosition(i,clamp(L.frames[i],a+(n==1 and offset or 0),b+(n==2 and offset or 0)))
+            end,n)
+        end
+    end
+    if independent or anchored then
+        field("Width",L.width(i,cfg),p.minWidth.."–"..p.maxWidth.." px • Shift-click for ±10",function(button)
+            cfg[p.width]=panelWidth(p,L.width(i,cfg)+delta(button))
+        end,"width")
+    end
+    D.editor(ui,v)
+end
+
 local function controls()
     closePicker()
     local ui,cfg,i=L.window.ui,L.draft,L.selected
     local p=panels[i]
     ui:begin()
     local function change(fn)
-        return function() finishInput(true); fn(); L.refresh() end
+        return function(...) finishInput(true); fn(...); L.refresh() end
+    end
+    if P.design and P.design.editor then
+        designControls(ui,change)
+        ui:finish()
+        return
     end
     local linked=not free(i)
     local anchored=attached(i,cfg)
@@ -612,12 +704,7 @@ local function controls()
     end
     local footer=bottom-49
     ui:label(16,footer,100,36,"Reset layout",12,"sub")
-    ui:hit(16,footer,100,36,change(function()
-        copyLayout({},cfg)
-        cfg.snapGrid=false
-        cfg.hudScale,cfg.callScale,cfg.worldScale=1,1,1
-        updateGrid(cfg)
-    end),"Reset placement, positions, widths, scales, grid and snapping for all panels. Save to apply.")
+    ui:hit(16,footer,100,36,change(resetDraft),"Reset placement, positions, widths, scales, grid and snapping for all panels. Save to apply.")
     ui:button(152,footer,100,36,"Cancel",function() L.close(false) end)
     ui:button(260,footer,114,36,"Save",function() L.close(true) end,true)
     ui:finish()
@@ -993,7 +1080,7 @@ function L.setup(panel,drawHUD,drawCalls,openTeams)
     input:SetScript("OnEnterPressed",function() finishInput(true); L.refresh() end)
     input:SetScript("OnEscapePressed",function() finishInput(false) end)
     input:SetScript("OnTabPressed",function()
-        if L.editKey=="scale" or L.editKey=="width" then finishInput(true); L.refresh()
+        if P.design or L.editKey=="scale" or L.editKey=="width" then finishInput(true); L.refresh()
         else editValue(3-L.editKey) end
     end)
     input:SetScript("OnEditFocusLost",function()
@@ -1068,8 +1155,10 @@ function L.open(i)
     P.announcementPanel:Hide()
     P.world.panel:Hide()
     L.window:ClearAllPoints()
-    L.window:SetPoint("TOP",UIParent,"CENTER",0,height/2)
-    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/520,(UIParent:GetWidth()-16)/width))
+    local w,h=width,height
+    if P.design and P.design.editor then w,h=P.design.editorWidth,P.design.editorHeight end
+    L.window:SetPoint("TOP",UIParent,"CENTER",0,h/2)
+    L.window:SetScale(math.min(1,(UIParent:GetHeight()-16)/math.max(520,h),(UIParent:GetWidth()-16)/w))
     updateGrid(L.draft)
     L.window:Show()
     L.refresh()

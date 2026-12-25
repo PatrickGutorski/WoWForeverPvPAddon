@@ -1,5 +1,5 @@
 ## Interface: 16001
 ## Title: Forever PvP - Atlas
-## Notes: Explore battlegrounds, campaign records and rewards in a cartographer's field book.
+## Notes: Explore an illustrated campaign journal with facing pages and a field HUD.
 ## Dependencies: ForeverPvP
 Atlas.lua

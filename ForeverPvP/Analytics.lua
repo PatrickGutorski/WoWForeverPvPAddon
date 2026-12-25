@@ -49,7 +49,7 @@ function A.honorTip(m)
     return text
 end
 local function totals()
-    return {w=0,l=0,n=0,h=0,sec=0,timed=0,rp=0,rpSec=0,rpN=0,k=0,hk=0,d=0,played=0,wait=0,q=0,matches={},
+    return {w=0,l=0,n=0,h=0,sec=0,timed=0,rp=0,rpSec=0,rpN=0,k=0,hk=0,d=0,played=0,wait=0,q=0,matches={},best={},objectives={},
         farm={honor=0,honorSec=0,honorN=0,rp=0,rpSec=0,rpN=0}}
 end
 local function add(s,m)
@@ -106,7 +106,7 @@ function A.summary(period,profile)
     local start,expires=bounds(period,now)
     if profile and period==1 then start=profile.sessionStart or math.huge end
     local s=totals()
-    s.at,s.expires,s.byMap,s.best=now,expires,{},{}
+    s.at,s.expires,s.byMap=now,expires,{}
     for i=#matches,1,-1 do
         local m=matches[i]
         if m.ended<start or (period==1 and m==P.previousMatch) then break end
@@ -114,10 +114,15 @@ function A.summary(period,profile)
         if not map then map=totals(); s.byMap[m.map]=map end
         add(s,m)
         add(map,m)
+        for name,value in pairs(m.objectives or {}) do
+            map.objectives[name]=(map.objectives[name] or 0)+value
+        end
         for _,k in ipairs(A.records) do
             local value=A.stat(m,k)
             local prior=s.best[k]
             if value and (not prior or value>=A.stat(prior,k)) then s.best[k]=m end
+            local record=map.best[k]
+            if value and (not record or value>=A.stat(record,k)) then map.best[k]=m end
         end
     end
     for _,map in pairs(s.byMap) do finish(map) end
@@ -164,6 +169,11 @@ function A.changed(m)
     local changed=last.match~=m
     for _,key in ipairs(fields) do
         if m[key]~=last[key] then changed=true; last[key]=m[key] end
+    end
+    -- Score updates can add personal objective credit in place after the match.
+    if last.match~=m then last.objectives={} end
+    for key,value in pairs(m.objectives or {}) do
+        if value~=last.objectives[key] then changed=true; last.objectives[key]=value end
     end
     if changed then summaries={} end
     last.match=m

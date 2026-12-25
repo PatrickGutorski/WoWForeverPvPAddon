@@ -23,7 +23,7 @@ Copy the entire addon folder, including all media files. Development files such 
 ## Optional interface designs
 
 1. Download **main** from the [project](https://github.com/PatrickGutorski/WoWForeverPvPAddon) using **Code → Download ZIP**. The release archive contains the previous standalone addon.
-2. Copy `ForeverPvP` and any of `ForeverPvP_Atlas`, `ForeverPvP_Guide` and `ForeverPvP_Nova` from that same download directly into `Interface/AddOns`. They belong side by side. Keep the entire Atlas folder, including `Chart.tga`.
+2. Copy `ForeverPvP` and any of `ForeverPvP_Atlas`, `ForeverPvP_Guide` and `ForeverPvP_Nova` from that same download directly into `Interface/AddOns`. They belong side by side. Copy each folder in full. Atlas and Nova include their own artwork. Update the core and designs together, including the core’s `Interface.lua`.
 3. Restart the client. At character selection, enable **Forever PvP** and the designs you want to test. You can enable all three together.
 4. Type `/fpvp ui` or Shift-click the minimap helmet and choose a design outside combat. Changes apply immediately. Finish any open HUD edits first.
 

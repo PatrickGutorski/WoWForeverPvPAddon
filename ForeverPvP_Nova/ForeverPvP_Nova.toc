@@ -1,5 +1,5 @@
 ## Interface: 16001
 ## Title: Forever PvP - Nova
-## Notes: An arcade match reel with selectable personal bests and a neon battle HUD.
+## Notes: Explore an orbital PvP console with a gear forge, match reel and split HUD.
 ## Dependencies: ForeverPvP
 Nova.lua
