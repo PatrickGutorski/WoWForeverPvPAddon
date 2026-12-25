@@ -17,7 +17,7 @@ Work in this order so the new reports share the corrected match data. Keep exist
 
 ## 3. Combat controls
 
-- [x] Merge identical incoming calls, refresh from the latest call, count callers and suppress duplicate pings. Limit the feed to four visible rows.
+- [x] Merge identical player calls, restart the timer from the latest call and suppress duplicate pings. Limit the feed to four visible rows.
 - [x] Add Hide when empty and mouse-only wheels. Preserve secure combat behavior and make possible stealth opt-in.
 
 ## 4. World PvP

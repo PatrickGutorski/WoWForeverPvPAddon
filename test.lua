@@ -3294,11 +3294,15 @@ do
     assert(not shown("Battle Alerts"))
     for i=1,10 do assert(O.report(game,"Farm 3 incoming","Scout"..i)) end
     P.render()
-    assert(n==1 and announcementCount()==1 and shown("3 Incoming ×10"))
+    assert(n==1 and announcementCount()==1 and shown("3 Incoming"))
     advance(4)
     assert(O.report(game,"inc Farm 3","Scout1"))
     P.render()
-    assert(n==1 and shown("5s") and shown("3 Incoming ×10"))
+    assert(n==1 and announcementCount()==1 and shown("5s") and shown("3 Incoming"))
+    advance(4)
+    assert(O.report(game,"Farm 3 incoming","Another scout"))
+    P.render()
+    assert(n==1 and announcementCount()==1 and shown("5s") and shown("3 Incoming"))
     advance(4.9)
     P.render()
     assert(shown("1s") and announcementCount()==1)
@@ -3312,6 +3316,11 @@ do
     P.cfg.showAnnouncements,P.cfg.playerPing=true,sound
     P.render()
     assert(n==2 and announcementCount()==0)
+    assert(O.report(game,"OMW ST","Scout"))
+    advance(4)
+    assert(O.report(game,"On my way to Stables","Other"))
+    P.render()
+    assert(n==3 and announcementCount()==1 and shown("On my way") and shown("5s"))
     P.cfg.alertHideEmpty=false
     P.ping=oldPing
 end
@@ -3644,9 +3653,9 @@ do
     event("CHAT_MSG_PARTY_LEADER","inc LM 4","Scout")
     event("CHAT_MSG_RAID_WARNING","5 BS incoming","Scout")
     advance(.21)
-    alertTooltip("Farm • 3 Incoming ×2")
+    alertTooltip("Farm • 3 Incoming")
     assert(not shown("You") and not shown("Scout"))
-    assert(announcementCount()==3 and shown("3 Incoming ×2") and shown("4 Incoming") and shown("5 Incoming"))
+    assert(announcementCount()==3 and shown("3 Incoming") and shown("4 Incoming") and shown("5 Incoming"))
     local hidden=P.metrics.chatHidden
     event("CHAT_MSG_INSTANCE_CHAT",secret,secret)
     assert(P.metrics.chatHidden==hidden+1)

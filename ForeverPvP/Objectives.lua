@@ -1106,7 +1106,7 @@ local function addReport(m,row,age)
     -- Audio can be enabled independently of the visible panel. Keep its
     -- five-second duplicate window without exposing hidden calls on re-enable.
     local enabled=announcementsEnabled(m)
-    if not enabled and not (row.incoming and P.cfg.playerPing) then return end
+    if not enabled and (row.game or not P.cfg.playerPing) then return end
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now) or {}
     row.hidden=not enabled
@@ -1119,23 +1119,20 @@ local function addReport(m,row,age)
         end
     end
     local merged=false
-    if row.incoming or row.tag=="Clear" then
+    if not row.game then
+        -- Reinsert repeats as the newest row with a fresh timer. Changed
+        -- incoming counts and Clear replace the old warning and can ping.
+        local warning=row.incoming or row.tag=="Clear"
         for i=#list,1,-1 do
             local prior=list[i]
-            if prior.name==row.name and not prior.game and (prior.incoming or prior.tag=="Clear") then
-                table.remove(list,i)
-                if row.incoming and prior.tag==row.tag then
+            if not prior.game and prior.name==row.name then
+                if prior.tag==row.tag then
+                    table.remove(list,i)
                     merged=true
-                    row.callers,row.count=prior.callers,prior.count
                     row.pending=row.pending or prior.pending
+                elseif warning and (prior.incoming or prior.tag=="Clear") then
+                    table.remove(list,i)
                 end
-            end
-        end
-        if row.incoming then
-            row.callers=row.callers or {}
-            if not row.callers[row.author] then
-                row.callers[row.author]=true
-                row.count=(row.count or 0)+1
             end
         end
     end
@@ -1160,7 +1157,7 @@ function O.message(m,event,text,summary)
     if not duplicate then P.ping(m,"gamePing") end
     return true
 end
-function O.report(m,text,sender,sampleAge,source)
+function O.report(m,text,_,sampleAge,source)
     if (not announcementsEnabled(m) and not P.cfg.playerPing) or type(text)~="string" or (not m.nodes and not prepare(m)) then return end
     local scene=O.scene(m.map)
     local names=reportNames[scene]
@@ -1175,9 +1172,8 @@ function O.report(m,text,sender,sampleAge,source)
     end
     local s=reportText(text)
     local function record(node,tag,tint)
-        -- Caller identity is only used to count distinct incoming reports.
         local fresh=addReport(m,{name=node and node.name,tag=tag,tint=tint or "gold",
-            incoming=tag:match("Incoming$")~=nil,author=source and true or sender or false,
+            incoming=tag:match("Incoming$")~=nil,
             pending=source=="preview" and text or nil},sampleAge)
         if fresh~=false and not sampleAge and not source then P.ping(m,"playerPing") end
         return true
@@ -1747,9 +1743,8 @@ function O.announcementHeader(c,y,compact,count)
 end
 -- Match the estimate value, shrinking longer calls to fit the available column.
 local function announcementText(c,x,y,width,r)
-    local text=r.count and r.count>1 and (r.tag.." ×"..r.count) or r.tag
-    local label=c:label(x,y,width,style.row,text,style.value,r.tint)
-    local short=r.incoming and text:gsub("Incoming","Inc")
+    local label=c:label(x,y,width,style.row,r.tag,style.value,r.tint)
+    local short=r.incoming and r.tag:gsub("Incoming","Inc")
     P.UI.fitHudText(label,style.value,short)
 end
 function O.drawAnnouncements(c,m,y,compact)
@@ -1794,7 +1789,6 @@ function O.drawAnnouncements(c,m,y,compact)
         if not compact then c:bar(width-80,y+(style.row-style.bar)/2,30,style.bar,remaining/lifetime,r.tint) end
         c:label(width-49,y,29,style.row,math.ceil(remaining).."s",style.detail,"sub","RIGHT")
         local tip=r.name and r.name.." • "..r.tag or r.tag
-        if r.count and r.count>1 then tip=tip.." ×"..r.count end
         c:hit(inset,y,width-2*inset,style.row,nil,tip)
         y=y+style.step
     end
