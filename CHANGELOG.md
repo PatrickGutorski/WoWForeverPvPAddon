@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Filled flags show captures on the Warsong Gulch scoreboard and friendly flag possession in Warsong Gulch and Darkspear Islands objectives.
 - Added stat icons to Personal bests, Overview battleground cards and Recent battles.
 - In Warsong Gulch, only the captured flag gets a respawn timer. Picking up the other flag leaves that countdown running.
 

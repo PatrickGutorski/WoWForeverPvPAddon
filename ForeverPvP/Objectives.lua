@@ -1430,7 +1430,7 @@ local function remainingForts(m,side)
     if unknown==4 then return "—",0 end
     return tostring(remaining)..(unknown>0 and "+" or ""),remaining/4
 end
-local function valleySides(m)
+local function factionSides(m)
     if (m.team or P.team)==1 then return A,H end
     return H,A
 end
@@ -1565,7 +1565,7 @@ end
 local function scoreHeader(c,m,scene,y,a,b)
     local columnWidth,rightColumn=columns(c)
     local left,right=A,H
-    if scene=="Frost" then left,right=valleySides(m) end
+    if scene=="Frost" then left,right=factionSides(m) end
     for col,side in ipairs({left,right}) do
         local x=col==1 and panelInset or rightColumn
         local points=side==A and a or b
@@ -1591,7 +1591,7 @@ local function scoreHeader(c,m,scene,y,a,b)
             for i=1,3 do
                 local pos=x+(i-1)*26
                 local captured=points and i<=points
-                objectiveIcon(c,"Season",pos,y+35,captured and tint or "dim")
+                objectiveIcon(c,captured and "CapturedFlag" or "Season",pos,y+35,captured and tint or "dim")
                 c:hit(pos,y+31,22,23,nil,side.." • "..(points and points.." of 3 flags captured" or "Waiting for score"))
             end
         else
@@ -1622,6 +1622,10 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
     local tint=colors[side] or "sub"
     local owner=ownerColor(n)
     local status=owner and "" or n.state
+    if (flagHome or centerFlag) and n.state=="Carried" then
+        local own,enemy=factionSides(m)
+        if flagHome==enemy or (centerFlag and n.side==own) then icon="CapturedFlag" end
+    end
     if flagHome then
         -- The name and icon identify the flag even while the other side carries it.
         owner=colors[flagHome]
@@ -1660,7 +1664,7 @@ local function nodeRow(c,m,n,y,icon,flagHome,centerFlag,index)
 end
 function O.avHeader(c,m)
     prepare(m)
-    local own,enemy=valleySides(m)
+    local own,enemy=factionSides(m)
     c:label(panelInset,style.header,170,style.strip,remainingForts(m,own).." / "..remainingForts(m,enemy),style.body,"gold")
     reportHit(c,m,panelInset,style.header,125,style.strip,fortReport,"Announce|nFortifications remaining • "..own.." / "..enemy.."|nContested buildings still count. + means some are unknown.")
 end
@@ -1695,7 +1699,7 @@ local function avRow(c,m,index,rowLeft,y,w,stripe)
     else callButton(c,m,n,bx,y,buttonSize,rowLeft) end
 end
 local function valley(c,m,y)
-    local own,enemy=valleySides(m)
+    local own,enemy=factionSides(m)
     local width,rightColumn,innerWidth=columns(c)
     local first=y+22
     local snowfall=first+8*rowStep

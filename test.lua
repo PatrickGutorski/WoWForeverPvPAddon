@@ -3819,6 +3819,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                     send(other,i==1 and "HORDE" or "ALLIANCE","The "..flag.." was "..action.."!")
                     P.render()
                     local row,icon,bar
+                    local asset=action=="picked up" and i==1+faction and "CapturedFlag.tga" or "Season.tga"
                     for _,label in ipairs(P.hud.ui.pools.text) do
                         if label.visible and label.x==42 and label.text==flag then row=label end
                     end
@@ -3829,7 +3830,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
                         assert(sweeps[1]:IsShown() and sweeps[1].y==row.y-22 and sweeps[1].height==2)
                     else assert(not sweeps[1]:IsShown()) end
                     for _,t in ipairs(P.hud.ui.pools.tex) do
-                        if t.visible and t.x<18 and math.abs(t.y-row.y)<1 and t.texturePath:find("Season.tga",1,true) then icon=t end
+                        if t.visible and t.x<18 and math.abs(t.y-row.y)<1 and t.texturePath:find(asset,1,true) then icon=t end
                         if t.visible and t.x==42 and t.y==row.y-22 and t.drawOrder==-1 then bar=t end
                     end
                     assert(icon and icon.tint==home)
@@ -4014,6 +4015,13 @@ do
                 for _,label in ipairs(P.hud.ui.pools.text) do
                     if label.visible and label.x==42 and label.text=="Center flag" then
                         assert(label.rgb==rgb)
+                        local ours=side==(team==1 and "ALLIANCE" or "HORDE")
+                        local asset=action=="picked up" and ours and "CapturedFlag.tga" or "Season.tga"
+                        local found
+                        for _,t in ipairs(P.hud.ui.pools.tex) do
+                            if t.visible and t.x<18 and math.abs(t.y-label.y)<1 and t.texturePath:find(asset,1,true) then found=true end
+                        end
+                        assert(found,asset)
                         local sweeps=P.hud.ui.pools.sweeps
                         assert(sweeps.used==(action=="picked up" and 1 or 0))
                         assert(sweeps[1]:IsShown()==(action=="picked up"))
@@ -4048,6 +4056,14 @@ do
     event("UPDATE_UI_WIDGET",{widgetID=9})
     advance(.21)
     assert(game.bars=="2 / 1" and shown("2/3") and shown("1/3"))
+    local flags={}
+    for _,t in ipairs(P.hud.ui.pools.tex) do
+        if t.visible and math.abs(t.y-buttons["2/3"].y+32.6)<1 then
+            if t.texturePath:find("CapturedFlag.tga",1,true) then flags[#flags+1]=t.tint
+            elseif t.texturePath:find("Season.tga",1,true) then flags[#flags+1]="empty" end
+        end
+    end
+    assert(table.concat(flags,",")=="83bfff,83bfff,empty,ff8995,empty,empty",table.concat(flags,","))
     pair.shownState=0
     O.update(game)
     assert(game.bars=="2 / 1")

@@ -62,6 +62,8 @@ icons={
 'Check':[[4,12,10,18,20,6]],'Close':[[5,5,19,19],[19,5,5,19]],
 'Right':[[9,5,16,12,9,19]],'Left':[[15,5,8,12,15,19]],'Plus':[[4,12,20,12],[12,4,12,20]],'Minus':[[4,12,20,12]],
 }
+# Follow the flag's folds from the top edge to the hem.
+icons['CapturedFlag']=icons['Season']+[[5,y,11,y,15,y+2,21,y+2] for y in range(4,13)]
 for name,paths in icons.items():
     dots=[]
     for path in paths:
