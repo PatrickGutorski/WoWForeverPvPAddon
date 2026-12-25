@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Estimate announcements share only the time left and projected outcome. The recommended base count stays on your HUD.
 - Battle Alerts now uses the same layout for all calls and omits sender and source labels from rows and tooltips.
 - Compare battlegrounds for honor and rank points per hour with or without queue time. See sample sizes, weekly rank progress, personal objective totals and a collapsible match timeline.
 - Remember each battleground’s HUD view. Show repeated calls once without a multiplier, restart their five-second countdown on every repeat and show up to four alerts. Added mouse-only wheels and an option to hide empty alerts.

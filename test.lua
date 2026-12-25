@@ -3906,17 +3906,21 @@ do
     local estimateTip="Click to announce estimate in instance chat"
     simulateMatch("ab")
     local message=share(estimateTip)
-    assert(message=="Estimated 07:36 left (Win). We need 3 bases to win.")
+    assert(message=="Estimated 07:36 left (Win).")
     confirmEstimate(message)
     assert(not shown("You") and shown("Estimate • Win 07:36") and announcementCount()==1)
-    confirmEstimate(share("Announce|nMinimum"))
+    assert(share("Announce|nMinimum")==message)
+    confirmEstimate(message)
     P.view=4
     P.render()
     assert(share(estimateTip)==message and not O.callsActive())
     P.view=2
     simulateMatch("di")
     message=share(estimateTip)
-    assert(message:find("Aim for about 2 bases"))
+    assert(message=="Estimated 07:30 left (Win).")
+    assert(shown("Aim for about 2 bases to win at this score"))
+    confirmEstimate(message)
+    assert(share("Announce|nApproximate")==message)
     confirmEstimate(message)
     assert(share("Click to announce timer in instance chat"):find("Ruins contested"))
     for _,code in ipairs({"ab","di"}) do

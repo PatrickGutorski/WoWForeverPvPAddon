@@ -1844,14 +1844,9 @@ local function estimate(c,m,scene,y,a,b,compact,scoreOnly)
     local share
     if canReport and not c.readOnly then
         share=function()
-            local outcome,eta,_,target=O.forecast(m,currentScores(m))
+            local outcome,eta=O.forecast(m,currentScores(m))
             if not outcome then return end
-            local message="Estimated "..clock(eta).." left ("..outcome..")."
-            if target then
-                message=message..(scene=="Isles" and " Aim for about " or " We need ")..target
-                    ..(target==1 and " base" or " bases").." to win."
-            end
-            return message
+            return "Estimated "..clock(eta).." left ("..outcome..")."
         end
     end
     local tip=share and "Click to announce estimate in instance chat|n"..reason
