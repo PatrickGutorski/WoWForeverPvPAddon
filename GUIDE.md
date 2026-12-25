@@ -25,6 +25,7 @@ With the [optional folders installed](INSTALL.md#optional-interface-designs), Sh
 | Command | What to try |
 |---|---|
 | `/fpvp ui atlas` | Select a numbered seal on the map. Use the **Battles** ribbon on the left, right-click an entry for a preview, then select **Follow the timeline** to read the events. In battle, use the pins on the field map to call objectives. |
+| `/fpvp ui epic` | Pick a title beside the **Discover** banner to preview it. Use **Quick Launch** for the latest report on a map, or right-click for the battleground page. **Library** opens your saved match history. |
 | `/fpvp ui guide` | Choose **Rank**, **Weekly quest** or **Queue** under **Next objective**. In the queue comparison, toggle **Include queue time** and select a battleground for its records and rewards. Select a record to open the corresponding scoreboard. |
 | `/fpvp ui launcher` | Select a battleground emblem to see its map page. The blue button beside a **Last Played** emblem opens its latest match report. Select **View Progress** for rank rewards and personal records. |
 | `/fpvp ui linear` | Open **My battles** in light mode. Pick a card on the **Board**, or switch to **List** and expand wins and losses. Select a match to see its scoreboard, timeline and properties. |
@@ -36,6 +37,8 @@ All designs read the same characters, sessions, rewards and scoreboards. Changes
 
 **Atlas** uses a 1368 × 750 journal with chapter ribbons, a close button and **Return** on the left. The journal scales down to fit smaller screens. The HUD keeps its own size settings.
 
+In **Epic**, search the **Library** by battleground, result or the date displayed on a report. Combine that search with map and result filters. Click **Most recent** to cycle through sort orders and use the adjacent icons for grid or list view. Select the bookmark on a cover or **Save to collection** in a report to find it under **Saved**. Bookmarks belong to each character and follow the selected time period. **Wishlist** holds saved gear. **Browse** compares hourly rates and opens map pages for faction rewards and personal records.
+
 In **Launcher**, the period arrows filter **Last Played**, **Recent battles**, map statistics and history. The three bars at the bottom of the home banner switch between rank progress, the latest battle and weekly quests. Select **+** beside **Favorites** to manage your battleground shortcuts, or right-click an emblem in Favorites to remove it. These choices apply across characters and leave your saved Armory items intact. Right-click a battleground card on Home to open its match history. The character name in the top bar opens all saved profiles.
 
 In **Linear**, the arrows for a column or result group move just that section. The mouse wheel pages all visible sections together. Use **Search** for a battle ID, map, date or action. In a report, the upper arrows step through older and newer matches. When you open a card from the board, these arrows stay within that battleground. **Back** returns to the previous view with its filters and page. **Progress** shows rank rewards, map comparisons and personal bests. Select a record to open the match that set it.
@@ -44,7 +47,7 @@ In **Signal**, pick a period and select a battleground in the sidebar to narrow 
 
 **Including queues** adds known waits to battle time for hourly rates. It excludes partial matches and unknown waits. Select **Play time only** to use battle time alone. **Find in workspace** searches tools, battlegrounds and matches in the selected period. Click your character name to open another saved character’s dashboard.
 
-See the [comparison previews](README.md#try-six-interface-designs). The walkthrough below describes the original interface.
+See the [comparison previews](README.md#try-seven-interface-designs). The walkthrough below describes the original interface.
 
 ## First battle
 

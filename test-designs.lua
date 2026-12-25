@@ -1,4 +1,4 @@
--- luajit test-designs.lua [Atlas|Guide|Nova|Signal|Linear|Launcher]
+-- luajit test-designs.lua [Atlas|Guide|Nova|Signal|Linear|Launcher|Epic]
 local P=assert(loadfile("test.lua"))("design-tests")
 -- Verify actual media references even when a design bypasses the common art helper.
 local checked={}
@@ -17,7 +17,7 @@ function P.UI:finish()
 end
 local cmd=SlashCmdList.FOREVERPVPCONTROL
 local specific=...
-local names=specific and {specific} or {"Nova","Signal","Guide","Linear","Atlas","Launcher"}
+local names=specific and {specific} or {"Nova","Signal","Guide","Linear","Atlas","Launcher","Epic"}
 local model,hud,editor,teams,anchors
 for _,title in ipairs(names) do
     local name="ForeverPvP_"..title
@@ -93,7 +93,7 @@ local function explore()
     end
     home()
 end
--- Exercise the visible controls as a player would, starting with the six
+-- Exercise the visible controls as a player would, starting with the seven
 -- different paths for inspecting the latest match.
 local function click(x,y,button)
     local hits=P.window.ui.pools.hits
@@ -133,6 +133,19 @@ local function inspectMatch(title)
         click(380,68) -- History
         click(240,245) -- first scoreboard
         assert(model.m==character.matches[23])
+    elseif title=="Epic" then
+        click(71,457) -- Warsong Gulch quick launch
+        assert(model.m==character.matches[23] and model.focus.name=="Warsong Gulch")
+        for i=2,4 do
+            click(302+(i-1)*181,241)
+            assert(model.view.tab==i)
+        end
+        click(239,41)
+        assert(model.page=="home")
+        click(89,150)
+        assert(model.page=="history")
+        click(461,296) -- second library cover
+        assert(model.m==character.matches[22])
     elseif title=="Launcher" then
         click(180,88) -- Last Played goes straight to the latest report
         assert(model.m==character.matches[23] and model.focus.name=="Warsong Gulch")
@@ -373,13 +386,101 @@ local function checkLauncher()
     end
     assert(model.s==s)
 end
+local function checkEpic()
+    local s=model.s
+    click(1120,276) -- select Arathi Basin without leaving Discover
+    assert(model.view.pick==2 and model.page=="home")
+    click(339,393)
+    assert(model.page=="maps" and model.focus.name=="Arathi Basin")
+    click(286,676) -- personal record
+    assert(model.m==character.matches[22])
+    model.back()
+    click(316,386)
+    assert(model.page=="history" and model.focus.name=="Arathi Basin")
+    click(390,240) -- bookmark latest
+    assert(character.matches[22].bookmarked)
+    click(461,167)
+    assert(model.view.saved)
+    click(913,167) -- list
+    assert(model.view.list)
+    click(366,237)
+    assert(model.m==character.matches[22] and model.m.bookmarked)
+    click(1147,499) -- return to the exact collection and filters
+    assert(model.view.saved and model.view.list and model.focus.name=="Arathi Basin")
+    click(1007,237)
+    assert(not character.matches[22].bookmarked)
+    click(1254,169) -- reset collection
+    click(739,170)
+    click(290,306)
+    assert(model.m==character.matches[1])
+    click(1137,451)
+    assert(character.matches[1].bookmarked)
+    model.back()
+    click(729,166)
+    assert(model.view.order==3)
+    click(319,314)
+    assert(model.m==character.matches[23])
+    model.back()
+    click(1142,339) -- losses
+    click(1154,541) -- Arathi
+    assert(model.result==3 and model.focus.name=="Arathi Basin" and model.view.order==3)
+    click(302,339)
+    assert(model.m==character.matches[18])
+    home()
+    click(325,39)
+    local box=P.world.search
+    assert(model.page=="history" and box:IsShown() and box.rgb==P.design.palette.text:lower())
+    box:SetText("alterac")
+    box.scripts.OnTextChanged(box,true)
+    click(453,162)
+    click(273,283)
+    assert(model.m==character.matches[1])
+    click(1139,447)
+    assert(not character.matches[1].bookmarked)
+    click(1110,500)
+    assert(model.page=="history" and model.query=="alterac" and model.view.saved)
+    click(79,106)
+    click(385,399)
+    assert(model.page=="records" and not model.focus and not box:IsShown())
+    click(268,742)
+    local queued=model.queued
+    click(1196,120)
+    assert(queued~=model.queued)
+    click(1196,120)
+    click(95,632)
+    click(1200,243)
+    click(281,376)
+    assert(model.enemies[1].reason==model.reasons[1])
+    click(1200,243)
+    click(297,692)
+    assert(not model.enemies[1].reason)
+    click(1098,41)
+    assert(model.period==1)
+    click(989,43)
+    assert(model.period==5)
+    for _,offline in ipairs({true,false}) do
+        click(1212,39)
+        for i,p in ipairs(model.characters) do
+            if not p.selected then click(315+364*(i-1),232); break end
+        end
+        assert(model.offline==offline and model.page=="home" and P.d==character)
+        if offline then
+            click(91,389)
+            assert(model.page=="maps" and model.focus.name=="Arathi Basin")
+            click(1014,373)
+            assert(model.page=="gear" and model.scope=="maps")
+        end
+    end
+    assert(model.s==s)
+end
 local function checkDesign(title)
     cmd("ui "..title)
     assert(P.design.title==title and P.cfg.design==title:lower() and model.page=="home")
     inspectMatch(title)
     if title=="Signal" then checkSignal()
     elseif title=="Linear" then checkLinear()
-    elseif title=="Launcher" then checkLauncher() end
+    elseif title=="Launcher" then checkLauncher()
+    elseif title=="Epic" then checkEpic() end
     local s=model.s
     assert(s==P.analytics.summary(5) and #model.maps==4)
     for _,m in ipairs(model.maps) do
@@ -408,6 +509,7 @@ local function checkDesign(title)
     model.rewards("ranks")
     local item=model.items[1]
     if title=="Linear" then click(1181,349)
+    elseif title=="Epic" then click(981,292)
     elseif title=="Launcher" then click(722,268)
     elseif title=="Signal" then click(1125,330)
     elseif title=="Guide" then click(962,283)
@@ -545,11 +647,11 @@ for _,name in ipairs(names) do checkDesign(name) end
 if not specific then
     local native=P.world.search
     cmd("ui")
-    click(320,512) -- Linear on the second row in the original chooser
+    click(565,512) -- Linear on the second row in the original chooser
     assert(P.design.key=="linear" and P.world.search~=native)
     cmd("ui original")
     assert(P.world.search==native)
-    for _,name in ipairs({"atlas","signal","linear","launcher","nova","guide","atlas"}) do
+    for _,name in ipairs({"atlas","signal","linear","epic","launcher","nova","guide","atlas"}) do
         cmd("ui "..name)
         assert(P.design.key==name and model.page=="home")
     end

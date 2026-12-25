@@ -167,6 +167,13 @@ local function maps(v)
     end
     v.results,v.result={"All","Wins","Losses"},screen.result or 1
     v.setResult=function(i) screen.result=i; redraw() end
+    v.filterMap=function(entry) screen.scene=entry and entry.scene; redraw() end
+    -- Keep a bookmark on the saved report itself, so no second copy of the
+    -- roster or separate index needs to be maintained across characters.
+    v.toggleBookmark=function(m)
+        m.bookmarked=not m.bookmarked or nil
+        P.refresh()
+    end
     v.matches=(v.focus and v.focus.summary or v.s).matches
     if v.result>1 then
         local subset={}
@@ -515,12 +522,13 @@ function I.draw(f,v)
     screen.view=screen.view or {}
     v.view=screen.view
     v.page,v.query=screen.page,screen.query or ""
-    v.go=function(page)
+    v.go=function(page,focusSearch)
         go(page)
-        if page=="find" and W.search:IsShown() then W.search:SetFocus() end
+        if (page=="find" or focusSearch) and W.search:IsShown() then W.search:SetFocus() end
     end
     v.close=function() f:Hide() end
     v.back,v.refresh,v.slice,v.search=back,P.refresh,slice,search
+    v.resetPages=redraw
     v.wheel=function(fn) wheel=fn end
     v.edit=function(panel) L.open(panel or 1) end
     v.designs={}

@@ -16,13 +16,14 @@ PvP companion for **World of Warcraft Forever 1.60.1**.
 
 Updating? Replace the addon folder and keep your **WTF** folder to preserve saved data.
 
-## Try six interface designs
+## Try seven interface designs
 
-[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All six use the same match history, calculations, settings and live event handlers.
+[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All seven use the same match history, calculations, settings and live event handlers.
 
 | Design | How to explore | Previews |
 |---|---|---|
 | **Atlas** | Use the left chapter ribbons in a larger two-page journal. Follow map seals to a battlefield and preview battle reports on the facing page. | [Journal](previews/Design-Atlas.png) · [Battle index](previews/Design-Atlas-history.png) · [Field map HUD](previews/Design-Atlas-HUD.png) |
+| **Epic** | Explore a featured battleground in Discover, then search the [Epic-inspired library](https://store.epicgames.com/news/epic-games-launcher-preview) and bookmark reports in a personal collection. | [Discover](previews/Design-Epic.png) · [Library](previews/Design-Epic-history.png) · [Battle HUD](previews/Design-Epic-HUD.png) |
 | **Guide** | Pick a rank, quest or queue objective. Compare hourly rates, inspect a scoreboard and adjust your panels. | [Overview](previews/Design-Guide.png) · [History](previews/Design-Guide-history.png) · [Tactical HUD](previews/Design-Guide-HUD.png) |
 | **Launcher** | Pin battlegrounds, open recent reports and browse map pages from a [Battle.net-inspired home screen](https://news.blizzard.com/en-us/article/23921612/the-new-battle-net-home-page-is-live). | [Home](previews/Design-Launcher.png) · [History](previews/Design-Launcher-history.png) · [Battle HUD](previews/Design-Launcher-HUD.png) |
 | **Linear** | Browse a light [Linear-inspired workspace](https://linear.app/now/how-we-redesigned-the-linear-ui). Switch between a board by battleground and a list by result. | [Board](previews/Design-Linear.png) · [List](previews/Design-Linear-history.png) · [Battle HUD](previews/Design-Linear-HUD.png) |

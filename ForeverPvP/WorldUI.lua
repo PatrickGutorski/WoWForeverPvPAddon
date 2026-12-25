@@ -647,28 +647,28 @@ function W.setup(fixedPanel)
     W.selectSearch()
 end
 
--- The native input template has a dark background. A light design draws
--- its own border behind a plain edit box, leaving the original box intact.
+-- A design can draw its own search field. Give each custom text color
+-- its own edit box, leaving the native input template intact.
 local searchBoxes={}
 function W.selectSearch()
-    local light=P.design and P.design.light or false
+    local style=P.design and (P.design.light or P.design.plainSearch) and P.design.key or false
     if W.search then
         W.search:ClearFocus()
         W.search:Hide()
     end
-    if searchBoxes[light] then
-        W.search=searchBoxes[light]
+    if searchBoxes[style] then
+        W.search=searchBoxes[style]
         return
     end
     local template
-    if not light then template="InputBoxTemplate" end
+    if not style then template="InputBoxTemplate" end
     local search=CreateFrame("EditBox",nil,P.window.body,template)
-    if light then
+    if style then
         search:SetFontObject(GameFontHighlight)
         search:SetTextColor(P.UI.rgb("text"))
         search:SetTextInsets(6,6,0,0)
     end
-    W.search,searchBoxes[light]=search,search
+    W.search,searchBoxes[style]=search,search
     search:SetAutoFocus(false)
     search:SetText("")
     search:SetSize(180,30)

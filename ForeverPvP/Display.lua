@@ -3473,7 +3473,7 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
     elseif cmd=="ui" then
         local key=input:match("^ui%s+(%S+)")
         if not key then
-            if #P.designs==1 then print("Forever PvP • Enable Atlas, Guide, Launcher, Linear, Nova or Signal in the AddOns list."); return end
+            if #P.designs==1 then print("Forever PvP • Enable Atlas, Epic, Guide, Launcher, Linear, Nova or Signal in the AddOns list."); return end
             view.settings=G.tools
             show(P.design and 12 or 11)
         elseif P.selectDesign(key) then

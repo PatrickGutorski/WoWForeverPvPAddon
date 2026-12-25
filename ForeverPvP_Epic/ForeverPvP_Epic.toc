@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Forever PvP - Epic
+## Notes: Discover battlegrounds, browse your library and collect favorite matches.
+## Dependencies: ForeverPvP
+Store.lua
+Library.lua
+Account.lua
+Overlay.lua
