@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added stat icons to Personal bests, Overview battleground cards and Recent battles.
 - In Warsong Gulch, only the captured flag gets a respawn timer. Picking up the other flag leaves that countdown running.
 
 ## 0.3.118

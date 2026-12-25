@@ -939,6 +939,27 @@ end
 local function honorText(m)
     return (m.honorGained==nil and m.matchHonor and "~" or "")..digits(A.honor(m))
 end
+G.statIcons={
+    killingBlows="Battle", honorableKills="Players", deaths="Close", damageDone="Battle",
+    healingDone="Plus", honorGained="Honor", repGained="Ranks", rp="Ranks",
+    games="Battle", wins="Check", winRate="Ranks"
+}
+G.recordTitles={killingBlows="Final blows",honorableKills="Honorable kills",damageDone="Damage",
+    healingDone="Healing",honorGained="Honor"}
+
+function G.recordCard(x,y,w,h,key,value)
+    c:card(x,y,w,h)
+    c:icon(G.statIcons[key],x+8,y+8,12,statColors[key])
+    c:label(x+25,y+4,w-31,20,G.recordTitles[key],12,"sub")
+    c:label(x+10,y+24,w-20,h-29,digits(value),h==54 and 16 or 17,value and statColors[key] or "dim")
+end
+
+function G.compactStatTitle(x,y,w,key,title,tint)
+    local label=c:label(x+15,y,w-15,17,title,11,"sub","CENTER")
+    local group=15+math.min(w-15,label:GetStringWidth())
+    c:icon(G.statIcons[key],x+(w-group)/2,y+3,11,tint)
+end
+
 local function battle(m,y,history,showGain)
     local height=history and 55 or 54
     c:art(scenic(m.map),X,y,212,height,"white",-4,.45)
@@ -949,8 +970,9 @@ local function battle(m,y,history,showGain)
     c:label(X+left,y+5,302-left,22,m.map,14,"text","LEFT",true)
     c:label(X+left,y+27,302-left,19,stamp(m.ended).."   •   "..clock(m.duration)..(m.joinedLate and " • Late" or ""),12,"sub")
 
-    local function stat(x,w,title,value,color)
-        c:label(X+x,y+6,w,17,title,11,"sub","CENTER")
+    local function stat(x,w,key,title,value)
+        local color=statColors[key] or "mint"
+        G.compactStatTitle(X+x,y+6,w,key,title,color)
         c:label(X+x,y+23,w,24,value or "—",14,color,"CENTER")
     end
     c:art("Strip",X+538,y+11,1,32,"track")
@@ -962,18 +984,18 @@ local function battle(m,y,history,showGain)
             c:label(X+552,y+5,116,22,statText("honorGained",honor).." honor",13,"sub","CENTER")
             c:label(X+552,y+27,116,19,gain,12,statColors.repGained,"CENTER")
         else
-            stat(552,116,"Honor",honor,statColors.honorGained)
+            stat(552,116,"honorGained","Honor",honor)
         end
     else
-        stat(308,68,"KB",m.killingBlows,statColors.killingBlows)
-        stat(376,72,"HK",m.honorableKills,statColors.honorableKills)
-        stat(448,74,"Deaths",m.deaths or m.observedDeaths,statColors.deaths)
+        stat(308,68,"killingBlows","KB",m.killingBlows)
+        stat(376,72,"honorableKills","HK",m.honorableKills)
+        stat(448,74,"deaths","Deaths",m.deaths or m.observedDeaths)
         local width=showGain and 116 or 174
-        stat(552,width,"Honor",honor,statColors.honorGained)
+        stat(552,width,"honorGained","Honor",honor)
         if showGain then
-            stat(552+width,width,"Reputation",m.repGained and "+"..digits(m.repGained),statColors.repGained)
+            stat(552+width,width,"repGained","Reputation",m.repGained and "+"..digits(m.repGained))
         end
-        stat(900-width,width,"Rank points",signed(m.rp),"mint")
+        stat(900-width,width,"rp","Rank points",signed(m.rp))
     end
     c:icon("Right",X+W-32,y+18,18,"mint")
     c:hit(X,y,W,height,function() openMatch(m) end,"Open the full scoreboard and equipment")
@@ -1292,9 +1314,7 @@ local function mapDetail()
         end
         for i,k in ipairs(A.records) do
             local x,w=grid(i-1,5)
-            c:card(x,404,w,62)
-            c:label(x+10,408,w-20,21,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
-            c:label(x+10,430,w-20,30,digits(best[k]),17,best[k] and statColors[k] or "dim")
+            G.recordCard(x,404,w,62,k,best[k])
         end
         header(X,476,W,"My objectives   •   "..periods[period])
         local stats={}
@@ -1765,14 +1785,14 @@ local function overview()
         c:icon("Right",x+w-21,246,11,"sub")
         if played>0 then
             local col=math.floor((w-12)/3)
-            local function stat(j,label,value,tint)
+            local function stat(j,key,label,value,tint)
                 local left=x+6+j*col
-                c:label(left,271,col,17,label,11,"sub","CENTER")
+                G.compactStatTitle(left,271,col,key,label,key=="games" and "blue" or "mint")
                 c:label(left,288,col,23,value,15,tint,"CENTER")
             end
-            stat(0,"Games",digits(played),"text")
-            stat(1,"Wins",digits(wins),"text")
-            stat(2,"Win rate",mapRate,"mint")
+            stat(0,"games","Games",digits(played),"text")
+            stat(1,"wins","Wins",digits(wins),"text")
+            stat(2,"winRate","Win rate",mapRate,"mint")
         else
             c:label(x,271,w,40,"No games played",12,"sub","CENTER")
         end
@@ -1827,9 +1847,7 @@ local function mapView()
     for i,k in ipairs(A.records) do
         local m=s.best[k]
         local x,w=grid(i-1,5)
-        c:card(x,179,w,54)
-        c:label(x+10,182,w-20,20,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
-        c:label(x+10,202,w-20,25,m and digits(A.stat(m,k)) or "—",16,m and statColors[k] or "dim")
+        G.recordCard(x,179,w,54,k,m and A.stat(m,k))
         if m then c:hit(x,179,w,54,function() openMatch(m) end,m.map.." • "..stamp(m.ended).."   Open battle") end
     end
     local queued=P.cfg.farmQueue~=false

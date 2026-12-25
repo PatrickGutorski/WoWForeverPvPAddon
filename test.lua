@@ -856,6 +856,27 @@ do
     local function onCard(value)
         for _,l in ipairs(P.window.ui.pools.text) do if l.visible and l.text==value then return true end end
     end
+    local function checkStatIcons(y,expected)
+        for _,label in ipairs(P.window.ui.pools.text) do
+            local asset=expected[label.text]
+            if label.visible and label.y==-y and asset then
+                assert(label:GetStringWidth()<=label.width,label.text.." clipped")
+                local left=label.x+(label.align=="CENTER" and (label.width-label:GetStringWidth())/2 or 0)
+                for _,icon in ipairs(P.window.ui.pools.tex) do
+                    if icon.visible and tostring(icon.texturePath):find(asset..".tga",1,true)
+                        and math.abs(icon.y-icon.height/2-(label.y-label.height/2))<1
+                        and icon.x+icon.width<=left and icon.x>=left-24 then
+                        expected[label.text]=nil
+                        break
+                    end
+                end
+            end
+        end
+        assert(not next(expected),"Missing card icon for "..tostring(next(expected)))
+    end
+    local function checkRecords(y)
+        checkStatIcons(y,{["Final blows"]="Battle",["Honorable kills"]="Players",Damage="Battle",Healing="Plus",Honor="Honor"})
+    end
     local bankItems={}
     local bag={[20560]=13,[20559]=8,[20558]=0,[274895]=20}
     C_Item.GetItemCount=function(id,bank,charges,reagent,account)
@@ -979,6 +1000,8 @@ do
         if page==1 then
             assert(onCard("1,200") and onCard("600") and onCard("50%"))
             assert(onCard("3,000 / 12,000") and onCard("Win rate"))
+            checkStatIcons(271,{Games="Battle",Wins="Check",["Win rate"]="Ranks"})
+            checkStatIcons(463,{KB="Battle",HK="Players",Deaths="Close",Honor="Honor",["Rank points"]="Ranks"})
             for _,label in ipairs(P.window.ui.pools.text) do
                 if label.visible and (label.text=="3,000 / 12,000" or label.text=="25.0%") then
                     assert(label.y==-380 and label.height==16)
@@ -987,6 +1010,7 @@ do
             assert(onCard("22") and onCard("52%") and not onCard("Silverwing Sentinels") and onCard("Standing 6") and onCard("25.0%"))
         else
             assert(onCard("1,200") and onCard("50%"))
+            checkRecords(183)
             assert(onCard("Queue") and onCard("Played") and onCard("Honor/h"))
             assert(onCard("Best for honor") and onCard("Best for rank points") and onCard("Warsong Gulch  •  350/h"))
             P.setting("Battle only")
@@ -1088,6 +1112,7 @@ do
                     banner(map)
                     assert(not onCard("Preview HUD"))
                     assert(onCard("Statistics") and onCard(map) and onCard("Personal bests"))
+                    checkRecords(408)
                     if map=="Warsong Gulch" then assert(onCard("600W   600L")) end
                     press("Match history")
                     assert(not onCard("Rewards") and not onCard("Friendly"))
