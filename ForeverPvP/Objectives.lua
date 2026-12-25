@@ -906,6 +906,7 @@ local function makeWheel(toggle,attack)
     menu:SetAttribute("_onshow",[[
         self:RegisterAutoHide(0.4)
         self:AddToAutoHide(self:GetFrameRef("row"))
+        if self:GetAttribute("mouseOnly") then return end
         local prefix=self:GetAttribute("prefix")
         for i=1,6 do
             self:SetBindingClick(true,i==6 and "C" or ""..i,prefix..i,"LeftButton")
@@ -1021,7 +1022,7 @@ local shortNames={
     ["Iceblood Graveyard"]="IBGY", ["Frostwolf Graveyard"]="FWGY",
     ["Frostwolf Relief Hut"]="Relief Hut",
 }
--- Keep chat out of saved match data. Each call expires independently.
+-- Keep player chat out of saved match data. Refreshed calls move to the end.
 local lifetime=5
 local reports=setmetatable({},{__mode="k"})
 local function normalize(s)
@@ -1102,9 +1103,13 @@ local function announcementsEnabled(m)
     return (m.layout or P.cfg).showAnnouncements~=false or m.debugAnnouncements
 end
 local function addReport(m,row,age)
-    if not announcementsEnabled(m) then return end
+    -- Audio can be enabled independently of the visible panel. Keep its
+    -- five-second duplicate window without exposing hidden calls on re-enable.
+    local enabled=announcementsEnabled(m)
+    if not enabled and not (row.incoming and P.cfg.playerPing) then return end
     local now=GetTime and GetTime() or time()
     local list=activeReports(m,now) or {}
+    row.hidden=not enabled
     -- Herald yells and battleground channels can echo the same event.
     if row.game then
         for i=#list,1,-1 do
@@ -1113,9 +1118,33 @@ local function addReport(m,row,age)
             if prior.game and prior.name==row.name and prior.tag==row.tag then return false end
         end
     end
+    local merged=false
+    if row.incoming or row.tag=="Clear" then
+        for i=#list,1,-1 do
+            local prior=list[i]
+            if prior.name==row.name and not prior.game and (prior.incoming or prior.tag=="Clear") then
+                table.remove(list,i)
+                if row.incoming and prior.tag==row.tag then
+                    merged=true
+                    row.callers,row.count=prior.callers,prior.count
+                    row.own=row.own or prior.own
+                    row.pending=row.pending or prior.pending
+                end
+            end
+        end
+        if row.incoming then
+            row.callers=row.callers or {}
+            if not row.callers[row.author] then
+                row.callers[row.author]=true
+                row.count=(row.count or 0)+1
+            end
+        end
+    end
     row.expires=now+lifetime-(age or 0)
     list[#list+1]=row
+    if #list>4 then table.remove(list,1) end
     reports[m]=list
+    return not merged
 end
 local function gameReport(m,text,summary,side,age,name)
     local tag=(summary or text):gsub("^%l",string.upper)
@@ -1148,13 +1177,14 @@ function O.report(m,text,sender,sampleAge,source)
     end
     local s=reportText(text)
     local function record(node,tag,tint)
-        if not sampleAge and not source then P.ping(m,"playerPing") end
         local preview=source=="preview"
         local author=preview and "You (local preview)" or source=="echo" and "You (confirmed in chat)"
             or source=="test" and "You (local test only)" or sender
         local tip=author and author.."|n"..text or text
-        addReport(m,{name=node and node.name,tag=tag,tint=tint or "gold",tip=tip,
+        local fresh=addReport(m,{name=node and node.name,tag=tag,tint=tint or "gold",tip=tip,
+            incoming=tag:match("Incoming$")~=nil,author=source and "You" or sender or "Unknown",
             pending=preview and text or nil,own=source~=nil},sampleAge)
+        if fresh~=false and not sampleAge and not source then P.ping(m,"playerPing") end
         return true
     end
     -- Match the score, estimate and timer macros as well as wheel messages.
@@ -1253,6 +1283,15 @@ local function secureCall(m,node,x,y,w,h,rowLeft)
         s.toggle:SetAttribute("ringHover",hover)
         s.hover=hover
     end
+    local mouseOnly=P.cfg.wheelMouseOnly==true
+    if s.mouseOnly~=mouseOnly then
+        for _,wheel in ipairs({s.defense,s.attack}) do
+            wheel.menu:Hide()
+            wheel.menu:SetAttribute("mouseOnly",mouseOnly)
+        end
+        s.mouseOnly=mouseOnly
+        s.active=false
+    end
     local changed=s.enemy~=enemy
     if changed then
         showMode(s,enemy)
@@ -1296,7 +1335,7 @@ local function secureCall(m,node,x,y,w,h,rowLeft)
             label:ClearAllPoints()
             label:SetPoint("CENTER",0,(wsg or i==6) and 5 or 0)
             label:SetText(wsg and routeNames[i] or i==6 and (attack and "Attack" or "Clear") or i==5 and "5+" or i)
-            choice.shortcut:SetText(i==6 and "C" or wsg and tostring(i) or "")
+            choice.shortcut:SetText(mouseOnly and "" or i==6 and "C" or wsg and tostring(i) or "")
             choice:SetScript("PostClick",function(_,button,down)
                 if down or button~="LeftButton" then return end
                 if P.d.live~=m then return end
@@ -1713,8 +1752,10 @@ function O.announcementHeader(c,y,compact,count)
 end
 -- Match the estimate value, shrinking longer calls to fit the available column.
 local function announcementText(c,x,y,width,r)
-    local label=c:label(x,y,width,style.row,r.tag,style.value,r.tint)
-    P.UI.fitHudText(label,style.value)
+    local text=r.count and r.count>1 and (r.tag.." ×"..r.count) or r.tag
+    local label=c:label(x,y,width,style.row,text,style.value,r.tint)
+    local short=r.incoming and text:gsub("Incoming","Inc")
+    P.UI.fitHudText(label,style.value,short)
 end
 function O.drawAnnouncements(c,m,y,compact)
     if not announcementsEnabled(m) then return y end
@@ -1725,9 +1766,12 @@ function O.drawAnnouncements(c,m,y,compact)
         O.previewAnnouncements(m)
         list=reports[m]
     end
+    if list then
+        for i=#list,1,-1 do if list[i].hidden then table.remove(list,i) end end
+    end
     if not list or #list==0 then
         -- The editor supplies its own sample when this state has no reports.
-        if compact or m.layout then return y end
+        if compact or m.layout or P.cfg.alertHideEmpty then return y end
         O.announcementHeader(c,y,false)
         return y+style.header
     end
@@ -1759,7 +1803,14 @@ function O.drawAnnouncements(c,m,y,compact)
         end
         if not compact then c:bar(width-80,y+(style.row-style.bar)/2,30,style.bar,remaining/lifetime,r.tint) end
         c:label(width-49,y,29,style.row,math.ceil(remaining).."s",style.detail,"sub","RIGHT")
-        c:hit(inset,y,width-2*inset,style.row,nil,r.tip)
+        local tip=r.tip
+        if r.count and r.count>1 then
+            local names={}
+            for name in pairs(r.callers) do names[#names+1]=name end
+            table.sort(names)
+            tip=tip.."|n"..r.count.." callers • "..table.concat(names,", ")
+        end
+        c:hit(inset,y,width-2*inset,style.row,nil,tip)
         y=y+style.step
     end
     return y+(compact and 0 or 6)

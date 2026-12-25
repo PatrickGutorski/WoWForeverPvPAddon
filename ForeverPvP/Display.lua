@@ -172,7 +172,7 @@ local function strip(c,y,divider,color,height)
     c:art("Strip",0,y,c.panelWidth,height,color,-4,color=="bg" and .87 or 1)
     c:art("Tile",divider,y+(height-14)/2,1,14,"track",-2)
 end
-local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
+local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint,result)
     local height=battle and stripHeight or sessionHeight
     local iconY=y+(height-14)/2
     local hint=battle and " gained in this battle. Hourly rate uses your time in this match."
@@ -184,10 +184,11 @@ local function gainStrip(c,y,honor,rp,elapsed,battle,timer,tint)
         c:icon(icon,x,iconY,14,tint)
         local inset=22
         local rateWidth=math.min(79,math.floor((width-inset)*.54))
-        local amount=c:label(x+inset,y,width-inset-rateWidth-1,height,gain and "+"..digits(gain) or "—",style.value,tint)
+        local prefix=result and icon=="Honor" and not result.honorGained and "~+" or "+"
+        local amount=c:label(x+inset,y,width-inset-rateWidth-1,height,gain and prefix..digits(gain) or "—",style.value,tint)
         UI.fitHudText(amount,style.value)
         c:label(right-rateWidth,y,rateWidth,height,rate and digits(rate).."/h" or "—",style.detail,"sub","RIGHT")
-        c:hit(x,y,width,height,nil,title..hint)
+        c:hit(x,y,width,height,nil,icon=="Honor" and result and A.honorTip(result) or title..hint)
     end
     strip(c,y,divider,battle and "card" or "bg",height)
     if timer then
@@ -266,6 +267,11 @@ local function markCount(id)
     return read((C_Item and C_Item.GetItemCount) or GetItemCount,id,false,false,false,false)
 end
 local markOrder={"Frost","Basin","Pines","Isles"}
+local function weekly(r)
+    if type(r.cap)=="number" and r.cap>0 and type(r.week)=="number" then
+        return digits(r.week).." / "..digits(r.cap),math.max(0,r.cap-r.week)
+    end
+end
 local function rankProgress(c,x,y,width,r)
     local capped=r.rank and r.rank>=14
     local pct=capped and 1 or fraction(r.step,r.threshold)
@@ -284,6 +290,8 @@ local function rankHeader(c,d)
     c:label(34,0,78,style.header,"Rank "..val(P.rank),style.title)
     local first=108
     local tip=rankProgress(c,first,7,c.panelWidth-first-43,P)
+    local amount,left=weekly(P)
+    if amount then tip=tip.."|nWeekly RP: "..amount.." • "..digits(left).." remaining" end
     c:hit(10,3,c.panelWidth-53,24,nil,tip)
     c:art("Strip",0,30,c.panelWidth,28,"card",-5,.48)
     c:icon("Honor",12,36,16,statColors.honorGained)
@@ -613,7 +621,7 @@ end
 local factionSky={[1]="AllianceSky",[0]="HordeSky"}
 local function drawCalls(ui,m)
     local height=O.drawAnnouncements(ui,m,0,true)
-    if height==0 and (m.layout or P.cfg.showAnnouncements~=false) then
+    if height==0 and (m.layout or P.cfg.showAnnouncements~=false and not P.cfg.alertHideEmpty) then
         height=O.announcementHeaderHeight
         ui:card(0,0,ui.panelWidth,height)
         O.announcementHeader(ui,0,true)
@@ -693,7 +701,7 @@ local function drawHUD(c,m,mode,cfg)
     local function switch()
         if live then
             P.view=L.nextView(P.view)
-            P.cfg.bgView=P.view
+            L.rememberView(m.map,P.view)
         else
             P.view=small and 3 or 1
         end
@@ -712,7 +720,7 @@ local function drawHUD(c,m,mode,cfg)
         y=y+style.row
     end
     if m then
-        local honor,rp=m.matchHonor or m.honorGained,m.rp
+        local honor,rp=A.honor(m),m.rp
         if m==d.live then honor=P.matchHonor(m) end
         local age=time()-math.max(m.scoreEvent or 0,m.scoreChanged or 0,m.at or time())
         local stale=m==d.live and age>=20
@@ -720,14 +728,15 @@ local function drawHUD(c,m,mode,cfg)
             if v==0 and (stale or (m.hiddenScores and m.hiddenScores[key])) then return nil end
             return v
         end
-        if m~=d.live then honor=value(honor,"honorGained") end
-        local elapsed=m.at and (m.ended or time())-m.at or m.duration
+        if m~=d.live and m.honorGained==nil then honor=value(honor,"honorGained") end
+        local elapsed=m.at and time()-m.at or m.duration
+        if m.ended then elapsed=A.playTime(m) end
         local stripY=headerHeight-stripHeight
         local timeY=cfg.showReputation and reputationBar(c,m,stripY,elapsed,cfg) or stripY
         if timeY>stripY then
             y=timeY+stripHeight+6
         end
-        gainStrip(c,timeY,honor,rp,elapsed,true,timer,tint)
+        gainStrip(c,timeY,honor,rp,elapsed,true,timer,tint,m.ended and m)
         if not small or m.result then
             c:art("Tile",0,timeY+stripHeight,c.panelWidth,2,"506887",-2)
         end
@@ -812,6 +821,7 @@ function P.saveProfile()
     local d=P.d
     d.rank,d.step,d.threshold=P.rank,P.step,P.threshold
     d.sessionStart=P.start
+    d.week,d.cap=P.week,P.cap
     d.level,d.money=read(UnitLevel,"player"),read(GetMoney)
     d.equipped={}
     for i=1,18 do d.equipped[i]=read(GetInventoryItemLink,"player",i) or read(GetInventoryItemID,"player",i) end
@@ -831,7 +841,7 @@ end
 local pages={"Overview","Battlegrounds","History","Scoreboard",[6]="World PvP",[8]="Gear",[9]="PvP Quests",[11]="Settings"}
 local hints={
     "",
-    "Games and wins are lifetime totals. The date filter applies to hourly rates, queue times and personal bests.",
+    "All time uses lifetime records when available. Rates and personal bests use saved matches.",
     "Choose a battle to see both teams, your equipment and key moments from the match.",
     "Choose a battle and team in the sidebar. Hover over a player for damage and healing per minute.",
     [6]="Review open-world encounters and manage your Kill on Sight list.",
@@ -894,7 +904,7 @@ show=function(n,state,back)
 end
 local function openMatch(m)
     local back={state=gear,page=page,offset=offset,map=mapFilter}
-    selected=m; view.team=1; show(4,nil,back)
+    selected=m; view.team=1; view.timeline=nil; show(4,nil,back)
 end
 local function run(txt) SlashCmdList.FOREVERPVPCONTROL(txt) end
 local function header(x,y,w,title,more,action)
@@ -904,26 +914,8 @@ local function header(x,y,w,title,more,action)
         c:hit(x+w-103,y,103,25,action)
     end
 end
-local function showRepGain(scene)
-    if not P.cfg.showReputation then return false end
-    -- A saved Exalted profile has a full bar and no next-tier amount.
-    if profile then
-        local _,_,progress,_,amount=profileRep(scene)
-        return not (progress==1 and not amount)
-    end
-    local _,tier=P.reputationInfo(scene)
-    return not tier or tier<8
-end
-local function repText(record,scene)
-    if record.repGained and showRepGain(scene) then return "+"..digits(record.repGained).." rep" end
-end
-local function periodRepText(summary)
-    if not P.cfg.showReputation then return end
-    local total
-    for map,stats in pairs(summary.byMap) do
-        if stats.repGained and showRepGain(scenic(map)) then total=(total or 0)+stats.repGained end
-    end
-    if total then return "+"..digits(total).." rep" end
+local function repText(record)
+    if record.repGained then return "+"..digits(record.repGained).." rep" end
 end
 -- Keep equal insets around the swords and result. Short sidebar rows
 -- place them side by side, while taller cards stack them.
@@ -944,14 +936,18 @@ local function resultBadge(x,y,h,result)
     end
     return width
 end
-local function battle(m,y,history)
+local function honorText(m)
+    return (m.honorGained==nil and m.matchHonor and "~" or "")..digits(A.honor(m))
+end
+local function battle(m,y,history,showGain)
     local height=history and 55 or 54
     c:art(scenic(m.map),X,y,212,height,"white",-4,.45)
     c:art("MapFade",X+136,y,76,height,"card",-3)
     local badgeWidth=resultBadge(X+10,y+6,height-12,m.result)
     local left=22+badgeWidth
+    local honor=honorText(m)
     c:label(X+left,y+5,302-left,22,m.map,14,"text","LEFT",true)
-    c:label(X+left,y+27,302-left,19,stamp(m.ended).."   •   "..clock(m.duration),12,"sub")
+    c:label(X+left,y+27,302-left,19,stamp(m.ended).."   •   "..clock(m.duration)..(m.joinedLate and " • Late" or ""),12,"sub")
 
     local function stat(x,w,title,value,color)
         c:label(X+x,y+6,w,17,title,11,"sub","CENTER")
@@ -961,20 +957,19 @@ local function battle(m,y,history)
     if history then
         c:label(X+310,y+5,220,22,combat(m),13,"sub")
         c:label(X+310,y+27,220,19,"Queue "..clock(m.wait and m.wait>0 and m.wait).."   •   "..signed(m.rp).." RP",12,"sub")
-        local gain=repText(m,scenic(m.map))
+        local gain=repText(m)
         if gain then
-            c:label(X+552,y+5,116,22,statText("honorGained",digits(m.honorGained)).." honor",13,"sub","CENTER")
+            c:label(X+552,y+5,116,22,statText("honorGained",honor).." honor",13,"sub","CENTER")
             c:label(X+552,y+27,116,19,gain,12,statColors.repGained,"CENTER")
         else
-            stat(552,116,"Honor",digits(m.honorGained),statColors.honorGained)
+            stat(552,116,"Honor",honor,statColors.honorGained)
         end
     else
         stat(308,68,"KB",m.killingBlows,statColors.killingBlows)
         stat(376,72,"HK",m.honorableKills,statColors.honorableKills)
         stat(448,74,"Deaths",m.deaths or m.observedDeaths,statColors.deaths)
-        local showGain=showRepGain(scenic(m.map))
         local width=showGain and 116 or 174
-        stat(552,width,"Honor",digits(m.honorGained),statColors.honorGained)
+        stat(552,width,"Honor",honor,statColors.honorGained)
         if showGain then
             stat(552+width,width,"Reputation",m.repGained and "+"..digits(m.repGained),statColors.repGained)
         end
@@ -1271,7 +1266,7 @@ local function mapDetail()
     end
     c:label(X+W-290,161,284,30,periods[period],12,"sub","RIGHT")
     local a=A.summary(period,profile).byMap[map] or A.empty
-    local gain=repText(a,scene)
+    local gain=repText(a)
     if gain then
         c:label(X+W-216,106,200,30,gain,16,statColors.repGained,"RIGHT",true)
         c:label(X+W-216,86,200,20,"Reputation gained",12,"sub","RIGHT")
@@ -1287,15 +1282,31 @@ local function mapDetail()
         metric(1,287,3,"Ranks","Rank points / hour",digits(a.rpHour),"mint")
         metric(2,287,3,"History","Wins and losses",w.."W   "..l.."L","blue")
         header(X,371,W,"Personal bests")
-        local best={}
+        local best,objectives={},{}
         for _,m in ipairs(a.matches) do
-            for _,k in ipairs(A.records) do if m[k] and (not best[k] or best[k]<m[k]) then best[k]=m[k] end end
+            for name,v in pairs(m.objectives or {}) do objectives[name]=(objectives[name] or 0)+v end
+            for _,k in ipairs(A.records) do
+                local value=A.stat(m,k)
+                if value and (not best[k] or best[k]<value) then best[k]=value end
+            end
         end
         for i,k in ipairs(A.records) do
             local x,w=grid(i-1,5)
             c:card(x,404,w,62)
             c:label(x+10,408,w-20,21,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
             c:label(x+10,430,w-20,30,digits(best[k]),17,best[k] and statColors[k] or "dim")
+        end
+        header(X,476,W,"My objectives   •   "..periods[period])
+        local stats={}
+        for name,value in pairs(objectives) do stats[#stats+1]=name.."  "..digits(value) end
+        table.sort(stats)
+        if #stats==0 then c:label(X,508,W,28,"No named objective stats recorded in this period.",13,"sub") end
+        for i=1,math.min(10,#stats) do
+            local x,w=grid((i-1)%3,3)
+            local y=508+math.floor((i-1)/3)*28
+            c:card(x,y,w,25)
+            c:label(x+8,y,w-16,25,stats[i],12,"mint")
+            c:hit(x,y,w,25,nil,table.concat(stats,"|n"))
         end
     end
 end
@@ -1713,7 +1724,7 @@ local function overview()
     end
     line(X+43,18,26,18,{{title,"text"},reward and {reward,"gold"}})
     line(X+16,45,21,13,{{progress,"gold"},estimate and {estimate,"sub"}})
-    local periodGain=periodRepText(s)
+    local periodGain=repText(s)
     line(X+16,68,22,12,{
         {digits(battles).." battles","sub"},{fmt("%.1f h timed",s.sec/3600),"sub"},
         {digits(s.h).." honor",statColors.honorGained},{signed(s.rp).." RP","sub"},
@@ -1734,7 +1745,7 @@ local function overview()
         lifetime and "Battlegrounds played from WoW Statistics." or "Battles in match history • "..periods[period])
     summaryStat(2,"Ranks",lifetime and "Lifetime win rate" or "Win rate",winRate,"mint",2,
         lifetime and "Lifetime wins from WoW Statistics." or "Wins among decided battles • "..periods[period])
-    summaryStat(3,"Honor","Honor / hour",digits(s.hour),statColors.honorGained,2,"Scoreboard honor per hour in battle.")
+    summaryStat(3,"Honor","Honor / hour",digits(s.hour),statColors.honorGained,2,"Honor per hour of personal battle time. Includes marked estimates when scores are missing.")
     summaryStat(4,"Ranks","RP / hour",digits(s.rpHour),"mint",2,"Completed battles with known rank gains.")
     summaryStat(5,"Clock","Battles / hour",s.sec>0 and fmt("%.1f",s.timed*3600/s.sec) or "—","blue",2,"Timed battles per hour of play, excluding queues.")
     header(X,182,W,"Battlegrounds","View all  ›",function() show(2) end)
@@ -1783,7 +1794,7 @@ local function overview()
         end
         panel(x,346,w,68,"nav",-4)
         if rep then
-            local gain=repText(a,scene)
+            local gain=repText(a)
             c:label(x+11,360,w-(gain and 118 or 22),18,tier,12,statColors.repGained)
             if gain then c:label(x+w-107,360,96,18,gain,12,statColors.repGained,"RIGHT") end
             progressBar(c,x+11,380,w-22,rep,amount or "Maximum standing",repFill)
@@ -1802,7 +1813,7 @@ local function overview()
         local m=s.matches[i]
         local y=457+(i-1)*58
         panel(X,y,W,54,"card",-5)
-        battle(m,y,false)
+        battle(m,y,false,s.repGained~=nil)
     end
 end
 local function mapView()
@@ -1811,17 +1822,24 @@ local function mapView()
     link(X+133,14,124,"Match history",false,function() mapFilter=nil; show(3) end)
     metric(0,82,3,"Clock","Average queue",clock(s.q>0 and s.wait/s.q or nil),"blue",nil,"Average of known queue times.")
     metric(1,82,3,"Battle","Final blows per death",s.d>0 and fmt("%.2f",s.k/s.d) or "—","killingBlows",nil,"Calculated from complete scoreboards.")
-    metric(2,82,3,"Honor","Scoreboard honor",s.sec>0 and digits(s.h) or "—","honorGained",nil,"Timed matches only.")
+    metric(2,82,3,"Honor","Battle honor",s.sec>0 and digits(s.h) or "—","honorGained",nil,"Timed matches only. Uses observed gains if scoreboard honor is unavailable.")
     header(X,150,W,"Personal bests")
     for i,k in ipairs(A.records) do
         local m=s.best[k]
         local x,w=grid(i-1,5)
         c:card(x,179,w,54)
         c:label(x+10,182,w-20,20,({"Final blows","Honorable kills","Damage","Healing","Honor"})[i],12,"sub")
-        c:label(x+10,202,w-20,25,m and digits(m[k]) or "—",16,m and statColors[k] or "dim")
+        c:label(x+10,202,w-20,25,m and digits(A.stat(m,k)) or "—",16,m and statColors[k] or "dim")
         if m then c:hit(x,179,w,54,function() openMatch(m) end,m.map.." • "..stamp(m.ended).."   Open battle") end
     end
-    header(X,241,W,"Battleground comparison   •   "..periods[period])
+    local queued=P.cfg.farmQueue~=false
+    c:label(X,241,W-260,26,"Battleground comparison   •   "..periods[period],16)
+    for i,title in ipairs({"Battle only","With queue"}) do
+        c:button(X+W-246+(i-1)*126,238,120,30,title,function()
+            P.cfg.farmQueue=i==2
+            P.refresh()
+        end,queued==(i==2)).tip=title
+    end
     local columns={{"Battleground",12,184},{"Played",201,66},{"Win rate",271,82},{"Queue",361,76},{"Honor/h",445,100},{"Rank points/h",552,154}}
     for j,col in ipairs(columns) do
         c:label(X+col[2],273,col[3],22,col[1],11,"dim",j==1 and "LEFT" or "RIGHT")
@@ -1833,17 +1851,35 @@ local function mapView()
         c:card(X,y,W,58)
         c:art(scene,X,y,196,58,"white",-4,.58)
         c:art("MapFade",X+141,y,55,58,"card",-3)
-        local values={map,a.n,a.rate,clock(a.q>0 and a.wait/a.q or nil),digits(a.hour),digits(a.rpHour)}
+        local _,_,winRate,games,lifetime=battleRecord(a,scene)
+        local rates=queued and a.farm or a
+        local values={map,digits(games),winRate,clock(a.q>0 and a.wait/a.q or nil),digits(rates.hour),digits(rates.rpHour)}
         for j,col in ipairs(columns) do
-            c:label(X+col[2],y,col[3],58,values[j],13,j==5 and statColors.honorGained or j==6 and "mint" or "text",j==1 and "LEFT" or "RIGHT")
+            local n=j==5 and (rates.honorN or rates.timed) or j==6 and rates.rpN
+            c:label(X+col[2],y,col[3],n and 35 or 58,values[j],13,j==5 and statColors.honorGained or j==6 and "mint" or "text",j==1 and "LEFT" or "RIGHT")
+            if n then c:label(X+col[2],y+35,col[3],18,n..(n==1 and " match" or " matches"),11,"sub","RIGHT") end
         end
         c:hit(X,y,W,58,function()
             if not markIDs[scene] then mapFilter=map; show(3); return end
             gear={scene=scene,map=map,back=offset,detail=true,tab=1}
             offset=0
             P.refresh()
-        end,map.."|nOpen statistics and match history")
+        end,map.."|n"..(lifetime and "Lifetime games and wins." or "Recorded games and wins.")..
+            "|n"..(queued and "Rates require a known wait and reward in the same completed match." or "Rates exclude queues.")..
+            "|nOpen statistics and match history")
     end)
+    for i,key in ipairs({"hour","rpHour"}) do
+        local map,rate,ties=A.bestFarm(s,key,queued)
+        local x,w=grid(i-1,2)
+        local text=map and ((ties>1 and ties.." maps tied" or map).."  •  "..digits(rate).."/h")
+            or (queued and "No positive rate with a known wait" or "No positive rate recorded")
+        c:card(x,562,w,60,"raised")
+        c:icon(i==1 and "Honor" or "Ranks",x+12,573,16,i==1 and "gold" or "mint")
+        c:label(x+38,568,w-48,21,i==1 and "Best for honor" or "Best for rank points",13,i==1 and "gold" or "mint")
+        c:label(x+38,590,w-48,24,text,14,map and "text" or "sub")
+        c:hit(x,562,w,60,nil,"Highest recorded hourly rate for this period. Check the sample sizes above."..
+            (queued and "|nIncludes time in queue. Missing waits are excluded." or "|nExcludes time in queue."))
+    end
 end
 local function history()
     local s=A.summary(period,profile)
@@ -1874,15 +1910,17 @@ local function detail()
     c:art(scenic(m.map),X+W-320,82,320,96,"white",-4,.5)
     c:art("MapFade",X+W-320,82,132,96,"card",-3):SetTexCoord(1,0,0,1)
     local left=28+resultBadge(X+14,96,43,m.result)
-    local gain=repText(m,scenic(m.map))
+    local gain=repText(m)
     if gain then c:label(X+370,93,138,26,gain,15,statColors.repGained,"RIGHT") end
     c:label(X+left,93,368-left,26,m.map,18,"text")
-    c:label(X+left,119,514-left,23,stamp(m.ended).."     •     "..clock(m.duration).." played     •     "..clock(m.wait and m.wait>0 and m.wait).." queue     •     Level "..val(m.level),13,"sub")
+    local length=clock(m.duration)..(m.joinedLate and " • Late join • "..clock(A.playTime(m)).." played" or " played")
+    local level=m.joinedLate and "" or "   •   Level "..val(m.level)
+    c:label(X+left,119,514-left,23,stamp(m.ended).."   •   "..length.."   •   "..clock(m.wait and m.wait>0 and m.wait).." queue"..level,13,"sub")
     local totals=table.concat({combat(m),statText("damageDone",digits(m.damageDone)).." damage",
         statText("healingDone",digits(m.healingDone)).." healing",
-        statText("honorGained",digits(m.honorGained)).." honor",signed(m.rp).." RP"},"   •   ")
+        statText("honorGained",honorText(m)).." honor",signed(m.rp).." RP"},"   •   ")
     c:label(X+15,145,W-30,24,totals,12)
-    c:hit(X+14,145,W-28,25,nil,"KB means killing blows, HK includes shared honorable kills, D means deaths and RP means rank points.")
+    c:hit(X+14,145,W-28,25,nil,"KB means killing blows, HK includes shared honorable kills, D means deaths and RP means rank points.|n"..A.honorTip(m))
     local fromStats=historyReturn and not historyReturn.state and historyReturn.page~=3
     c:button(X+W-200,96,184,32,fromStats and ("Back to "..pages[historyReturn.page]) or "Back to history",function()
         local back=historyReturn
@@ -1895,6 +1933,32 @@ local function detail()
     c:card(X,189,W,81)
     c:label(X+16,195,580,22,"Equipment at entry",16)
     c:equipment(X+16,225,W-32,m.gear,false,m.links)
+    local stats={}
+    for name,value in pairs(m.objectives or {}) do stats[#stats+1]=name.."  "..digits(value) end
+    table.sort(stats)
+    c:card(X,277,W,36,"nav")
+    c:label(X+12,277,100,36,"My objectives",13,"mint")
+    local label=c:label(X+120,277,W-301,36,#stats>0 and table.concat(stats,"   •   ") or "Unavailable",13,"sub")
+    UI.fitHudText(label,13,#stats.." stats • Hover for details")
+    c:hit(X,277,W-177,36,nil,#stats>0 and table.concat(stats,"|n") or "No named personal stats recorded for this match.")
+    local events=m.events or {}
+    c:button(X+W-171,279,167,32,view.timeline and "Close timeline" or "Timeline  ("..#events..")",function()
+        view.timeline=not view.timeline
+        offset=0
+        P.refresh()
+    end,view.timeline).tip="Toggle match timeline"
+    if view.timeline then
+        local start=m.duration and m.ended-m.duration
+        list(#events,323,36,1,function(i,y)
+            local event=events[i]
+            local when=event.at and (start and event.at>=start and clock(event.at-start) or date("%H:%M:%S",event.at)) or "—"
+            c:card(X,y,W,33,i%2==1 and "card" or "nav")
+            c:label(X+12,y,84,33,when,13,"mint")
+            c:label(X+98,y,W-112,33,event.text,13)
+            c:hit(X,y,W,33,nil,(event.at and stamp(event.at).."|n" or "")..event.text)
+        end,"No battleground announcements recorded.")
+        return
+    end
     local sections={}
     local function extra(title,info,item) sections[#sections+1]={title,info,item} end
     for _,r in ipairs(m.items or {}) do extra("Match reward","× "..r.count,r.id) end
@@ -1903,7 +1967,6 @@ local function detail()
         extra(data and read(function() return data.name end) or "Currency "..id,signed(n))
     end
     for _,v in ipairs(m.markers or {}) do extra(v.name,v.state) end
-    for _,e in ipairs(m.events or {}) do extra(e.text,stamp(e.at)) end
     local roster=m.rows or {}
     if view.team~=1 then
         local subset={}
@@ -1926,13 +1989,13 @@ local function detail()
         end
     end
 
-    cells(281)
+    cells(318)
     local meanings={"Player name. Blue marks Alliance and red marks Horde.","Hits that finished off an opponent.",
         "Honorable kills include shared credit.","How many times the player died.","Total damage dealt.","Total healing done.","Honor reported on the scoreboard."}
     for i,col in ipairs(cols) do
-        c:hit(X+col[2],281,col[3],29,nil,meanings[i])
+        c:hit(X+col[2],318,col[3],29,nil,meanings[i])
     end
-    list(#roster+#sections,313,34,1,function(i,y)
+    list(#roster+#sections,350,34,1,function(i,y)
         local r=roster[i]
         c:card(X,y,W,31,i%2==1 and "card" or "nav")
         if r then
@@ -1955,8 +2018,8 @@ local function detail()
         end
     end,"The game did not provide a roster, or the stored roster expired.")
 end
-function P.world.navigate(tab,guid)
-    if guid then profile,profileKey=nil,nil end
+function P.world.navigate(tab,guid,keepProfile)
+    if guid and not keepProfile then profile,profileKey=nil,nil end
     P.world.filter=guid
     view.world=tab
     show(6)
@@ -2022,7 +2085,7 @@ function G.panelSettings(group)
         end
     end
     local enabled=({not cfg.hidden,cfg.showAnnouncements~=false,cfg.nearby~=false})[i]
-    c:card(X,124,480,i==1 and 494 or 322)
+    c:card(X,124,480,i==1 and 494 or i==2 and 466 or 322)
     c:icon(group.icon,X+20,143,16,"mint")
     c:label(X+46,139,414,24,"PANEL",12,"mint")
     switch(X+20,170,440,"Enable "..group.name,enabled,function()
@@ -2041,9 +2104,18 @@ function G.panelSettings(group)
         end
         c:label(X+20,494,440,24,"Show faction progress and rep gained. Hover for rep per hour.",13,"sub")
         c:art("Strip",X+20,531,440,1,"track")
-        c:label(X+20,546,260,24,"Last battleground view",14)
-        c:label(X+284,546,176,24,L.views[cfg.bgView] or "Objectives",14,"mint","RIGHT")
-        c:label(X+20,578,440,24,"Switch views in battle to remember your choice.",13,"sub")
+        c:label(X+20,538,440,24,"Click to cycle the view for each battleground",13,"sub")
+        for n,scene in ipairs(markOrder) do
+            local x=X+20+(n-1)*110
+            local map=mapNames[scene]
+            local mode=L.viewFor(map)
+            c:label(x,562,104,18,({"AV","AB","WSG","DI"})[n],11,"sub","CENTER")
+            c:button(x,581,104,28,L.views[mode],action(function()
+                local nextMode=L.nextView(mode)
+                L.rememberView(map,nextMode)
+                if P.d.live and scenic(P.d.live.map)==scene then P.view=nextMode end
+            end)).tip=map.." • Click to cycle HUD view"
+        end
     elseif i==2 then
         c:label(X+20,239,440,28,"Alert placement",14)
         c:label(X+20,272,440,24,"Choose Inline, Attached or Separate in Edit HUD.",13,"sub")
@@ -2053,6 +2125,14 @@ function G.panelSettings(group)
             cfg.ringHover=not cfg.ringHover
         end)
         c:label(X+20,396,440,24,"Hover over the action icon for 0.5s, or instantly in combat.",13,"sub")
+        switch(X+20,430,440,"Mouse-only callout wheel",cfg.wheelMouseOnly,function()
+            cfg.wheelMouseOnly=not cfg.wheelMouseOnly
+        end)
+        c:label(X+20,474,440,24,"Keep 1–5 and C free. Changes apply outside combat.",13,"sub")
+        switch(X+20,507,440,"Hide when empty",cfg.alertHideEmpty,function()
+            cfg.alertHideEmpty=not cfg.alertHideEmpty
+        end)
+        c:label(X+20,551,440,24,"Hide the header and mute button until a call appears.",13,"sub")
     else
         choices(240,"Visible rows",{{"4",4},{"6",6},{"8",8},{"10",10}},cfg.worldRows or 8,"worldRows")
         switch(X+20,292,440,"Kill on Sight only",cfg.onlyKos,function() cfg.onlyKos=not cfg.onlyKos end)
@@ -2486,6 +2566,7 @@ function G.sidebar(f)
             c:label(railX+inset,y,200-inset,30,m.map,12,active and "mint" or "sub")
             c:hit(railX,y,204,30,function()
                 selected=m
+                view.timeline=nil
                 offset=0
                 P.refresh()
             end,stamp(m.ended).."   •   "..m.map)
@@ -2494,7 +2575,7 @@ function G.sidebar(f)
         return
     end
     if page==6 then
-        options("World PvP",{"Encounters","Kill on Sight"},"world","Battle",{"Field","Graveyard"})
+        options("World PvP",{"Encounters","Kill on Sight","Rivals"},"world","Battle",{"Field","Graveyard","Players"})
         return
     end
     heading("Time range","Clock")
@@ -2604,7 +2685,7 @@ local function toggleCharacters()
                     if d==character() then return end
                     profile,profileKey=nil,nil
                     if d~=P.d then profile,profileKey=d,row.key end
-                    selected,mapFilter=nil,nil
+                    selected,mapFilter,P.world.filter=nil,nil,nil
                     local state
                     if gear and gear.scope=="favorites" then
                         state={scope="favorites"}
@@ -2720,7 +2801,12 @@ local function profileHeader(f)
     end
     ui:label(62,y+28,navWidth-60,16,profile and "Offline • saved" or "Playing now",11,profile and "sub" or "mint")
     f.characterButton=ui:hit(10,y,navWidth,selectorHeight,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
-    ui:label(sidebarWidth+24,11,170,24,"Rank "..val(r.rank),16)
+    ui:label(sidebarWidth+24,11,78,24,"Rank "..val(r.rank),16)
+    local amount,left=weekly(r)
+    if amount then
+        local week=ui:label(sidebarWidth+102,11,146,24,"Weekly RP "..amount,11,"mint","RIGHT")
+        UI.fitHudText(week,11,"Week "..amount)
+    end
     local tip,remaining=rankProgress(ui,sidebarWidth+24,39,224,r)
     if remaining and remaining>0 then
         local rate=A.summary(5,profile).rpHour
@@ -2729,6 +2815,9 @@ local function profileHeader(f)
             tip=tip..fmt("|nEstimated battle time   %dh %02dm",math.floor(minutes/60),minutes%60)
                 .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
         end
+    end
+    if amount then
+        tip=tip.."|n"..(profile and "Last saved weekly RP: " or "Weekly RP: ")..amount.." • "..digits(left).." remaining"
     end
     f.rankInfo=ui:hit(sidebarWidth+21,4,230,62,nil,tip)
     for i,v in ipairs({{"Honor","Honor",d.honor,statColors.honorGained},{"Ranks","Rank points",d.rp,"mint"}}) do
@@ -3020,12 +3109,17 @@ local function copyReport(title,out)
     P.copy:Show(); P.copy.edit:SetText(table.concat(out,"\n")); P.copy.edit:SetFocus(); P.copy.edit:HighlightText()
 end
 local function export()
-    local out={"timestamp,map,result,seconds,queue,kb,hk,deaths,damage,healing,honor,netRP"}
+    local out={"timestamp,map,result,seconds,queue,kb,hk,deaths,damage,healing,honor,netRP,personalSeconds,joinedLate,reputation,honorSource,observedHonor"}
     for _,m in ipairs(P.d.matches) do
         local r={m.ended,'"'..m.map:gsub('"','""')..'"',m.result}
         for _,k in ipairs({"duration","wait","killingBlows","honorableKills","deaths","damageDone","healingDone","honorGained","rp"}) do
-            r[#r+1]=m[k] or ""
+            r[#r+1]=A.stat(m,k) or ""
         end
+        r[#r+1]=A.playTime(m) or ""
+        r[#r+1]=m.joinedLate and 1 or 0
+        r[#r+1]=m.repGained or ""
+        r[#r+1]=m.honorGained and "scoreboard" or m.matchHonor and "estimated" or ""
+        r[#r+1]=m.observedHonor or ""
         out[#out+1]=table.concat(r,",")
     end
     copyReport("Match CSV selected  •  Copy and paste into a file",out)

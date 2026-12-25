@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Compare battlegrounds for honor and rank points per hour with or without queue time. See sample sizes, weekly rank progress, personal objective totals and a collapsible match timeline.
+- Remember each battleground’s HUD view. Combine incoming calls, restart their five-second countdown on every repeat and show up to four alerts. Added mouse-only wheels and an option to hide empty alerts.
+- Review World PvP rivals and open their encounter histories. Possible stealth warnings are opt-in. Outdoor scans stop when tracking and logging are disabled.
+- Preserve delayed rank points after dismissing results, use personal time for late joins, reconcile lifetime records and final honor, and keep historical reputation visible.
+
 ## 0.3.117
 
 - Adjust each HUD panel’s width separately from scale. HUDs now use consistent text sizes and spacing.

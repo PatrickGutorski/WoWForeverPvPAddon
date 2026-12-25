@@ -250,8 +250,17 @@ do
     local threats={"Panel","Tracking","Enemy alerts"}
     P.nav[11].action()
     checkSettings("Battle HUD","Basin","BattleHUD",{})
+    local initial=P.cfg.bgView
+    P.setting("Warsong Gulch • Click to cycle HUD view")
+    assert(P.layout.viewFor("Warsong Gulch")==1 and P.layout.viewFor("Alterac Valley")==2)
+    P.cfg.mapViews,P.cfg.bgView=nil,initial
     P.nav[12].action()
     checkSettings("Battle Alerts  •  Panel","Watch","BattleAlerts",alerts)
+    P.setting("Mouse-only callout wheel")
+    P.setting("Hide when empty")
+    assert(P.cfg.wheelMouseOnly and P.cfg.alertHideEmpty)
+    P.setting("Mouse-only callout wheel")
+    P.setting("Hide when empty")
     P.setting("Ping sounds")
     checkSettings("Battle Alerts  •  Ping sounds","Watch","BattleAlerts",alerts)
     P.nav[13].action()
@@ -577,6 +586,21 @@ assert(not shown("+150 rep"))
 do
     local stats=P.analytics.summary(5,{matches={m,{ended=now,map=m.map,wait=0}}})
     assert(stats.q==1 and stats.wait==75 and stats.byMap[m.map].q==1)
+    local A=P.analytics
+    local ab,wsg="Arathi Basin","Warsong Gulch"
+    local late={map=ab,at=now-300,ended=now,duration=1800,wait=300,joinedLate=true,honorGained=100,rp=10,result="Win"}
+    local r=A.summary(5,{matches={late,{map=wsg,ended=now,duration=300,wait=60,honorGained=50,rp=40,result="Loss"},
+        {map=wsg,ended=now,duration=900,wait=540,honorGained=150,result="Win"},
+        {map=wsg,ended=now,duration=60,rp=100,result="Win"},
+        {map=ab,ended=now,duration=900,wait=60,rp=999,result="Partial"},
+        {map=ab,ended=now,duration=1800,wait=200,joinedLate=true,honorGained=500,result="Win"}}})
+    assert(A.playTime(late)==300 and late.duration==1800)
+    assert(r.byMap[ab].hour==1200 and r.byMap[ab].farm.hour==600 and r.byMap[ab].farm.rpHour==60)
+    assert(r.byMap[wsg].farm.hour==400 and r.byMap[wsg].farm.honorN==2)
+    assert(r.byMap[wsg].farm.rpN==1 and r.byMap[wsg].farm.rpHour==400)
+    assert(A.bestFarm(r,"hour",true)==ab and A.bestFarm(r,"rpHour",true)==wsg)
+    assert(not A.bestFarm(A.summary(5,{matches={}}),"hour",true))
+    assert(A.honor({matchHonor=80,honorGained=0})==0 and A.honor({matchHonor=80})==80)
 end
 assert(m.result=="Win" and m.honorGained==19 and m.net==19 and #m.rows==1 and #m.events==1 and #P.d.matches==1)
 assert(P.d.ledger==nil and P.earned==19)
@@ -858,7 +882,7 @@ do
                     assert(not columns.Reputation)
                 end
             end
-            checkRewards(false)
+            checkRewards(true)
             local function selectPeriod(i)
                 local f=P.window
                 f.periodButton.scripts.OnClick(f.periodButton,"LeftButton")
@@ -906,7 +930,7 @@ do
                 P.analytics.changed(saved[#saved])
                 selectPeriod(5)
             end
-            assert(not onCard("+150 rep"))
+            assert(onCard("+150 rep"))
             P.cfg.showReputation=true
             local bar,repFill=P.UI.bar
             function P.UI:bar(x,y,w,h,progress,color,alpha)
@@ -929,16 +953,16 @@ do
                 return original(id)
             end
             P.refresh()
-            checkRewards(false)
-            assert(onCard("Standing 8") and not onCard("+150 rep"))
+            checkRewards(true)
+            assert(onCard("Standing 8") and onCard("+150 rep"))
             openHistory()
-            assert(not onCard("+150 rep"))
+            assert(onCard("+150 rep"))
             C_Reputation.GetFactionDataByID=original
             P.refresh()
             assert(onCard("+150 rep") and buttons["+150 rep"].rgb=="d6baff")
             P.cfg.showReputation=false
             P.nav[1].action()
-            assert(not onCard("+150 rep"))
+            assert(onCard("+150 rep"))
             local function marks()
                 local counts={}
                 for _,label in ipairs(P.window.profileUI.pools.text) do
@@ -962,7 +986,12 @@ do
             end
             assert(onCard("22") and onCard("52%") and not onCard("Silverwing Sentinels") and onCard("Standing 6") and onCard("25.0%"))
         else
+            assert(onCard("1,200") and onCard("50%"))
             assert(onCard("Queue") and onCard("Played") and onCard("Honor/h"))
+            assert(onCard("Best for honor") and onCard("Best for rank points") and onCard("Warsong Gulch  •  350/h"))
+            P.setting("Battle only")
+            assert(onCard("Warsong Gulch  •  570/h"))
+            P.setting("With queue")
         end
         for _,hit in ipairs(P.window.ui.pools.hits) do
             if hit.visible and (page==1 and (hit.width==228 or hit.width==229) or page==2 and hit.width==720) and hit.height==(page==1 and 202 or 58) then
@@ -1476,8 +1505,13 @@ C_PvP.GetScoreInfo=function(i)
     return {name="Test"..i,killingBlows=2,honorableKills=18,deaths=3,damageDone=i*50,healingDone=44,honorGained=110}
 end
 bg=true; now=now+10; event("PLAYER_ENTERING_WORLD")
+row.stats={{name="Flags Captured",pvpStatValue=2},{name="Flags Returned",pvpStatValue=0},
+    {name=secret,pvpStatValue=100},{name="Hidden",pvpStatValue=secret}}
+event("CHAT_MSG_BG_SYSTEM_ALLIANCE","A captured flag")
 now=now+90; event("PVP_MATCH_COMPLETE",0,90)
+row.stats=nil
 local last=P.d.matches[3]
+assert(last.objectives["Flags Captured"]==2 and last.objectives["Flags Returned"]==0 and not last.objectives.Hidden)
 assert(last.links[1]==link and last.gear[1]==456 and last.items[1].id==777)
 local function visit(i)
     if i==3 then openHistory(); return end
@@ -1504,6 +1538,11 @@ local function openLatest()
 end
 openLatest()
 do
+    assert(buttons["Flags Captured  2   •   Flags Returned  0"].visible)
+    P.setting("Toggle match timeline")
+    assert(buttons["A captured flag"].visible and buttons["Close timeline"].visible)
+    P.setting("Toggle match timeline")
+    for _,l in ipairs(P.window.ui.pools.text) do assert(not l.visible or l.text~="A captured flag") end
     local header,sidebar
     for _,label in ipairs(P.window.ui.pools.text) do
         if label.visible and label.align=="CENTER" and label.font==11 and
@@ -1591,6 +1630,21 @@ points=4876
 cmd("session")
 assert(P.earned==0 and P.earnedRP==0)
 cmd("live") -- Dismiss the previous match before checking queue content.
+do
+    local currency=C_CurrencyInfo.GetCurrencyInfo
+    C_CurrencyInfo.GetCurrencyInfo=function(id)
+        if id==3468 then return {quantity=balance,quantityEarnedThisWeek=1200,maxWeeklyQuantity=4000} end
+        return currency(id)
+    end
+    event("CURRENCY_DISPLAY_UPDATE")
+    P.refresh()
+    assert(buttons["Weekly RP 1,200 / 4,000"].visible and P.window.rankInfo.tip:find("2,800 remaining",1,true))
+    C_CurrencyInfo.GetCurrencyInfo=currency
+    event("CURRENCY_DISPLAY_UPDATE")
+    P.refresh()
+    assert(not P.window.rankInfo.tip:find("Weekly RP",1,true))
+    P.render()
+end
 assert(P.hud.h==84 and shown("13.6%") and not shown("To rank 7   13.6%"))
 do
     assert(shown("225 / 1,650"))
@@ -1957,9 +2011,16 @@ bg=false; P.tick()
 assert(requests==old)
 -- The scoreboard has closed and the session already earned RP before entry.
 assert(not P.completed and P.summary==active and active.rp==30)
+assert(active.observedHonor==60 and active.matchHonor==19 and shown("+19"))
+cmd("export")
+assert(P.copy.edit.text:find("honorSource,observedHonor",1,true))
+assert(P.copy.edit.text:find(",19,30,90,0,,scoreboard,60",1,true))
+P.copy:Hide()
+cmd("live")
+assert(not P.summary)
 rank.renownReputationEarned=200
 event("CURRENCY_DISPLAY_UPDATE")
-assert(active.rp==150 and shown("+150") and P.analytics.summary(5)~=unchanged)
+assert(active.rp==150 and not P.summary and P.analytics.summary(5)~=unchanged)
 assert(P.d.matches[4].rp==150 and P.earnedRP==150)
 balance=305
 P.tick()
@@ -3088,6 +3149,11 @@ do
     assert(card.x==0 and card.y==0 and panel.width==card.width and panel.h==card.height)
     assert(panel.ui.pools.text[1].height==28 and panel.ui.pools.text[1].x==34)
     assert(panel.ui.pools.text[1].text=="Battle Alerts")
+    P.cfg.alertHideEmpty=true
+    P.render()
+    assert(not panel:IsShown())
+    P.cfg.alertHideEmpty=false
+    P.render()
     local emptyIcon=panel.ui.pools.hits[1]
     assert(emptyIcon.visible and emptyIcon.tip=="Unmute alert pings")
     emptyIcon.action()
@@ -3166,6 +3232,13 @@ switch("RightButton"); assert(P.view==1)
 switch("LeftButton"); assert(P.view==4)
 switch("LeftButton"); assert(P.view==2 and not shown("Damage"))
 assert(P.cfg.bgView==2)
+do
+    local L=P.layout
+    L.rememberView("Warsong Gulch",4)
+    L.rememberView("Alterac Valley",1)
+    assert(L.viewFor("Warsong Gulch")==4 and L.viewFor("Alterac Valley")==1 and L.viewFor("Arathi Basin")==2)
+end
+P.cfg.mapViews=nil
 P.cfg.bgView=saved
 P.d.live=nil
 cmd("live")
@@ -3212,6 +3285,35 @@ for _,mode in ipairs({1,4,2}) do
         if hit.visible and (hit.tip=="Mute alert pings" or hit.tip=="Unmute alert pings") then mute=hit end
     end
     assert(mute and mute.action)
+end
+do
+    local game,oldPing,n=P.d.live,P.ping,0
+    P.ping=function() n=n+1 end
+    P.cfg.alertHideEmpty=true
+    P.render()
+    assert(not shown("Battle Alerts"))
+    for i=1,10 do assert(O.report(game,"Farm 3 incoming","Scout"..i)) end
+    P.render()
+    assert(n==1 and announcementCount()==1 and shown("3 Incoming ×10"))
+    advance(4)
+    assert(O.report(game,"inc Farm 3","Scout1"))
+    P.render()
+    assert(n==1 and shown("5s") and shown("3 Incoming ×10"))
+    advance(4.9)
+    P.render()
+    assert(shown("1s") and announcementCount()==1)
+    advance(.1)
+    P.render()
+    assert(announcementCount()==0 and not shown("Battle Alerts"))
+    local sound=P.cfg.playerPing
+    P.cfg.showAnnouncements,P.cfg.playerPing=false,true
+    assert(O.report(game,"Farm 3 incoming","Scout"))
+    assert(O.report(game,"Farm 3 incoming","Other"))
+    P.cfg.showAnnouncements,P.cfg.playerPing=true,sound
+    P.render()
+    assert(n==2 and announcementCount()==0)
+    P.cfg.alertHideEmpty=false
+    P.ping=oldPing
 end
 fixture("ab")
 assert(announcementCount()==4)
@@ -3403,6 +3505,17 @@ do
     local body=first.defense.row
     assert(body==first.attack.row and body.width+first.width==344 and body.height==26)
     assert(not body.scripts.OnEnter)
+    P.cfg.wheelMouseOnly=true
+    P.render()
+    body.scripts.OnClick("LeftButton")
+    assert(first.defense:IsShown() and not next(bindings) and choices[6].shortcut.text=="")
+    locked=true
+    P.cfg.wheelMouseOnly=false
+    P.render()
+    assert(first.defense.mouseOnly)
+    locked=false
+    P.render()
+    assert(not first.defense.mouseOnly)
     body.scripts.OnClick("LeftButton")
     assert(bindings.C==choices[6].name)
     choices[7].scripts.OnClick("LeftButton")
@@ -3525,7 +3638,7 @@ do
     event("CHAT_MSG_PARTY_LEADER","inc LM 4","Scout")
     event("CHAT_MSG_RAID_WARNING","5 BS incoming","Scout")
     advance(.21)
-    assert(announcementCount()==4 and shown("4 Incoming") and shown("5 Incoming"))
+    assert(announcementCount()==3 and shown("3 Incoming ×2") and shown("4 Incoming") and shown("5 Incoming"))
     local hidden=P.metrics.chatHidden
     event("CHAT_MSG_INSTANCE_CHAT",secret,secret)
     assert(P.metrics.chatHidden==hidden+1)
@@ -3557,19 +3670,19 @@ advance(.21)
 assert(shown("3 Incoming") and shown("On my way") and not shown("Helper"))
 event("CHAT_MSG_INSTANCE_CHAT","BG Defender: Farm is safe.","Scout")
 advance(.21)
-assert(shown("3 Incoming") and shown("Clear"))
+assert(not shown("3 Incoming") and shown("Clear"))
 assert(O.report(match,"3 incoming at Blacksmith (from Lumber Mill)","Scout"))
 assert(O.report(match,"SAFE LM","Scout"))
 P.render()
 assert(shown("3 Incoming"))
 assert(O.report(match,"All clear at BS","Scout"))
 P.render()
-assert(shown("3 Incoming") and shown("Clear"))
+assert(not shown("3 Incoming") and shown("Clear"))
 for _,msg in ipairs({"2 INC @ Stables!","INCOMING 3 - Lumber Mill","INC 5+ GM","3 INC BS","[BG Defender] {skull} Help at Farm!","3 ST"}) do
     assert(O.report(match,msg,"Scout"),msg)
 end
 P.render()
-assert(shown("Help") and shown("5+ Incoming"))
+assert(shown("Help") and shown("5+ Incoming") and announcementCount()==4)
 for _,base in ipairs({"ST","LM","GM","BS","Farm"}) do assert(O.report(match,base.." safe","Scout")) end
 assert(not O.report(match,"BG Defender: Farm is not safe.","Scout"))
 assert(not O.report(match,"3 incoming at nowhere (from Stables)","Scout"))
@@ -3705,7 +3818,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
             assert(O.report(other,"EFC from their tunnel","Scout"))
             assert(O.report(other,"FC to our flag room","Scout"))
             P.render()
-            assert(shown("EFC out our Tun") and shown("FC up our Tun"))
+            assert(announcementCount()==4 and not shown("EFC out our Tun") and shown("FC Mid"))
             assert(shown("EFC from their Tun") and shown("FC to our FR"))
             advance(10)
             assert(O.report(other,"BG Defender: EFC our GY side.","Scout"))
@@ -3724,7 +3837,7 @@ for _,pair in ipairs({{"av","TP"},{"wsg","A flag"},{"di","Mid flag"}}) do
     assert(shown("2 Incoming"))
     event("CHAT_MSG_INSTANCE_CHAT_LEADER",target.." clear","Other")
     advance(.21)
-    assert(shown("Clear") and shown("2 Incoming"))
+    assert(shown("Clear") and not shown("2 Incoming"))
     assert(O.report(other,"Attack "..target.." - 3 defenders","Other"))
     P.render()
     assert(shown("ATK 3"))

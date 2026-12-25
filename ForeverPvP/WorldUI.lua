@@ -118,6 +118,24 @@ end
 
 function W.dashboard(c,x,w,d,list,banner,stamp,tab)
     local menuWidth=dropdownWidth
+    if tab==3 then
+        local rivals=W.rivals(d)
+        banner("Pines","Rivals",#rivals.." opponents   •   "..#(d.encounters or {}).." recent encounters   •   Most encounters first")
+        local headers={"Encounters","Victories","Deaths"}
+        for i,title in ipairs(headers) do c:label(x+w-345+(i-1)*110,113,102,24,title,12,"sub","RIGHT") end
+        list(#rivals,140,55,1,function(i,y)
+            local r=rivals[i]
+            local e=r.last
+            c:card(x,y,w,49,i%2==1 and "card" or "nav")
+            c:label(x+14,y+3,w-366,21,identity(e),14,color(e))
+            c:label(x+14,y+24,w-366,20,stamp(e.at).."   "..(e.zone or ""),12,"sub")
+            for j,n in ipairs({r.total,r.wins,r.deaths}) do
+                c:label(x+w-345+(j-1)*110,y,102,49,n,15,j==2 and "mint" or j==3 and "red" or "text","RIGHT")
+            end
+            c:hit(x,y,w,49,function() W.navigate(1,e.guid,true) end,"View encounters with "..e.name)
+        end,"Identified outdoor opponents will appear here.")
+        return
+    end
     local watch=W.list(d)
     local rows={}
     if tab==1 then
@@ -181,7 +199,7 @@ function W.settings(tab)
         rows[#rows+1]={"Battle",title,desc,value,action,sample}
     end
     local function switch(key,title,desc,sample)
-        local on=toggle(key,not sample)
+        local on=toggle(key,not sample and key~="infer")
         option(title,desc,on and "On" or "Off",function() P.cfg[key]=not on end,sample)
     end
     switch("worldLog","Track encounters","Keep the latest 500 fights per character.")
@@ -479,7 +497,7 @@ function W.drawSample(ui,cfg)
     local rows=sampleRows(now,now)
     if P.cfg.stealth==false then rows[1].warning=nil end
     if cfg.onlyKos then rows[3]=nil end
-    if P.cfg.stealth~=false and P.cfg.infer~=false then
+    if P.cfg.stealth~=false and P.cfg.infer==true then
         rows[#rows+1]={name="Nightleaf",class="DRUID",level=60,warning="Possible prowl",possible=true,warned=now-4,at=now-4}
     end
     if not cfg.onlyKos then

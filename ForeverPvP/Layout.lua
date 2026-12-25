@@ -79,6 +79,20 @@ local function hasFlag(map)
 end
 -- Saved IDs predate Score. View 3 is the match summary.
 L.views={[1]="Small",[4]="Score",[2]="Objectives"}
+function L.viewFor(map)
+    local scene=O.scene(map)
+    local mode=P.cfg.mapViews and P.cfg.mapViews[scene] or P.cfg.bgView
+    return L.views[mode] and mode or 2
+end
+function L.rememberView(map,mode)
+    local scene=O.scene(map)
+    if scene~="Dusk" then
+        local fallback=L.views[P.cfg.bgView] and P.cfg.bgView or 2
+        P.cfg.mapViews=P.cfg.mapViews or {Frost=fallback,Basin=fallback,Pines=fallback,Isles=fallback}
+        P.cfg.mapViews[scene]=mode
+    end
+    P.cfg.bgView=mode
+end
 function L.nextView(current)
     if current==1 then return 4 end
     if current==4 then return 2 end
@@ -367,7 +381,7 @@ local function openPicker(key)
             if map then
                 L.map=n
                 if L.state=="Flag carried" and not hasFlag(maps[n]) then L.state="Objectives"
-                elseif L.state=="Outside battle" then L.state=L.views[P.cfg.bgView] or "Objectives" end
+                elseif L.state=="Outside battle" then L.state=L.views[L.viewFor(maps[n][2])] end
             else L.state=name end
             L.refresh()
         end)
@@ -1043,7 +1057,7 @@ function L.open(i)
     end
     -- The retired Panels mode takes precedence in older mixed saves.
     L.draft.snapGrid=P.cfg.snapGrid==true and not P.cfg.snapPanels
-    L.map,L.state=1,L.views[P.cfg.bgView] or "Objectives"
+    L.map,L.state=1,L.views[L.viewFor(maps[1][2])]
     L.selected=i or 1
     P.window:Hide()
     P.world.menu:Hide()

@@ -21,22 +21,61 @@ end
 local function fresh(cache,now)
     return cache and now>=cache.at and (not cache.expires or now<cache.expires)
 end
+-- Full scoreboard time includes play before a late arrival. Old records
+-- without a reliable entry timestamp cannot establish late-join pace.
+function A.playTime(m)
+    if not m.duration or m.duration<=0 then return end
+    if m.joinedLate then
+        if not m.at or not m.ended or m.ended<=m.at then return end
+        return math.min(m.duration,m.ended-m.at)
+    end
+    return m.duration
+end
+function A.honor(m)
+    return m.honorGained or m.matchHonor
+end
+function A.stat(m,key)
+    if key=="honorGained" then return A.honor(m) end
+    return m[key]
+end
+function A.honorTip(m)
+    if m.honorGained==nil then
+        return m.matchHonor and "Estimated honor from observed gains. Scoreboard unavailable." or "Honor unavailable"
+    end
+    local text="Scoreboard honor: "..m.honorGained
+    if m.observedHonor and m.observedHonor~=m.honorGained then
+        text=text.."|nObserved honor: "..m.observedHonor.." (may include other gains)"
+    end
+    return text
+end
 local function totals()
-    return {w=0,l=0,n=0,h=0,sec=0,timed=0,rp=0,rpSec=0,k=0,hk=0,d=0,played=0,wait=0,q=0,matches={}}
+    return {w=0,l=0,n=0,h=0,sec=0,timed=0,rp=0,rpSec=0,rpN=0,k=0,hk=0,d=0,played=0,wait=0,q=0,matches={},
+        farm={honor=0,honorSec=0,honorN=0,rp=0,rpSec=0,rpN=0}}
 end
 local function add(s,m)
     s.n=s.n+1
     s.matches[s.n]=m
     if m.result=="Win" then s.w=s.w+1 elseif m.result=="Loss" then s.l=s.l+1 end
-    if m.honorGained and m.duration and m.duration>0 then
+    local seconds,honor=A.playTime(m),A.honor(m)
+    if seconds and honor then
         s.timed=s.timed+1
-        s.h=s.h+m.honorGained; s.sec=s.sec+m.duration
+        s.h=s.h+honor; s.sec=s.sec+seconds
     end
     -- Rank points are awarded on completion. Include zero rewards, but
     -- exclude partial matches and records with no readable reward.
-    if m.result~="Partial" and m.rp and m.duration and m.duration>0 then
-        s.rp=s.rp+m.rp
-        s.rpSec=s.rpSec+m.duration
+    if m.result~="Partial" and seconds then
+        if m.rp then
+            s.rpN=s.rpN+1
+            s.rp=s.rp+m.rp
+            s.rpSec=s.rpSec+seconds
+        end
+        -- Each reward needs its own matched sample. Unknown waits and
+        -- missing payouts are not zeroes.
+        if m.wait and m.wait>0 then
+            local f,t=s.farm,seconds+m.wait
+            if honor then f.honor,f.honorSec,f.honorN=f.honor+honor,f.honorSec+t,f.honorN+1 end
+            if m.rp then f.rp,f.rpSec,f.rpN=f.rp+m.rp,f.rpSec+t,f.rpN+1 end
+        end
     end
     if m.repGained then s.repGained=(s.repGained or 0)+m.repGained end
     if m.wait and m.wait>0 then s.wait=s.wait+m.wait; s.q=s.q+1 end
@@ -45,6 +84,9 @@ local function add(s,m)
     end
 end
 local function finish(s)
+    local f=s.farm
+    f.hour=f.honorSec>0 and math.floor(3600*f.honor/f.honorSec) or nil
+    f.rpHour=f.rpSec>0 and math.floor(3600*f.rp/f.rpSec) or nil
     s.rate=s.w+s.l>0 and string.format("%.0f%%",100*s.w/(s.w+s.l)) or "—"
     s.rpHour=s.rpSec>0 and math.floor(3600*s.rp/s.rpSec) or nil
     s.hour=s.sec>0 and math.floor(3600*s.h/s.sec) or nil
@@ -73,7 +115,9 @@ function A.summary(period,profile)
         add(s,m)
         add(map,m)
         for _,k in ipairs(A.records) do
-            if m[k] and (not s.best[k] or m[k]>=s.best[k][k]) then s.best[k]=m end
+            local value=A.stat(m,k)
+            local prior=s.best[k]
+            if value and (not prior or value>=A.stat(prior,k)) then s.best[k]=m end
         end
     end
     for _,map in pairs(s.byMap) do finish(map) end
@@ -98,11 +142,23 @@ function A.maps(s)
     s.maps=names
     return names
 end
+function A.bestFarm(summary,key,includeQueue)
+    local winner,rate,ties
+    for _,name in ipairs(A.maps(summary)) do
+        local map=summary.byMap[name]
+        local value=(includeQueue and map.farm or map)[key]
+        if value and value>0 then
+            if not rate or value>rate then winner,rate,ties=name,value,1
+            elseif value==rate then ties=ties+1 end
+        end
+    end
+    return winner,rate,ties
+end
 function A.session()
     summaries[1]=nil
 end
 -- Final rewards and the roster can arrive after the match is saved.
-local fields={"result","duration","honorGained","repGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","wait"}
+local fields={"result","duration","joinedLate","at","matchHonor","honorGained","repGained","rp","killingBlows","honorableKills","deaths","damageDone","healingDone","wait"}
 local last={}
 function A.changed(m)
     local changed=last.match~=m

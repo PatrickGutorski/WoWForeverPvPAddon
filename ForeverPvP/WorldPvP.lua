@@ -10,8 +10,9 @@ local function allowed()
 end
 -- Instance contacts can populate the panel without becoming world encounters.
 local function tracking()
-    return allowed() or (P.d and not P.duel and P.cfg.nearby~=false and P.layout.visible(3)
-        and (P.d.live or read(IsInInstance)))
+    if not P.d or P.duel then return false end
+    if P.cfg.worldLog~=false and allowed() then return true end
+    return P.cfg.nearby~=false and P.layout.visible(3) and (P.d.live or read(IsInInstance)~=nil)
 end
 local function reset()
     P.encounter=nil
@@ -30,6 +31,31 @@ function W.list(d)
     P.db.watch=P.db.watch or {}
     P.db.watch[key]=P.db.watch[key] or {}
     return P.db.watch[key]
+end
+-- Derive records from the selected character's retained fights, not the
+-- account-wide watch list. An encounter alone never counts as a death.
+function W.rivals(d)
+    local byID,rows={},{}
+    for _,e in ipairs(d.encounters or {}) do
+        if e.guid and e.name then
+            local r=byID[e.guid]
+            if not r then
+                r={last=e,total=0,wins=0,deaths=0}
+                byID[e.guid]=r
+                rows[#rows+1]=r
+            end
+            if e.at>=r.last.at then r.last=e end
+            r.total=r.total+1
+            if e.result=="Victory" then r.wins=r.wins+1
+            elseif e.result=="Death" then r.deaths=r.deaths+1 end
+        end
+    end
+    table.sort(rows,function(a,b)
+        if a.total~=b.total then return a.total>b.total end
+        if a.last.at~=b.last.at then return a.last.at>b.last.at end
+        return a.last.guid<b.last.guid
+    end)
+    return rows
 end
 local function snapshot(e)
     return {guid=e.guid,name=e.name,class=e.class,level=e.level,guild=e.guild,zone=e.zone,at=e.at}
@@ -477,7 +503,7 @@ function W.nameplatesOff()
 end
 function W.scan()
     if not tracking() then
-        if P.encounter or next(W.near) or next(W.fight) or next(W.temporary) then reset() end
+        if P.encounter or W.plateStats or next(W.plates) or next(W.near) or next(W.fight) or next(W.temporary) then reset() end
         return
     end
     local now=time()
@@ -496,12 +522,12 @@ function W.scan()
     end
     for guid,e in pairs(W.near) do
         if e.lost and now-e.lost>=2 then
-            if P.cfg.infer~=false and not e.warning and (W.massRemoval or 0)<e.lost then
+            if P.cfg.infer==true and not e.warning and (W.massRemoval or 0)<e.lost then
                 warn(e,e.class=="DRUID" and "Possible prowl" or "Possible stealth",true)
             end
             e.lost=nil
         end
-        if e.warning and (now-e.warned>=15 or P.cfg.stealth==false or e.possible and P.cfg.infer==false) then e.warning=nil end
+        if e.warning and (now-e.warned>=15 or P.cfg.stealth==false or e.possible and P.cfg.infer~=true) then e.warning=nil end
         if e.ping and now>=e.ping.expires then e.ping=nil end
         if not e.ping and (e.pingOnly or (now-e.at>=60 and not e.warning)) then W.near[guid]=nil end
     end

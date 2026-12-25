@@ -87,13 +87,13 @@ local function wallet()
     for key,id in pairs({honor=1792,rp=3468}) do
         local info=currency(id)
         local now=field(info,"quantity")
+        if key=="rp" then
+            P.cap=field(info,"maxWeeklyQuantity")
+            P.week=field(info,"quantityEarnedThisWeek")
+        end
         if now then
             addBalance(key,now)
             d[key]=now
-            if key=="rp" then
-                P.cap=field(info,"maxWeeklyQuantity")
-                P.week=field(info,"quantityEarnedThisWeek")
-            end
         end
     end
     local rank=read(C_MajorFactions and C_MajorFactions.GetMajorFactionData,2800)
@@ -250,7 +250,10 @@ local function trackReputation(m)
     m.repGained=math.max(0,standing-m.startRep)
 end
 
+-- The result panel can be dismissed before the currency event arrives.
+local pendingReward
 local function begin(map,id)
+    pendingReward=nil
     local d=P.d
     local duration=read(api.GetActiveMatchDuration)
     local invite=invites[map]
@@ -269,11 +272,11 @@ local function begin(map,id)
     pendingStart=nil
     d.live=m
     P.summary=nil
-    P.view=P.cfg.bgView==4 and 4 or P.cfg.bgView==1 and 1 or 2
+    P.view=P.layout.viewFor(map)
 end
 
 local keys={"name","classToken","faction","killingBlows","honorableKills","deaths","damageDone","healingDone","honorGained"}
-local function snapshot(row,dest)
+local function snapshot(row,dest,personalMatch)
     if not row then return end
     for _,k in ipairs(keys) do dest[k]=field(row,k) or dest[k] end
     local stats=field(row,"stats")
@@ -284,6 +287,14 @@ local function snapshot(row,dest)
             if not stat then break end
             local value=field(stat,"pvpStatValue") or field(stat,"value")
             if value then dest.stats[i]=value end
+            -- Match by the client's localized label. The two score APIs
+            -- may return different column orders or hide individual fields.
+            local name=personalMatch and field(stat,"name")
+            if type(name)=="string" and name~="" and type(value)=="number" then
+                local totals=personalMatch.objectives or {}
+                totals[name]=math.max(totals[name] or 0,value)
+                personalMatch.objectives=totals
+            end
         end
     end
 end
@@ -396,7 +407,9 @@ local function personal(m,final,updated)
     local guid=read(UnitGUID,"player") or P.guid
     local direct=guid and read(api.GetScoreInfoByPlayerGuid,guid)
     local player={}
-    snapshot(direct,player)
+    -- The initial cached scoreboard can belong to the previous battle.
+    local collect=(final or updated or m.scoreEvent) and m
+    snapshot(direct,player,collect)
     local rows,counts={},{}
     local roster=not final and {}
     local name=read(UnitName,"player")
@@ -422,7 +435,7 @@ local function personal(m,final,updated)
             end
             if own or final then
                 local r={}
-                snapshot(row,r)
+                snapshot(row,r,own and collect)
                 if final and next(r) then rows[#rows+1]=r end
                 if own then
                     -- The two views of the scoreboard can refresh out of order.
@@ -491,8 +504,9 @@ function P.matchRP(m)
     return gain
 end
 local function refreshResultRP()
-    local m=P.summary
-    if not m or P.d.live or m.result=="Partial" or not P.expiry or time()>P.expiry then return end
+    local m=pendingReward
+    if not m then return end
+    if P.d.live or time()>m.ended+35 then pendingReward=nil; return end
     local gain=P.matchRP(m)
     if gain==nil or gain==m.rp then return end
     m.rp=gain
@@ -509,8 +523,8 @@ function P.matchHonor(m)
     -- Scoreboard rows can still belong to the previous instance on entry.
     -- Zero is a valid wallet delta even when the scoreboard is unavailable.
     if not m.ended and observed~=nil then return math.max(0,observed) end
-    if observed and observed>0 then return math.max(observed,m.honorGained or 0) end
-    return m.honorGained
+    if m.ended and observed and observed>0 then m.observedHonor=observed end
+    return m.honorGained or m.observedHonor
 end
 local function capture(m)
     personal(m,true)
@@ -559,7 +573,7 @@ local function finish(winner,elapsed,abandoned)
         m.elapsed=clean(elapsed)
         wallet()
         capture(m)
-        P.completed=m
+        P.completed,pendingReward=m,m
     end
     d.live=nil
     bounded(d.matches,m,2000)
@@ -693,7 +707,7 @@ local function login()
     P.startSession()
     local last=P.d.matches[#P.d.matches]
     if last and last.result~="Partial" and time()-last.ended<120 and read(GetBattlefieldWinner) then P.completed=last end
-    P.view=P.d.live and (P.cfg.bgView or 2) or 3
+    P.view=P.d.live and P.layout.viewFor(P.d.live.map) or 3
     P.setup()
     P.tick()
     C_Timer.NewTicker(1,P.tick)
@@ -713,8 +727,8 @@ local function flush()
             local duration=m.duration
             personal(m,true,true)
             m.duration=duration
+            if m.honorGained then m.matchHonor=m.honorGained end
             P.analytics.changed(m)
-            if m.honorGained then m.matchHonor=math.max(m.matchHonor or 0,m.honorGained) end
             P.render()
         end
         return

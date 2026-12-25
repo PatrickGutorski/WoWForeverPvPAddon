@@ -211,6 +211,7 @@ checkAlertRows(hud,12)
 assert(not has(L.window,"Drag during play"))
 press("Cancel")
 open("Reputation bar")
+cfg.infer=true
 P.nav[12].action()
 openEditor(2)
 press("Separate")

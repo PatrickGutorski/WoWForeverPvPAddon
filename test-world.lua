@@ -93,6 +93,14 @@ now=now+1
 add(1)
 now=now+2
 assert(not scan()[1].warning)
+assert(not P.cfg.infer)
+remove(1)
+now=now+2
+assert(not scan()[1].warning)
+add(1)
+now=now+3
+scan()
+P.cfg.infer=true
 remove(1)
 now=now+2
 assert(scan()[1].warning=="Possible stealth")
@@ -147,6 +155,17 @@ local function hasSetting(title)
         if label.visible and label.text==title then return true end
     end
     return false
+end
+do
+    local rivals=W.rivals({encounters={{guid="one",name="Rival",at=1,result="Death"},
+        {guid="one",name="Rival",at=2,result="Victory"},{guid="one",name="Rival",at=3,result="Encounter"},
+        {guid="two",name="Rival",at=4,result="Death"}}})
+    assert(#rivals==2 and rivals[1].total==3 and rivals[1].wins==1 and rivals[1].deaths==1 and rivals[1].last.at==3)
+    click(P.window.ui,"Rivals")
+    assert(hasSetting("Victories") and hasSetting("Deaths"))
+    click(P.window.ui,"View encounters with Enemy Player-1")
+    assert(W.filter=="Player-1" and hasSetting("Victory") and not hasSetting("Death"))
+    click(P.window.ui,"Encounters")
 end
 P.nav[13].action()
 assert(hasSetting("Track encounters") and not hasSetting("Visible rows"))
@@ -322,6 +341,15 @@ IsInRaid=function() return raid end
 GetNumSubgroupMembers=function() groupScans=groupScans+1; return 1 end
 GetNumGroupMembers=function() groupScans=groupScans+1; return 1 end
 UnitIsVisible=function(u) return players[u]~=nil end
+P.cfg.nearby,P.cfg.worldLog=false,false
+for i=1,60 do W.scan() end
+assert(scans==0 and groupScans==0 and not W.plateStats)
+P.cfg.worldLog=true
+W.scan()
+assert(scans==1 and groupScans==1)
+emit("PLAYER_ENTERING_WORLD")
+scans,groupScans=0,0
+P.cfg.nearby=true
 players.party1target="Player-20"
 players.raid1target="Player-21"
 players.target=players.nameplate1
