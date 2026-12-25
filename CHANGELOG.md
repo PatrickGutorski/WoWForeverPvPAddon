@@ -1,13 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.3.118
 
-- Estimate announcements share only the time left and projected outcome. The recommended base count stays on your HUD.
-- Battle Alerts now uses the same layout for all calls and omits sender and source labels from rows and tooltips.
-- Compare battlegrounds for honor and rank points per hour with or without queue time. See sample sizes, weekly rank progress, personal objective totals and a collapsible match timeline.
-- Remember each battleground’s HUD view. Show repeated calls once without a multiplier, restart their five-second countdown on every repeat and show up to four alerts. Added mouse-only wheels and an option to hide empty alerts.
-- Review World PvP rivals and open their encounter histories. Possible stealth warnings are opt-in. Outdoor scans stop when tracking and logging are disabled.
-- Preserve delayed rank points after dismissing results, use personal time for late joins, reconcile lifetime records and final honor, and keep historical reputation visible.
+- Find the best battleground for honor or rank points per hour, with or without queue time. Compare sample sizes, track weekly rank progress and review personal objectives and the match timeline.
+- Save a different HUD view for each battleground. Choose mouse-only announcement wheels and hide Battle Alerts when empty.
+- Battle Alerts shows up to four calls without sender labels or multipliers. Each repeat resets the same alert’s five-second timer. Estimate announcements share only time left and projected outcome. Base targets stay on your HUD.
+- Review World PvP rivals and their encounter histories. Possible stealth warnings are opt-in. Outdoor scans stop when tracking and logging are disabled.
+- Fixed delayed rank points after closing results, time calculations for late joins, lifetime totals and final honor reporting. Previously earned reputation stays visible.
 
 ## 0.3.117
 
