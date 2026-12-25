@@ -1127,7 +1127,6 @@ local function addReport(m,row,age)
                 if row.incoming and prior.tag==row.tag then
                     merged=true
                     row.callers,row.count=prior.callers,prior.count
-                    row.own=row.own or prior.own
                     row.pending=row.pending or prior.pending
                 end
             end
@@ -1148,7 +1147,7 @@ local function addReport(m,row,age)
 end
 local function gameReport(m,text,summary,side,age,name)
     local tag=(summary or text):gsub("^%l",string.upper)
-    return addReport(m,{game=true,name=name,tag=tag,tint=colors[side] or "mint",tip=text},age)
+    return addReport(m,{game=true,name=name,tag=tag,tint=colors[side] or "mint"},age)
 end
 function O.message(m,event,text,summary)
     local name,action,side=objectiveMessage(m,event,text)
@@ -1170,20 +1169,16 @@ function O.report(m,text,sender,sampleAge,source)
         for _,row in ipairs(activeReports(m,GetTime()) or {}) do
             if row.pending==text then
                 row.pending=nil
-                row.tip="You (confirmed in chat)|n"..text
                 return true
             end
         end
     end
     local s=reportText(text)
     local function record(node,tag,tint)
-        local preview=source=="preview"
-        local author=preview and "You (local preview)" or source=="echo" and "You (confirmed in chat)"
-            or source=="test" and "You (local test only)" or sender
-        local tip=author and author.."|n"..text or text
-        local fresh=addReport(m,{name=node and node.name,tag=tag,tint=tint or "gold",tip=tip,
-            incoming=tag:match("Incoming$")~=nil,author=source and "You" or sender or "Unknown",
-            pending=preview and text or nil,own=source~=nil},sampleAge)
+        -- Caller identity is only used to count distinct incoming reports.
+        local fresh=addReport(m,{name=node and node.name,tag=tag,tint=tint or "gold",
+            incoming=tag:match("Incoming$")~=nil,author=source and true or sender or false,
+            pending=source=="preview" and text or nil},sampleAge)
         if fresh~=false and not sampleAge and not source then P.ping(m,"playerPing") end
         return true
     end
@@ -1788,28 +1783,18 @@ function O.drawAnnouncements(c,m,y,compact)
         local r=list[i]
         local remaining=r.expires-now
         c:rowIndicator(inset,y,style.row,r.tint)
-        local start=textX
-        if r.own then
-            c:label(start,y,26,style.row,"You",style.detail,"mint")
-            start=start+27
-        end
         if not r.name or r.tag:match("^E?FC ") then
-            announcementText(c,start,y,messageEnd-start-4,r)
+            announcementText(c,textX,y,messageEnd-textX-4,r)
         else
-            local name=(r.own or #r.name>(compact and 12 or 17)) and shortNames[r.name] or r.name
-            local label=c:label(start,y,messageX-start-6,style.row,name,style.body,"white")
+            local name=#r.name>(compact and 12 or 17) and shortNames[r.name] or r.name
+            local label=c:label(textX,y,messageX-textX-6,style.row,name,style.body,"white")
             P.UI.fitHudText(label,style.body,shortNames[r.name])
             announcementText(c,messageX,y,messageEnd-messageX-4,r)
         end
         if not compact then c:bar(width-80,y+(style.row-style.bar)/2,30,style.bar,remaining/lifetime,r.tint) end
         c:label(width-49,y,29,style.row,math.ceil(remaining).."s",style.detail,"sub","RIGHT")
-        local tip=r.tip
-        if r.count and r.count>1 then
-            local names={}
-            for name in pairs(r.callers) do names[#names+1]=name end
-            table.sort(names)
-            tip=tip.."|n"..r.count.." callers • "..table.concat(names,", ")
-        end
+        local tip=r.name and r.name.." • "..r.tag or r.tag
+        if r.count and r.count>1 then tip=tip.." ×"..r.count end
         c:hit(inset,y,width-2*inset,style.row,nil,tip)
         y=y+style.step
     end
