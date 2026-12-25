@@ -31,12 +31,13 @@ UI.statColors={
 }
 local colors={}
 local function rgb(key)
-    local hex=palette[key] or key
+    local hex=UI.palette and UI.palette[key] or palette[key] or key
     if not colors[hex] then
         colors[hex]={tonumber(hex:sub(1,2),16)/255,tonumber(hex:sub(3,4),16)/255,tonumber(hex:sub(5,6),16)/255}
     end
     return unpack(colors[hex])
 end
+UI.rgb=rgb
 local function place(obj,x,y,w,h)
     obj:ClearAllPoints()
     obj:SetPoint("TOPLEFT",x,-y)
@@ -140,7 +141,7 @@ function UI:label(x,y,w,h,value,size,color,align,shadow)
     place(l,x,y,w,h)
     -- Use Arial Narrow for the tilde and Cyrillic glyphs on Latin clients.
     local fallback=type(value)=="string" and (value:find("~",1,true) or value:find("[\208-\211][\128-\191]"))
-    local font=fallback and "Fonts\\ARIALN.TTF" or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    local font=fallback and "Fonts\\ARIALN.TTF" or UI.font or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     l:SetFont(font,size or 13,"")
     l:SetJustifyV("MIDDLE"); l:SetWordWrap(false)
     l:SetJustifyH(align or "LEFT")

@@ -7,6 +7,7 @@ Engine.lua
 Buffs.lua
 Rewards.lua
 Widgets.lua
+Designs.lua
 ItemIndicators.lua
 Pings.lua
 Objectives.lua

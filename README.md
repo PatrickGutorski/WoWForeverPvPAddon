@@ -16,4 +16,10 @@ PvP companion for **World of Warcraft Forever 1.60.1**.
 
 Updating? Replace the addon folder and keep your **WTF** folder to preserve saved data.
 
+## Try three interface designs
+
+[Atlas](previews/Design-Atlas.png) puts battlegrounds on a campaign map. [Guide](previews/Design-Guide.png) compares queues. [Nova](previews/Design-Nova.png) lets you browse matches and personal bests.
+
+[Install the optional folders from main](INSTALL.md#optional-interface-designs) and use `/fpvp ui` to switch. All three use Forever PvP’s existing calculations and saved matches. The previews use sample data and approximate game fonts and icons.
+
 [Installation help](INSTALL.md) · [Full guide](GUIDE.md) · [Changelog](CHANGELOG.md)

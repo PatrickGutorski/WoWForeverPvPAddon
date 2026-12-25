@@ -10,7 +10,9 @@ end
 local function signed(x) return x and fmt("%+d",x) or "—" end
 local function box(f,x,y,w,h,r,g,b,a)
     local t=f:CreateTexture(nil,"BACKGROUND")
-    t:SetPoint("TOPLEFT",x,y); t:SetSize(w,h); t:SetColorTexture(r,g,b,a or 1)
+    t:SetPoint("TOPLEFT",x,y); t:SetSize(w,h)
+    if type(r)=="string" then return P.background(t,r) end
+    t:SetColorTexture(r,g,b,a or 1)
     return t
 end
 -- Keep one native slider per scrolling region. Redraw only the visible rows while dragging.
@@ -69,7 +71,7 @@ end
 local function fixedPanel(name,w,h)
     local f=CreateFrame("Frame",name,UIParent)
     f:SetSize(w,h); f:EnableMouse(true); f:SetClampedToScreen(true)
-    local bg=box(f,0,0,w,h,.043,.071,.125,.99)
+    local bg=box(f,0,0,w,h,"bg")
     bg:SetAllPoints()
     return f
 end
@@ -137,7 +139,6 @@ local function matchStats(c,y,m,value,small)
 
     y=y+gap
     local third=width/3
-    local deaths=math.max(m.deaths or 0,m.observedDeaths or 0)
     c:card(style.inset,y,width,cardHeight,"card")
     local function stat(i,label,count,tint)
         local x=style.inset+i*third
@@ -147,7 +148,7 @@ local function matchStats(c,y,m,value,small)
     end
     stat(0,"Final blows",value(m.killingBlows,"killingBlows"),statColors.killingBlows)
     stat(1,"Honor kills",value(m.honorableKills,"honorableKills"),statColors.honorableKills)
-    stat(2,"Deaths",deaths>0 and deaths or value(m.deaths,"deaths"),statColors.deaths)
+    stat(2,"Deaths",value(m.deaths,"deaths"),statColors.deaths)
     c:hit(style.inset+third,y,third,cardHeight,nil,"Honorable kills include shared credit.")
 
     y=y+cardHeight+gap
@@ -661,14 +662,15 @@ local function drawHUD(c,m,mode,cfg)
     -- Results use a single title row above the reward strips.
     local valley=live and scenic(title)=="Frost"
     local headerHeight=m and (live and bannerHeight or 54) or idleHeight
-    if m then c:art(scenic(title),0,0,c.panelWidth,headerHeight,"white",-6)
+    local idle=not (m or duel)
+    if P.design and P.design.hud then P.design.hud(c,m,mode,cfg,headerHeight,idle)
+    elseif m then c:art(scenic(title),0,0,c.panelWidth,headerHeight,"white",-6)
     else
         local sky=factionSky[d.team]
         local art=c:art(sky or "Watch",0,0,c.panelWidth,headerHeight,"white",-7)
         if sky then art:SetTexCoord(0,1,.10,.96) end
         c:art("Strip",0,0,c.panelWidth,headerHeight,"bg",-6,sky and .64 or .44)
     end
-    local idle=not (m or duel)
     c:icon(UI.panelIcons[1],style.inset,(style.header-style.icon)/2,style.icon,"mint")
     if idle then rankHeader(c,d)
     else c:label(34,0,c.panelWidth-110,style.header,title,style.title) end
@@ -725,6 +727,9 @@ local function drawHUD(c,m,mode,cfg)
         local age=time()-math.max(m.scoreEvent or 0,m.scoreChanged or 0,m.at or time())
         local stale=m==d.live and age>=20
         local function value(v,key)
+            if key=="deaths" and (m.observedDeaths or 0)>0 then
+                return math.max(v or 0,m.observedDeaths)
+            end
             if v==0 and (stale or (m.hiddenScores and m.hiddenScores[key])) then return nil end
             return v
         end
@@ -747,7 +752,12 @@ local function drawHUD(c,m,mode,cfg)
             if small and live then O.smallEstimate(c,m,style.header) end
         end
         local hasPanel=live and not small and scenic(title)~="Dusk"
-        if hasPanel then y=O.draw(c,m,y,scoreOnly) end
+        if hasPanel then
+            -- Expanded maps have a free row between the title and reward strip.
+            -- Leave compact score and estimate coordinates to the objective renderer.
+            if P.design then P.design.live(c,scenic(title),m,value,P) end
+            y=O.draw(c,m,y,scoreOnly)
+        end
         if view==2 and not scoreOnly and not hasPanel then
             local hint,objective=advice(m.map)
             if m.alliance or m.horde then row("Alliance / Horde",val(m.alliance).."  /  "..val(m.horde),"blue","Players") end
@@ -838,7 +848,7 @@ function P.saveProfile()
         d.mapStats[scene]=stats
     end
 end
-local pages={"Overview","Battlegrounds","History","Scoreboard",[6]="World PvP",[8]="Gear",[9]="PvP Quests",[11]="Settings"}
+local pages={[0]="Home","Overview","Battlegrounds","History","Scoreboard",[6]="World PvP",[8]="Gear",[9]="PvP Quests",[11]="Settings"}
 local hints={
     "",
     "All time uses lifetime records when available. Rates and personal bests use saved matches.",
@@ -1689,17 +1699,15 @@ local function browse(book)
 end
 
 function G.banner(scene,title,note,reserved)
+    if P.design and P.design.banner then
+        return P.design.banner(c,X,14,W,94,scene or "Dusk",title,note,reserved)
+    end
     c:art(scene or "Dusk",X,14,W,94,"white",-6)
     c:art("Strip",X,14,W,94,"bg",-5,.42)
     c:label(X+18,31,W-36-(reserved or 0),32,title,21,"text","LEFT",true)
     c:label(X+18,65,W-36-(reserved or 0),24,note,13,"sub","LEFT",true)
 end
-local function overview()
-    local s=A.summary(period,profile)
-    local won,lost,winRate,battles,lifetime=battleRecord(s,"All")
-    local function panel(x,y,w,h,color,layer,alpha)
-        c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
-    end
+function G.rankGoal(s)
     local r=profile or P
     local nextRank=r.rank and r.rank+1
     local title,progress="Rank rewards","Rank progress unavailable"
@@ -1718,6 +1726,30 @@ local function overview()
     elseif r.rank==14 then
         title,progress="Rank 14","Highest rank reached"
     end
+    return title,progress,reward,estimate
+end
+function G.mapEntries(s,details)
+    local maps,names={},{}
+    for _,name in ipairs(A.maps(s)) do names[scenic(name)]=name end
+    for i,scene in ipairs(markOrder) do
+        local name=names[scene] or mapNames[scene]
+        local entry={scene=scene,name=name,id=markIDs[scene],summary=s.byMap[name] or A.empty}
+        if P.design then entry.marks=balance(scene) end
+        if details then
+            entry.wins,entry.losses,entry.rate,entry.games,entry.lifetime=battleRecord(entry.summary,scene)
+            entry.faction,entry.tier,entry.rep,entry.detail,entry.amount=profileRep(scene)
+        end
+        maps[i]=entry
+    end
+    return maps
+end
+local function overview(snapshot)
+    local s=A.summary(period,profile)
+    local won,lost,winRate,battles,lifetime=battleRecord(s,"All")
+    local function panel(x,y,w,h,color,layer,alpha)
+        c:art("Strip",x,y,w,h,color,layer,alpha):SetTexCoord(.25,.75,.25,.75)
+    end
+    local title,progress,reward,estimate=G.rankGoal(s)
 
     -- Dusk is 4:1. Keep the duel between the text and the period picker.
     local artWidth=86*4
@@ -1769,13 +1801,10 @@ local function overview()
     summaryStat(4,"Ranks","RP / hour",digits(s.rpHour),"mint",2,"Completed battles with known rank gains.")
     summaryStat(5,"Clock","Battles / hour",s.sec>0 and fmt("%.1f",s.timed*3600/s.sec) or "—","blue",2,"Timed battles per hour of play, excluding queues.")
     header(X,182,W,"Battlegrounds","View all  ›",function() show(2) end)
-    local names={}
-    for _,name in ipairs(A.maps(s)) do names[scenic(name)]=name end
-    for i,scene in ipairs(markOrder) do
-        local map=names[scene] or mapNames[scene]
-        local a=s.byMap[map] or A.empty
-        local wins,_,mapRate,played,fromStats=battleRecord(a,scene)
-        local _,tier,rep,detail,amount=profileRep(scene)
+    for i,entry in ipairs(snapshot and snapshot.maps or G.mapEntries(s,true)) do
+        local scene,map,a=entry.scene,entry.name,entry.summary
+        local wins,mapRate,played,fromStats=entry.wins,entry.rate,entry.games,entry.lifetime
+        local tier,rep,detail,amount=entry.tier,entry.rep,entry.detail,entry.amount
         local x,w=grid(i-1,4)
         panel(x,212,w,202,"card",-6)
         c:art(scene,x,212,w,54,"white",-5):SetTexCoord(.03,.97,.14,.86)
@@ -2268,6 +2297,24 @@ local function settings()
             c:button(X+W-162,y+9,144,31,o[4],action)
         end
     end,nil,622)
+    if group==G.tools and #P.designs>1 then
+        c:label(X,312,W,28,"Interface design",16,"text")
+        c:label(X,342,W,22,"Switch outside combat. All designs share your matches, settings and HUD layout.",13,"sub")
+        for i,choice in ipairs(P.designs) do
+            local x,w=grid(i-1,#P.designs)
+            local active=choice==(P.design or P.designs[1])
+            local colors=choice.palette or {}
+            local accent=colors.mint or "60e8c1"
+            c:art("Strip",x,378,w,90,colors.nav or "101929",-5)
+            c:art("Strip",x,378,w,3,accent,-4)
+            c:icon(choice.icon,x+15,396,22,accent)
+            c:label(x+48,392,w-82,30,choice.title,17,colors.text or "f2f6ff")
+            if active then c:icon("Check",x+w-30,399,16,accent) end
+            c:label(x+16,429,w-32,26,choice.caption,13,colors.sub or "a9bcd4")
+            c:hit(x,378,w,90,function() run("ui "..choice.key) end,
+                active and "Current design" or "Switch to "..choice.title)
+        end
+    end
 end
 -- Field of Honor, quest IDs 96912–96921. Wowhead's Forever PvP overview
 -- lists objectives and rank rewards through week 8. Prefer live counts.
@@ -2428,7 +2475,7 @@ P.nav=nav
 local displayed
 local function source()
     if gear then return A.detailRevision or 0 end
-    if page==1 or page==2 or page==3 then return A.summary(period,profile) end
+    if page<=3 then return A.summary(period,profile) end
     if page==4 then return A.detailRevision or 0 end
     if page==6 then return P.world.revision end
     if page==11 then return P.cfg.hidden end
@@ -2670,7 +2717,7 @@ local function toggleCharacters()
         menu:SetScript("OnHide",function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
     end
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT",10,-selectorY-selectorHeight-6)
+    menu:SetPoint("TOPLEFT",f.selectorX,-f.selectorBottom-6)
     local keys={}
     for key in pairs(P.db.characters) do keys[#keys+1]=key end
     table.sort(keys,function(a,b)
@@ -2768,9 +2815,21 @@ function G.toggleSlots()
     menu:Show()
 end
 G.filterKeys={"classIndex","spec","slot","afford","unlocked"}
+function G.rewards(scope,scene)
+    local state={scope=scope,open="ranks"}
+    if scope=="maps" then state.open,state.scene,state.tier="maps",scene,0
+    elseif scope=="favorites" then state.open=nil end
+    show(8,state)
+end
+
 function G.render(f)
     if gear.detail then
-        c:button(X+W-184,14,184,32,"Back to "..pages[page],function()
+        if P.design then
+            local scene=gear.scene
+            c:button(X,14,162,32,"Map rewards",function() G.rewards("maps",scene) end)
+        end
+        c:button(X+W-184,14,184,32,"Back to "..pages[gear.home and 0 or page],function()
+            if gear.home then return P.openHome() end
             if f.classMenu then f.classMenu:Hide() end
             offset,gear=gear.back,nil
             P.refresh()
@@ -2799,7 +2858,92 @@ function G.render(f)
     browse(book)
 end
 
-local function profileHeader(f)
+function G.profileProgress(ui,x,y,w,r,amount,left)
+    local tip,remaining=rankProgress(ui,x,y,w,r)
+    if remaining and remaining>0 then
+        local rate=A.summary(5,profile).rpHour
+        if rate and rate>0 then
+            local minutes=math.ceil(60*remaining/rate)
+            tip=tip..fmt("|nEstimated battle time   %dh %02dm",math.floor(minutes/60),minutes%60)
+                .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
+        end
+    end
+    if amount then
+        tip=tip.."|n"..(profile and "Last saved weekly RP: " or "Weekly RP: ")..amount.." • "..digits(left).." remaining"
+    end
+    return tip
+end
+
+function P.openHome()
+    show(P.design and 0 or 1)
+end
+
+-- Actions close over the journal's real navigation state. A design only decides
+-- how to present these actions and the selected character's current snapshot.
+local actions={
+    P=P, pages=pages, periods=periods, groups=G.settingsGroups, view=view,
+    record=battleRecord, digits=digits, clock=clock, stamp=stamp,
+    show=show, match=openMatch, run=run, world=P.world.navigate,
+    close=function() P.window:Hide() end,
+    refresh=function() P.refresh() end,
+    setPeriod=function(i)
+        period,offset=i,0
+        if P.window.periodMenu then P.window.periodMenu:Hide() end
+        P.refresh()
+    end,
+    map=function(entry,tab)
+        show(2,{scene=entry.scene,map=entry.name,tab=tab or 1,detail=true,back=0,home=page==0})
+    end,
+    rewards=G.rewards,
+    settings=function(index,section)
+        local group=G.settingsGroups[index]
+        if section and group.sections then group.selected=group.sections[section] end
+        view.settings=group
+        show(11)
+    end,
+    edit=function(i) L.open(i or page==11 and view.settings.panel or 1) end,
+    character=function(ui,x,y,w,h)
+        local f=P.window
+        f.selectorX,f.selectorBottom=math.min(x,dashboardWidth-260),y+h
+        local name=displayName(character(),profileKey or P.key)
+        f.characterButton=ui:hit(x,y,w,h,toggleCharacters,name.."|nSelect character"..(profile and "|nLive tracking stays on "..P.d.displayName or ""))
+        return f.characterButton
+    end,
+    portrait=function(ui,x,y,size) portrait(ui,x,y,character(),size) end,
+    rankBar=function(ui,x,y,w)
+        local r=profile or P
+        local tip=G.profileProgress(ui,x,y,w,r,weekly(r))
+        P.window.rankInfo=ui:hit(x,y,w,16,nil,tip)
+        return P.window.rankInfo
+    end,
+    quests=function(ui,x,w)
+        P.window.questInfo=G.questHeader(ui,x,w)
+        return P.window.questInfo
+    end,
+}
+function G.designView()
+    local d,r=character(),profile or P
+    local s=A.summary(period,profile)
+    local title,progress,reward,estimate=G.rankGoal(s)
+    local amount,left=weekly(r)
+    local maps=G.mapEntries(s,not gear and page<=1)
+    return setmetatable({
+        d=d,r=r,s=s,profile=profile,period=period,page=page,gear=gear,maps=maps,
+        name=displayName(d,profileKey or P.key),classColor=classColors[classIndex[d.classToken]] or "text",
+        section=G.settingsSection(view.settings),weekly=amount,left=left,
+        goal={title=title,progress=progress,reward=reward,estimate=estimate}
+    },{__index=actions})
+end
+
+local function profileHeader(f,snapshot)
+    if P.design then
+        f.profileUI:begin()
+        P.design.header(f.profileUI,snapshot or G.designView())
+        f.profileUI:finish()
+        f.headerAt=time()
+        return
+    end
+    f.selectorX,f.selectorBottom=10,selectorY+selectorHeight
     local ui,d,r=f.profileUI,character(),profile or P
     local name=displayName(d,profileKey or P.key)
     ui:begin()
@@ -2833,18 +2977,7 @@ local function profileHeader(f)
         local week=ui:label(sidebarWidth+102,11,146,24,"Weekly RP "..amount,11,"mint","RIGHT")
         UI.fitHudText(week,11,"Week "..amount)
     end
-    local tip,remaining=rankProgress(ui,sidebarWidth+24,39,224,r)
-    if remaining and remaining>0 then
-        local rate=A.summary(5,profile).rpHour
-        if rate and rate>0 then
-            local minutes=math.ceil(60*remaining/rate)
-            tip=tip..fmt("|nEstimated battle time   %dh %02dm",math.floor(minutes/60),minutes%60)
-                .."|nBased on "..digits(rate).." rank points/hour across recorded battles. Excludes queues."
-        end
-    end
-    if amount then
-        tip=tip.."|n"..(profile and "Last saved weekly RP: " or "Weekly RP: ")..amount.." • "..digits(left).." remaining"
-    end
+    local tip=G.profileProgress(ui,sidebarWidth+24,39,224,r,amount,left)
     f.rankInfo=ui:hit(sidebarWidth+21,4,230,62,nil,tip)
     for i,v in ipairs({{"Honor","Honor",d.honor,statColors.honorGained},{"Ranks","Rank points",d.rp,"mint"}}) do
         local x=sidebarWidth+282+(i-1)*101
@@ -2864,20 +2997,7 @@ local function profileHeader(f)
     f.headerAt=time()
 end
 
-function P.refresh()
-    -- Dashboard hit regions are pooled and may now belong to another player.
-    P.world.dropdown:Hide()
-    if page~=6 or gear then P.world.filter=nil end
-    if page~=6 or gear or view.world~=2 then P.world.search:Hide() end
-    if P.window.pingSlider then P.window.pingSlider:Hide() end
-    displayed=source()
-    P.last=time()
-    P.metrics.pages=P.metrics.pages+1
-    local f=P.window
-    capacity=nil
-    profileHeader(f)
-    c:begin()
-    f.sourceRail:Hide()
+function G.navigation()
     c:art("Strip",sidebarWidth-1,0,1,642,"track")
     local function heading(y,title)
         c:label(22,y-26,84,20,title,11,"dim")
@@ -2926,9 +3046,29 @@ function P.refresh()
         end
     end
     c:button(14,594,navWidth-8,38,"Edit HUD",function() L.open(page==11 and view.settings.panel or 1) end,true).tip="Edit HUD"
+end
+
+function P.refresh()
+    -- Dashboard hit regions are pooled and may now belong to another player.
+    P.world.dropdown:Hide()
+    if page~=6 or gear then P.world.filter=nil end
+    if page~=6 or gear or view.world~=2 then P.world.search:Hide() end
+    if P.window.pingSlider then P.window.pingSlider:Hide() end
+    displayed=source()
+    P.last=time()
+    P.metrics.pages=P.metrics.pages+1
+    local f=P.window
+    capacity=nil
+    local snapshot=P.design and G.designView()
+    profileHeader(f,snapshot)
+    c:begin()
+    f.sourceRail:Hide()
+    if P.design then P.design.nav(c,snapshot) else G.navigation() end
 
     X,W=sidebarWidth+248,720
-    if not gear and page==1 then
+    if page==0 then
+        P.design.home(c,snapshot)
+    elseif not gear and page==1 then
         X,W=sidebarWidth+24,944
         local x=X+W-161
         G.dropdownPanel(c,x,39,145,32,"raised")
@@ -2940,13 +3080,8 @@ function P.refresh()
     else
         G.sidebar(f)
     end
-    if gear then
-        G.render(f)
-        if not capacity and f.rowSlider then f.rowSlider:Hide() end
-        c:finish()
-        return
-    end
-    renderers[page]()
+    if gear then G.render(f)
+    elseif page~=0 then renderers[page](snapshot) end
     if not capacity and f.rowSlider then f.rowSlider:Hide() end
     c:finish()
 end
@@ -2965,7 +3100,7 @@ function P.render()
     if afterTracker then L.place(P.announcementPanel,2,P.cfg) end
     refreshTeams()
     if not P.window:IsShown() then return end
-    local periodic=gear or page==1 or page==8 or page==9
+    local periodic=gear or page<=1 or page==8 or page==9
     if displayed~=source() or periodic and time()-P.last>=4 then P.refresh()
     elseif time()-(P.window.headerAt or 0)>=4 then profileHeader(P.window) end
 end
@@ -3040,13 +3175,16 @@ local function minimapButton()
     end
     b:SetScript("OnClick",function(_,key)
         GameTooltip:Hide()
-        if key=="RightButton" then toggleUI() else toggle() end
+        if key=="RightButton" then toggleUI()
+        elseif #P.designs>1 and read(IsShiftKeyDown) then run("ui")
+        else toggle() end
     end)
     b:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_CURSOR")
         GameTooltip:SetText("Forever PvP")
         GameTooltip:AddLine("Left-click for journal",1,1,1)
         GameTooltip:AddLine(P.uiHidden and "Right-click to show Forever PvP" or "Right-click to hide Forever PvP",1,1,1)
+        if #P.designs>1 then GameTooltip:AddLine("Shift-click to choose a design",1,1,1) end
         GameTooltip:AddLine("Drag to reposition")
         GameTooltip:Show()
     end)
@@ -3065,7 +3203,13 @@ local function minimapButton()
     end)
     b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
 end
+function P.openBattleSettings()
+    actions.settings(1)
+end
+
 function P.setup()
+    P.initDesign()
+    if P.design then page=0 end
     P.itemIndicators.setup(markIDs,markOrder)
     local h=fixedPanel("ForeverPvPHUD",O.hudWidth,140)
     P.hud=h
@@ -3078,7 +3222,7 @@ function P.setup()
     calls:Hide()
     P.place()
     h:SetScript("OnMouseUp",function(_,b)
-        if b=="RightButton" then view.settings=G.settingsGroups[1]; show(11) end
+        if b=="RightButton" then P.openBattleSettings() end
     end)
     local f=panel("ForeverPvPWindow",dashboardWidth,642+profileHeight)
     P.window=f
@@ -3105,9 +3249,9 @@ function P.setup()
     f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:Hide()
     local width,height=UIParent:GetWidth(),UIParent:GetHeight()
     if width and height then f:SetScale(math.min(1,(width-20)/dashboardWidth,(height-20)/(642+profileHeight))) end
-    box(f,0,0,sidebarWidth,642+profileHeight,.063,.098,.161,1)
+    box(f,0,0,sidebarWidth,642+profileHeight,"nav")
     f.rowSlider=false
-    f.sourceRail=box(body,sidebarWidth,0,232,642,.063,.098,.161,1)
+    f.sourceRail=box(body,sidebarWidth,0,232,642,"nav")
     f.sourceRail:Hide()
     table.insert(UISpecialFrames,"ForeverPvPWindow")
     -- Escape can restore the dashboard when it closes the editor.
@@ -3197,10 +3341,19 @@ SlashCmdList.FOREVERPVPCONTROL=function(input)
         if not text or not O.report(m,text,nil,nil,"test") then
             print("Forever PvP • No test alert is available for this map.")
         end
+    elseif cmd=="ui" then
+        local key=input:match("^ui%s+(%S+)")
+        if not key then
+            if #P.designs==1 then print("Forever PvP • Enable Atlas, Guide or Nova in the AddOns list."); return end
+            view.settings=G.tools
+            show(11)
+        elseif P.selectDesign(key) then
+            P.openHome()
+        end
     elseif cmd=="debug" then view.settings=G.tools; show(11)
     elseif cmd=="settings" then show(11)
     elseif cmd=="export" then export()
     elseif cmd=="gear" then show(8)
-    else print("/fpvp  •  hud, settings, debug, testalert, threats, edit, live, session, gear, export") end
+    else print("/fpvp  •  hud, settings, ui, debug, testalert, threats, edit, live, session, gear, export") end
     P.render()
 end

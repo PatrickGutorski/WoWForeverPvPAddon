@@ -125,6 +125,8 @@ do
     end
 end
 UnitNameUnmodified=const("Player Example")
+-- Reuse the client mocks and text bounds checks before PLAYER_LOGIN.
+if ...=="design-tests" then return P end
 do
     local active={matches={},favorites={},log={{kind="Honor"}}}
     local match={map="Arathi Basin",events={{text="Flag returned"}}}

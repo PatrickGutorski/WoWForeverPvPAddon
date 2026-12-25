@@ -20,6 +20,15 @@ Forever PvP targets World of Warcraft Forever 1.60.1.
 
 Copy the entire addon folder, including all media files. Development files such as `design`, `previews`, and `test.lua` are not required. No other addon is required.
 
+## Optional interface designs
+
+1. Download **main** from the [project](https://github.com/PatrickGutorski/WoWForeverPvPAddon) using **Code → Download ZIP**. The release archive contains the previous standalone addon.
+2. Copy `ForeverPvP` and any of `ForeverPvP_Atlas`, `ForeverPvP_Guide` and `ForeverPvP_Nova` from that same download directly into `Interface/AddOns`. They belong side by side. Keep the entire Atlas folder, including `Chart.tga`.
+3. Restart the client. At character selection, enable **Forever PvP** and the designs you want to test. You can enable all three together.
+4. Type `/fpvp ui` or Shift-click the minimap helmet and choose a design outside combat. Changes apply immediately. Finish any open HUD edits first.
+
+The addon remembers your choice. Without an available saved choice, one enabled design opens automatically. With several enabled it starts on Original until you choose. To return to the original interface, type `/fpvp ui original` or disable the three optional addons. Keep **Forever PvP** enabled for all designs.
+
 ## Updating and saved data
 
 Close the client and replace the installed `ForeverPvP` folder with the downloaded version. Leave your client's `WTF` folder intact: it holds saved settings and records. Existing saved records remain compatible with the current version.

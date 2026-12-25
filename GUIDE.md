@@ -18,6 +18,17 @@ To update, close the client and replace the installed `ForeverPvP` folder with t
 
 This addon targets **World of Warcraft Forever 1.60.1**. See [INSTALL.md](INSTALL.md) for troubleshooting and [CHANGELOG.md](CHANGELOG.md) for changes.
 
+## Interface designs
+
+With the [optional designs installed](INSTALL.md#optional-interface-designs), Shift-click the minimap helmet or type `/fpvp ui` to switch outside combat. All use the same live tracker, session, match history, calculations, settings and HUD layout. Changes to filters and panel positions carry over. The detailed reports, gear catalog, quests, world encounters, settings and HUD editor are available in every design.
+
+| Command | What to try |
+|---|---|
+| `/fpvp ui atlas` | Select a map pin, switch its labels between reputation, marks and win rate, then open the destination’s rewards. Right-click a pin for match history. **Open atlas** on the expanded HUD selects the current battlefield. |
+| `/fpvp ui guide` | Choose honor or rank points and compare the sample sizes with and without queue time. Right-click a map for history or a panel name to edit its layout. The expanded HUD shows a map tip. |
+| `/fpvp ui nova` | Choose a saved battle or a personal best to preview its stats. Right-click to jump to the scoreboard. During a match, click the HUD helmet for the reel. The expanded HUD shows killing blows, honorable kills and deaths. |
+| `/fpvp ui original` | Return to the original overview. |
+
 ## First battle
 
 Use the character selector under the Forever PvP logo to browse profiles by faction. The header shows the selected character’s rank progress, honor, rank points, PvP quest progress and marks for all four battlegrounds. Hover over the rank bar for points remaining and estimated battle time based on all recorded matches with known rank gains. The estimate excludes queue time and requires a positive rate. Offline profiles show the last saved session and logout snapshot. Log in and out once on each character to populate missing race, faction, reputation, marks and lifetime statistics. Exports and live tracking always use the logged-in character.
@@ -172,6 +183,7 @@ The design draws on [Capping](https://www.curseforge.com/wow/addons/capping-bg-t
 | /fpvp gear | Open the gear catalog |
 | /fpvp export | Select match CSV for copying |
 | /fpvp threats | Show nameplate and row counts, then a breakdown of skipped units. No ID includes players shown as temporary rows. |
+| /fpvp ui | Choose an enabled interface design |
 | /fpvp debug | Open Settings → Tools for diagnostics |
 
 In **Battlegrounds → Match history**, choose All battlegrounds or a map, then click a match to see its roster. Open the time range dropdown and select Session, Today, 7 days, 30 days or All time. The checkmark shows the active period. Today uses the client clock. Session resets on login or UI reload and includes idle time. Queue duration is associated only when the invitation and map names match.
