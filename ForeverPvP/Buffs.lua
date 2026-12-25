@@ -92,10 +92,74 @@ local function report()
     if #missing>0 then return "Missing buffs (players): "..table.concat(missing,", ") end
 end
 
+-- Use the same GUID ordering on every client, independent of raid order
+-- and realm names. Never persist other players' bids in match history.
+local prefix="FPvPBuff1"
+local registered,match,peers,round
+local function success(result,kind)
+    local codes=Enum and Enum[kind]
+    return result==true or result==(codes and codes.Success or 0)
+end
+
+local function remaining(m)
+    if m and m.waiting and m.startsAt and not m.estimatedStart and not m.engaged
+        and not m.ended and not m.buffChecked then return m.startsAt-time() end
+end
+
+function P.buffMessage(m,tag,message,channel)
+    if tag~=prefix or channel~="INSTANCE_CHAT" or type(message)~="string" then return end
+    local left=remaining(m)
+    if not left or left>24 or left<10 or m~=match then return end
+    local action,id=message:match("^([+-])([%w%-]+)$")
+    if id and id~=P.guid then peers[id]=action=="+" or nil end
+end
+
+local function announce(action)
+    local result=read(C_ChatInfo and C_ChatInfo.SendAddonMessage or SendAddonMessage,
+        prefix,action..P.guid,"INSTANCE_CHAT")
+    return success(result,"SendAddonMessageResult")
+end
+
+local function anotherSenderHasPriority()
+    local raid=read(IsInRaid)
+    local count=read(raid and GetNumGroupMembers or GetNumSubgroupMembers) or 0
+    for i=1,math.min(count,raid and 40 or 4) do
+        local unit=(raid and "raid" or "party")..i
+        local id=read(UnitGUID,unit)
+        if id and peers[id] and id<P.guid and read(UnitIsConnected,unit) then return true end
+    end
+    return false
+end
+
 function P.checkBuffs(m)
-    if not P.cfg.buffReminder or m.buffChecked or not m.waiting or m.estimatedStart
-        or not m.startsAt or m.startsAt-time()~=10 or m.engaged or m.ended then return end
+    local left=remaining(m)
+    if not left or left<10 or not P.guid then return end
+    if left>24 then match=nil; return end
+    if match~=m then match,peers,round=m,{},nil end
+    if not P.cfg.buffReminder then
+        if round then announce("-"); round=nil end
+        return
+    end
+    if not registered then
+        local result=read(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix,prefix)
+        registered=success(result,"RegisterAddonMessagePrefixResult")
+        if not registered then return end
+    end
+    -- Repeat the bid for late arrivals. Close entry before the second
+    -- broadcast so every candidate has time to hear the other candidates.
+    if left>20 then return end
+    if left>=15 and not round then
+        if announce("+") then round=1 end
+    elseif left>=12 and left<15 and round==1 then
+        if announce("+") then round=2 end
+    elseif left>=11 and left<=12 and round==2 then
+        -- A final notice from the likely sender covers missed earlier bids.
+        round=3
+        if not anotherSenderHasPriority() then announce("+") end
+    end
+    if left~=10 then return end
     m.buffChecked=true
+    if not round or round<2 or anotherSenderHasPriority() then return end
     local text=report()
     if text then read(C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage,text,"INSTANCE_CHAT") end
 end

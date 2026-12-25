@@ -2118,7 +2118,15 @@ do
     local buffs={raid1={"Prayer of Fortitude","Blessing of Kings"},raid2={"Power Word: Fortitude","Greater Blessing of Might"},
         raid3={"Blessing of Wisdom"}}
     local calls,scans={},0
-    C_ChatInfo={SendChatMessage=function(text,channel)
+    local network={}
+    C_ChatInfo={RegisterAddonMessagePrefix=function(prefix)
+        assert(prefix=="FPvPBuff1")
+        return 0
+    end,SendAddonMessage=function(prefix,text,channel)
+        assert(prefix=="FPvPBuff1" and channel=="INSTANCE_CHAT")
+        network[#network+1]=text
+        return true
+    end,SendChatMessage=function(text,channel)
         assert(channel=="INSTANCE_CHAT")
         calls[#calls+1]=text
     end}
@@ -2139,7 +2147,10 @@ do
     event("START_TIMER",0,29)
     event("START_TIMER",0,30)
     C_Timer.After=after
-    now=now+19; timers[19](); P.tick()
+    now=now+10; P.tick()
+    now=now+6; P.tick()
+    assert(#network==2)
+    now=now+3; timers[19](); P.tick()
     assert(scans==0)
     now=now+1; timers[20]()
     assert(#calls==1)
@@ -2149,7 +2160,12 @@ do
     local function check(expected,options)
         local m=options or {}
         m.waiting=true
-        m.startsAt=m.startsAt or now+10
+        if not m.startsAt then
+            for _,seconds in ipairs({20,14,10}) do
+                m.startsAt=now+seconds
+                if seconds>10 then P.checkBuffs(m) end
+            end
+        end
         local before=#calls
         P.checkBuffs(m)
         P.checkBuffs(m)
@@ -2163,6 +2179,53 @@ do
     check(nil)
     P.cfg.buffReminder=true
     assert(#calls==1)
+    -- Simulate separate addon copies with independent election state.
+    local oldGUID=UnitGUID
+    UnitGUID=function(u) return ({raid1="Player-3",raid2="Player-1",raid3="Player-2"})[u] end
+    local function election(disable,disconnect,fail,drop)
+        local clients={}
+        for i=1,3 do
+            local client={guid="Player-"..i,cfg={buffReminder=true},read=P.read}
+            assert(loadfile("ForeverPvP/Buffs.lua"))("ForeverPvP",client)
+            client.m={waiting=true}
+            clients[i]=client
+        end
+        local before=#calls
+        local send=C_ChatInfo.SendAddonMessage
+        if fail then C_ChatInfo.SendAddonMessage=function() return false end end
+        for _,seconds in ipairs({30,20,14,12,10}) do
+            network={}
+            if seconds==12 and disable then clients[1].cfg.buffReminder=false end
+            if seconds==12 and disconnect then
+                UnitIsConnected=function(u) return u~="raid2" end
+                clients[1].m.ended=true
+            end
+            for i=3,1,-1 do
+                local client=clients[i]
+                client.m.startsAt=now+seconds
+                local n=#calls
+                client.checkBuffs(client.m)
+                if #calls>n then assert(seconds==10 and i==((disable or disconnect) and 2 or 1)) end
+            end
+            for _,msg in ipairs(network) do
+                for _,client in ipairs(clients) do
+                    if not (drop and seconds>12 and client==clients[2]) then
+                        client.buffMessage(client.m,"FPvPBuff1",msg,"INSTANCE_CHAT")
+                    end
+                end
+            end
+        end
+        assert(#calls==before+(fail and 0 or 1))
+        C_ChatInfo.SendAddonMessage=send
+        UnitIsConnected=function(u) return u~="raid5" end
+    end
+    election()
+    election(true)
+    election(false,true)
+    election(false,false,true)
+    election(false,false,false,true)
+    UnitGUID=oldGUID
+    check(nil,{startsAt=now+10})
     roster.raid5,roster.raid6="MAGE","DRUID"
     buffs.raid3[2]="Power Word: Fortitude"
     check(nil)

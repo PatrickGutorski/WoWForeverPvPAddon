@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Optionally announce missing group buffs once in instance chat 10 seconds before a battleground starts. Enable it under Battle Alerts → Panel. Blessing checks scale with available Paladins, up to two distinct blessings.
+- Optionally announce missing group buffs once in instance chat 10 seconds before a battleground starts. Players with reminders enabled coordinate to choose one sender per team. Enable it under Battle Alerts → Panel. Blessing checks scale with available Paladins, up to two distinct blessings.
 - Filled flags show captures on the Warsong Gulch scoreboard and friendly flag possession in Warsong Gulch and Darkspear Islands objectives.
 - Added stat icons to Personal bests, Overview battleground cards and Recent battles.
 - In Warsong Gulch, only the captured flag gets a respawn timer. Picking up the other flag leaves that countdown running.

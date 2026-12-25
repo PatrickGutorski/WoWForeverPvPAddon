@@ -86,6 +86,8 @@ Threat Tracker stays visible in enabled areas and shows a header count only when
 
 Enable **Settings → Battle Alerts → Panel → Announce missing buffs** to post one summary in instance chat at 10 seconds on a confirmed battleground countdown. The switch defaults to off and works independently of panel visibility. Counts show how many players need each buff. A complete group, an estimated countdown or a late join produces no message.
 
+Players with this version and reminders enabled use private addon messages to choose one sender per team. Enable the setting before the countdown reaches 15 seconds to participate. Clients that cannot coordinate skip the reminder. Older versions can still post independently.
+
 The check covers visible, connected, living players with readable buffs. It checks Fortitude when a priest is present, Mark of the Wild with a druid, and Arcane Intellect with a mage (excluding warriors and rogues). One Paladin means one blessing per player. With two or more Paladins, each player needs any two different blessings. Normal and greater versions count as the same blessing.
 
 ### Edit HUD
