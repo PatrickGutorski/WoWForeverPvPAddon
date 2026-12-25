@@ -1,4 +1,4 @@
--- luajit test-designs.lua [Atlas|Guide|Nova]
+-- luajit test-designs.lua [Atlas|Guide|Nova|Signal]
 local P=assert(loadfile("test.lua"))("design-tests")
 -- Verify actual media references even when a design bypasses the common art helper.
 local checked={}
@@ -17,7 +17,7 @@ function P.UI:finish()
 end
 local cmd=SlashCmdList.FOREVERPVPCONTROL
 local specific=...
-local names=specific and {specific} or {"Nova","Guide","Atlas"}
+local names=specific and {specific} or {"Nova","Signal","Guide","Atlas"}
 local model,hud,editor,teams,anchors
 for _,title in ipairs(names) do
     local name="ForeverPvP_"..title
@@ -85,10 +85,15 @@ local function explore()
     for _,page in ipairs({"maps","history","gear","quests","world","settings","designs"}) do
         model.go(page)
         assert(model.page==page)
+        if page=="designs" then
+            assert(#model.designs==#names+1)
+            P.interface.scroll(-1)
+            P.interface.scroll(1)
+        end
     end
     home()
 end
--- Exercise the visible controls as a player would, starting with the three
+-- Exercise the visible controls as a player would, starting with the four
 -- different paths for inspecting the latest match.
 local function click(x,y,button)
     local hits=P.window.ui.pools.hits
@@ -123,6 +128,14 @@ local function inspectMatch(title)
         click(380,68) -- History
         click(240,245) -- first scoreboard
         assert(model.m==character.matches[23])
+    elseif title=="Signal" then
+        click(1124,336) -- newest chart point
+        assert(model.page=="match" and model.m==character.matches[23])
+        model.back()
+        click(168,210) -- log
+        click(362,270) -- second entry
+        click(790,651)
+        assert(model.m==character.matches[22])
     else
         click(637,97) -- Match reel
         click(460,245) -- middle poster
@@ -133,10 +146,65 @@ local function inspectMatch(title)
     assert(model.page=="history")
     home()
 end
+local function checkSignal()
+    local live=model.s
+    local points=model.series(live,true)
+    assert(#points==20 and points[1].match==character.matches[4] and points[20].match==character.matches[23])
+    assert(points[20].winPct==80 and model.series(live,true)==points)
+    -- Newest first in storage, oldest first on the chart. Missing data stays distinct from a measured zero.
+    local sample={n=6,matches={
+        {result="Win",duration=600,joinedLate=true,at=800,ended=1100,wait=60,honorGained=100,rp=0},
+        {result="Loss",duration=600,honorGained=0,rp=30},
+        {result="Partial",duration=600,wait=30,matchHonor=100,rp=10},
+        {result="Win",duration=0,wait=80,honorGained=60,rp=45},
+        {result="Loss",duration=600,joinedLate=true,wait=120,honorGained=10,rp=12},
+        {result="Win",duration=600,wait=0},
+    }}
+    local queue,play=model.series(sample,true),model.series(sample,false)
+    assert(queue[6].hour==1000 and play[6].hour==1200 and queue[6].rpHour==0 and queue[6].winPct==50)
+    assert(play[5].hour==0 and play[5].rpHour==180 and not queue[5].hour and not queue[5].wait and not queue[5].rpHour)
+    assert(play[4].hour==600 and not play[4].rpHour and not queue[4].hour and not queue[4].rpHour)
+    assert(not play[3].hour and not play[2].hour and not play[1].hour and not play[1].wait)
+    assert(play[1].winPct==100 and not sample.matches[1].hour)
+    local queued=model.queued
+    click(1046,241)
+    assert(model.queued~=queued)
+    click(1046,241)
+    assert(model.queued==queued)
+    for _,x in ipairs({554,753,1004,382}) do
+        click(x,156)
+        click(1124,336)
+        assert(model.page=="match" and model.m==character.matches[23])
+        model.back()
+    end
+    click(844,20)
+    assert(model.page=="find" and P.world.search:IsShown())
+    P.world.search:SetText("Arathi")
+    P.interface.searchChanged()
+    click(453,176)
+    assert(model.page=="maps" and model.focus.name=="Arathi Basin" and not P.world.search:IsShown())
+    click(360,650)
+    assert(model.page=="records" and model.focus.name=="Arathi Basin")
+    click(389,173)
+    assert(model.page=="match" and model.m==character.matches[22])
+    model.back()
+    click(151,251)
+    assert(model.page=="records" and not model.focus)
+    for _,saved in ipairs({true,false}) do
+        click(1030,21)
+        assert(model.page=="characters")
+        for i,p in ipairs(model.characters) do
+            if not p.selected then click(524,145+56*(i-1)); break end
+        end
+        assert(model.page=="home" and model.offline==saved and P.d==character)
+    end
+    assert(model.s==live)
+end
 local function checkDesign(title)
     cmd("ui "..title)
     assert(P.design.title==title and P.cfg.design==title:lower() and model.page=="home")
     inspectMatch(title)
+    if title=="Signal" then checkSignal() end
     local s=model.s
     assert(s==P.analytics.summary(5) and #model.maps==4)
     for _,m in ipairs(model.maps) do
@@ -164,7 +232,8 @@ local function checkDesign(title)
     end
     model.rewards("ranks")
     local item=model.items[1]
-    if title=="Guide" then click(962,283)
+    if title=="Signal" then click(1125,330)
+    elseif title=="Guide" then click(962,283)
     elseif title=="Atlas" then click(916,202)
     else click(335,245,"RightButton") end
     assert(model.items[1].saved)
@@ -297,7 +366,7 @@ cmd("ui original")
 fixture()
 for _,name in ipairs(names) do checkDesign(name) end
 if not specific then
-    for _,name in ipairs({"atlas","nova","guide","atlas"}) do
+    for _,name in ipairs({"atlas","signal","nova","guide","atlas"}) do
         cmd("ui "..name)
         assert(P.design.key==name and model.page=="home")
     end

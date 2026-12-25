@@ -16,15 +16,16 @@ PvP companion for **World of Warcraft Forever 1.60.1**.
 
 Updating? Replace the addon folder and keep your **WTF** folder to preserve saved data.
 
-## Try three interface designs
+## Try four interface designs
 
-[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All three use the same match history, calculations, settings and live event handlers.
+[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All four use the same match history, calculations, settings and live event handlers.
 
 | Design | How to explore | Previews |
 |---|---|---|
 | **Atlas** | Open a two-page journal, follow map seals to a battlefield and preview battle reports on the facing page. | [Journal](previews/Design-Atlas.png) · [Battle index](previews/Design-Atlas-history.png) · [Field map HUD](previews/Design-Atlas-HUD.png) |
 | **Guide** | Pick a rank, quest or queue objective. Compare hourly rates, inspect a scoreboard and adjust your panels. | [Overview](previews/Design-Guide.png) · [History](previews/Design-Guide-history.png) · [Tactical HUD](previews/Design-Guide-HUD.png) |
 | **Nova** | Navigate a star dial and pick a battle from a filmstrip. Track time and combat stats in the central instrument. | [Dial](previews/Design-Nova.png) · [Match reel](previews/Design-Nova-history.png) · [Combat HUD](previews/Design-Nova-HUD.png) |
+| **Signal** | Select a KPI, open a match from the trend chart, or browse the split match log. The workspace takes inspiration from [Macro](https://macro.com/). | [Dashboard](previews/Design-Signal.png) · [Match log](previews/Design-Signal-history.png) · [Battle HUD](previews/Design-Signal-HUD.png) |
 
 These previews use sample data rendered by the addon with approximate fonts and icons.
 

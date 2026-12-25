@@ -87,12 +87,35 @@ local function finish(s)
     local f=s.farm
     f.hour=f.honorSec>0 and math.floor(3600*f.honor/f.honorSec) or nil
     f.rpHour=f.rpSec>0 and math.floor(3600*f.rp/f.rpSec) or nil
-    s.rate=s.w+s.l>0 and string.format("%.0f%%",100*s.w/(s.w+s.l)) or "—"
+    s.winPct=s.w+s.l>0 and 100*s.w/(s.w+s.l) or nil
+    s.rate=s.winPct and string.format("%.0f%%",s.winPct) or "—"
     s.rpHour=s.rpSec>0 and math.floor(3600*s.rp/s.rpSec) or nil
     s.hour=s.sec>0 and math.floor(3600*s.h/s.sec) or nil
     return s
 end
 A.empty=finish(totals())
+
+-- Build the displayed history only on request. Rates use the same eligibility
+-- and time denominators as the summary, including late arrivals and unknown waits.
+-- Each win percentage covers up to five recent matches ending at that point.
+function A.series(s,includeQueue)
+    local key=includeQueue and "queueSeries" or "playSeries"
+    if s[key] then return s[key] end
+    local points={}
+    for i=math.min(s.n,20),1,-1 do
+        local m=s.matches[i]
+        local sample=totals()
+        add(sample,m)
+        finish(sample)
+        local pace=includeQueue and sample.farm or sample
+        local rolling=totals()
+        for j=i,math.min(i+4,s.n) do add(rolling,s.matches[j]) end
+        points[#points+1]={match=m,hour=pace.hour,rpHour=pace.rpHour,
+            winPct=finish(rolling).winPct,wait=sample.q>0 and sample.wait or nil}
+    end
+    s[key]=points
+    return points
+end
 local alt,altSummaries
 function A.summary(period,profile)
     local cache=summaries

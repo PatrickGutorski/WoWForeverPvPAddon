@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Forever PvP - Signal
+## Notes: A PvP analytics workspace with interactive trends, match drilldowns and live indicators.
+## Dependencies: ForeverPvP
+Signal.lua
+Panels.lua

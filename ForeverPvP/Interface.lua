@@ -71,7 +71,7 @@ function I.searchChanged()
     redraw()
 end
 local searchVisible
-local function search(x,y,w,h)
+local function search(x,y,w,h,hint)
     local box=W.search
     searchVisible=true
     box:ClearAllPoints()
@@ -87,7 +87,7 @@ local function search(x,y,w,h)
             if P.design and box:GetText()=="" then prompt:Show() end
         end)
     end
-    W.prompt:SetText(screen.page=="gear" and "Search by item or ID" or "Search by player")
+    W.prompt:SetText(hint or screen.page=="gear" and "Search by item or ID" or "Search by player")
     if box:GetText()=="" and not box:HasFocus() then W.prompt:Show() else W.prompt:Hide() end
     box:Show()
 end
@@ -121,6 +121,7 @@ local function maps(v)
         ..s.timed.." battles with timed honor • "..s.rpN.." with timed RP|n"
         ..v.digits(s.repGained).." reputation earned"
 
+    v.series=A.series
     v.queued=P.cfg.farmQueue~=false
     v.toggleQueue=function() P.cfg.farmQueue=not v.queued; P.refresh() end
     local function best(key)
@@ -137,6 +138,7 @@ local function maps(v)
         map.bests=records(v,a)
         map.objectives=objectiveText(a.objectives)
     end
+    v.records=function(entry) go("records",{scene=entry and entry.scene}) end
     v.map=function(entry) go("maps",{scene=entry and entry.scene}) end
     v.history=function(entry)
         local prev=stack[#stack]
@@ -488,14 +490,17 @@ end
 function I.characterChanged()
     local current=screen.page
     I.reset()
-    route(current=="match" and "history" or current)
+    route(current=="match" and "history" or current=="characters" and "home" or current)
     P.refresh()
 end
 function I.draw(f,v)
     local D=P.design
     wheel,searchVisible=nil,false
     v.page,v.query=screen.page,screen.query or ""
-    v.go=function(page) go(page) end
+    v.go=function(page)
+        go(page)
+        if page=="find" and W.search:IsShown() then W.search:SetFocus() end
+    end
     v.close=function() f:Hide() end
     v.back,v.refresh,v.slice,v.search=back,P.refresh,slice,search
     v.wheel=function(fn) wheel=fn end
