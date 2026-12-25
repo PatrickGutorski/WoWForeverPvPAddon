@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In Warsong Gulch, only the captured flag gets a respawn timer. Picking up the other flag leaves that countdown running.
+
 ## 0.3.118
 
 - Find the best battleground for honor or rank points per hour, with or without queue time. Compare sample sizes, track weekly rank progress and review personal objectives and the match timeline.

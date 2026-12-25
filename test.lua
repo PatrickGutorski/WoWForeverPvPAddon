@@ -2601,16 +2601,22 @@ do
     for i=1,2 do send(game,"ALLIANCE","Scout captured the Horde flag!") end
     O.update(game)
     assert(game.bars=="1 / 0")
+    assert(game.nodes[1].state=="Home" and not game.nodes[1].ends)
+    assert(game.nodes[2].state=="Resetting" and game.nodes[2].ends==time()+14)
     send(game,"NEUTRAL","The flags are now placed at their bases.")
     send(game,"HORDE","Scout captured the Alliance flag!")
     assert(game.bars=="1 / 1")
+    assert(game.nodes[1].state=="Resetting" and game.nodes[1].ends==time()+14)
+    assert(game.nodes[2].state=="Home" and not game.nodes[2].ends)
     local late={map=wg.map,joinedLate=true}
     send(late,"HORDE","Scout captured the Alliance flag!")
     O.update(late)
     assert(not late.bars)
     send(late,"ALLIANCE","Scout picked up the Horde flag!")
-    assert(late.nodes[1].state=="Home" and late.nodes[2].state=="Carried")
-    assert(not late.nodes[1].ends and not late.nodes[2].ends)
+    assert(late.nodes[1].state=="Resetting" and late.nodes[1].ends==time()+14)
+    assert(late.nodes[2].state=="Carried" and not late.nodes[2].ends)
+    send(late,"NEUTRAL","The Alliance flag has respawned!")
+    assert(late.nodes[1].state=="Home" and not late.nodes[1].ends and late.nodes[2].state=="Carried")
     local center={map="Darkspear Islands",opening=true}
     local saved=now
     send(center,"HORDE","Scout captured the flag!")
@@ -4025,7 +4031,8 @@ do
     assert(share("Click to announce timer in instance chat"):find("Horde flag dropped"))
     send(game,"ALLIANCE","Scout captured the Horde flag!")
     P.render()
-    assert(shown("Respawn 10–14s") and game.nodes[1].ends==game.nodes[2].ends)
+    assert(shown("Respawn 10–14s") and not game.nodes[1].ends and game.nodes[2].ends==time()+14)
+    assert(share("Click to announce estimated flag respawn in instance chat")=="Horde flag - Respawn 10–14s (estimated)")
     local saved=now
     now=now+11
     send(game,"ALLIANCE","Scout captured the Horde flag!")

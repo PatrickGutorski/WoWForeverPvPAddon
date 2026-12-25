@@ -161,12 +161,9 @@ local function flag(m,scene,s,side)
                 m.flagCaptures[scorer]=math.min(3,(m.flagCaptures[scorer] or 0)+1)
                 flagTotals(m)
             end
-            local duration=respawnWindows[scene][2]
-            set(node,"Resetting",nil,duration)
-            if scene=="Pines" then set(m.nodes[3-i],"Resetting",nil,duration) end
+            set(node,"Resetting",nil,respawnWindows[scene][2])
             return node.name,"captured"
         elseif contains(s,{"picked up","taken the flag","aufgenommen","genommen"}) then
-            if scene=="Pines" and m.nodes[3-i].state=="Resetting" then set(m.nodes[3-i],"Home") end
             set(node,"Carried",side)
             return node.name,"picked up"
         end
