@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Forever PvP - Studio
+## Notes: A light, adaptive home with a searchable cover library, battle board and field HUD.
+## Dependencies: ForeverPvP
+Studio.lua
+Now.lua
+Library.lua
+Tools.lua
+Panels.lua

@@ -153,14 +153,14 @@ local function maps(v)
     end
     v.records=function(entry,view) go("records",{scene=entry and entry.scene,view=view}) end
     v.map=function(entry) go("maps",{scene=entry and entry.scene}) end
-    v.history=function(entry)
+    v.history=function(entry,view)
         local prev=stack[#stack]
         local scene=entry and entry.scene
-        if screen.page=="match" and prev and prev.page=="history" and prev.scene==scene then return back() end
-        go("history",{scene=scene})
+        if screen.page=="match" and prev and prev.page=="history" and prev.scene==scene and not view then return back() end
+        go("history",{scene=scene,view=view})
     end
-    v.match=function(m,entry)
-        go("match",{m=m,scene=entry and entry.scene or screen.scene,result=screen.result})
+    v.match=function(m,entry,view)
+        go("match",{m=m,scene=entry and entry.scene or screen.scene,result=screen.result,view=view})
     end
     v.rewards=function(scope,entry,ready)
         local g={scope=scope,scene=entry and entry.scene,tier=0}

@@ -16,9 +16,9 @@ PvP companion for **World of Warcraft Forever 1.60.1**.
 
 Updating? Replace the addon folder and keep your **WTF** folder to preserve saved data.
 
-## Try eleven interface designs
+## Try twelve interface designs
 
-[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All eleven use the same match history, calculations, settings and live event handlers.
+[Install the optional folders from main](INSTALL.md#optional-interface-designs) alongside Forever PvP. Type `/fpvp ui` outside combat to switch instantly. All twelve use the same match history, calculations, settings and live event handlers.
 
 | Design | How to explore | Previews |
 |---|---|---|
@@ -31,6 +31,7 @@ Updating? Replace the addon folder and keep your **WTF** folder to preserve save
 | **Nova** | Navigate a star dial and pick a battle from a filmstrip. Track time and combat stats in the central instrument. | [Dial](previews/Design-Nova.png) · [Match reel](previews/Design-Nova-history.png) · [Combat HUD](previews/Design-Nova-HUD.png) |
 | **Rival** | Inspect a trend on your profile, compare two battles side by side or look up a recurring opponent. | [Profile](previews/Design-Rival.png) · [Head to head](previews/Design-Rival-history.png) · [Battle HUD](previews/Design-Rival-HUD.png) |
 | **Signal** | Select a KPI, open a match from the trend chart, or browse the split match log. The workspace takes inspiration from [Macro](https://macro.com/). | [Dashboard](previews/Design-Signal.png) · [Match log](previews/Design-Signal-history.png) · [Battle HUD](previews/Design-Signal-HUD.png) |
+| **Studio** | Follow your current activity on a light home screen. Browse matches as illustrated covers, a list or a board without losing your search. | [Now](previews/Design-Studio.png) · [Library](previews/Design-Studio-history.png) · [Board](previews/Design-Studio-board.png) · [Battle HUD](previews/Design-Studio-HUD.png) |
 | **Trophy** | Scroll through the Play shelf. Choose a medal to open the battle that earned it. | [Play](previews/Design-Trophy.png) · [Matches](previews/Design-Trophy-history.png) · [Battle HUD](previews/Design-Trophy-HUD.png) |
 | **War Room** | Select an objective on a tactical diagram to see orders, live control and recent reports. | [Tactical map](previews/Design-WarRoom.png) · [After action](previews/Design-WarRoom-history.png) · [Battle HUD](previews/Design-WarRoom-HUD.png) |
 
