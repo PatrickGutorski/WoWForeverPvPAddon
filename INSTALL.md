@@ -30,9 +30,12 @@ Copy the entire addon folder, including all media files. Development files such 
    | `ForeverPvP_Atlas` | `ForeverPvP_Director` | `ForeverPvP_Epic` |
    | `ForeverPvP_Guide` | `ForeverPvP_Launcher` | `ForeverPvP_Linear` |
    | `ForeverPvP_Nova` | `ForeverPvP_Rival` | `ForeverPvP_Signal` |
-   | `ForeverPvP_Studio` | `ForeverPvP_Trophy` | `ForeverPvP_WarRoom` |
+   | `ForeverPvP_Studio` | `ForeverPvP_StudioDark` | `ForeverPvP_Trophy` |
+   | `ForeverPvP_WarRoom` | | |
 
-3. Restart the client. At character selection, enable **Forever PvP** and the designs you want to test. You can enable all twelve together.
+   Studio Dark shares its artwork and layout with Studio. Copy and enable both folders to use dark mode.
+
+3. Restart the client. At character selection, enable **Forever PvP** and the designs you want to test. You can enable all thirteen together.
 4. Type `/fpvp ui` or Shift-click the minimap helmet and choose a design outside combat. Changes apply immediately. Finish any open HUD edits first.
 
 The addon remembers your choice. Without an available saved choice, one enabled design opens automatically. With several enabled it starts on Original until you choose. To return to the original interface, type `/fpvp ui original` or disable all optional designs. Keep **Forever PvP** enabled for all designs.

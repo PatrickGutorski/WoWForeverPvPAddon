@@ -139,7 +139,7 @@ end
 function D.alert(c,a)
     local x,y,w=a.x,a.y,a.w
     local tint=a.tint=="white" and "dim" or a.tint
-    c:rect(x,y,w,32,"white")
+    c:rect(x,y,w,32,"card")
     c:art("Disc",x+11,y+12,8,8,tint)
     c:label(x+27,y,w-68,31,(a.name~="" and a.name.."    " or "")..a.message,15)
     right(c,x+w-40,y,31,31,a.seconds.."s",13,"dim")
@@ -150,7 +150,7 @@ end
 function D.threat(c,t)
     local x,y,w=t.x,t.y,t.w
     local dx=floor(w*.49)
-    c:rect(x,y,w,43,t.selected and "active" or "white")
+    c:rect(x,y,w,43,t.selected and "active" or "card")
     c:rect(x+5,y+6,3,31,t.color)
     local name=c:label(x+16,y+1,dx-16,22,t.name,15,t.reason and "red" or "text")
     c:label(x+16,y+23,dx-16,19,t.level.."   "..(t.class or ""),13,t.danger and "red" or "dim")
@@ -163,7 +163,7 @@ D.teamWidth,D.teamHeight=1062,572
 D.compactWidth,D.compactHeight=362,493
 function D.teams(c,v)
     local w=v.w
-    c:rect(0,0,w,v.h,"white",-8)
+    c:rect(0,0,w,v.h,"bg",-8)
     c:rect(0,0,w,57,"nav")
     c:label(17,0,w-183,57,v.map,19)
     button(c,w-157,12,108,v.compact and "Full roster" or "Summary",v.toggle,true)
@@ -206,7 +206,7 @@ end
 
 D.editorWidth,D.editorHeight=510,469
 function D.editor(c,v)
-    c:rect(0,0,v.w,v.h,"white",-8)
+    c:rect(0,0,v.w,v.h,"bg",-8)
     c:label(18,3,413,46,"Studio   /   Edit HUD",20)
     icon(c,464,11,"Close",v.cancel,"Cancel")
     U.tabs(c,17,55,476,{"Battle HUD","Battle alerts","Threat tracker"},v.selected,v.select)

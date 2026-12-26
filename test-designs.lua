@@ -1,4 +1,4 @@
--- luajit test-designs.lua [Atlas|Guide|Nova|Signal|Linear|Launcher|Epic|Director|Rival|Trophy|WarRoom|Studio]
+-- luajit test-designs.lua [Atlas|Guide|Nova|Signal|Linear|Launcher|Epic|Director|Rival|Trophy|WarRoom|Studio|StudioDark]
 local P=assert(loadfile("test.lua"))("design-tests")
 -- Verify actual media references even when a design bypasses the common art helper.
 local checked={}
@@ -17,7 +17,7 @@ function P.UI:finish()
 end
 local cmd=SlashCmdList.FOREVERPVPCONTROL
 local specific=...
-local names=specific and {specific} or {"Nova","Signal","Guide","Linear","Atlas","Launcher","Epic","Director","Rival","Trophy","WarRoom","Studio"}
+local names=specific=="StudioDark" and {"Studio","StudioDark"} or specific and {specific} or {"Nova","Signal","Guide","Linear","Atlas","Launcher","Epic","Director","Rival","Trophy","WarRoom","Studio","StudioDark"}
 local model,hud,editor,teams,anchors
 for _,title in ipairs(names) do
     local name="ForeverPvP_"..title
@@ -25,12 +25,15 @@ for _,title in ipairs(names) do
     local namespace={}
     local dependency
     for line in io.lines(folder..name..".toc") do
-        if line=="## Dependencies: ForeverPvP" then dependency=true end
+        if line=="## Dependencies: ForeverPvP"..(title=="StudioDark" and ", ForeverPvP_Studio" or "") then dependency=true end
         assert(not line:find("SavedVariables"),"The core owns all saves")
         if line:match("%.lua$") then assert(loadfile(folder..line))(name,namespace) end
     end
     local design=P.designs[#P.designs]
     assert(dependency and design.title==title)
+end
+for i=2,#P.designs do
+    local design=P.designs[i]
     local draw,battle=design.draw,design.hud
     local roster,placement=design.teams,design.editor
     function design.teams(c,v) teams=v; roster(c,v) end
@@ -59,6 +62,7 @@ for _,f in ipairs(P.layout.frames) do
     function f:GetWidth() return self.width end
     function f:GetHeight() return self.height end
 end
+if specific=="StudioDark" then cmd("ui studiodark") end
 if specific then assert(P.design.title==specific) else assert(not P.design) end
 local function home()
     P.openHome()
@@ -109,7 +113,7 @@ local function click(x,y,button)
     target.scripts.OnClick(target,button or "LeftButton")
 end
 local function inspectMatch(title)
-    if title=="Studio" then
+    if title=="Studio" or title=="StudioDark" then
         click(325,307) -- Latest report
         assert(model.m==character.matches[23])
         model.back()
@@ -937,6 +941,10 @@ end
 local function checkDesign(title)
     cmd("ui "..title)
     assert(P.design.title==title and P.cfg.design==title:lower() and model.page=="home")
+    if title=="StudioDark" then
+        assert(P.UI.font==nil and P.UI.palette.shade)
+        assert(P.window.ui.pools.text[1].fontPath==(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"))
+    end
     inspectMatch(title)
     if title=="Signal" then checkSignal()
     elseif title=="Linear" then checkLinear()
@@ -946,7 +954,7 @@ local function checkDesign(title)
     elseif title=="Rival" then checkRival()
     elseif title=="Trophy" then checkTrophy()
     elseif title=="WarRoom" then checkWarRoom()
-    elseif title=="Studio" then checkStudio() end
+    elseif title=="Studio" or title=="StudioDark" then checkStudio() end
     local s=model.s
     assert(s==P.analytics.summary(5) and #model.maps==4)
     for _,m in ipairs(model.maps) do
@@ -974,7 +982,7 @@ local function checkDesign(title)
     end
     model.rewards("ranks")
     local item=model.items[1]
-    if title=="Studio" then click(1270,238)
+    if title=="Studio" or title=="StudioDark" then click(1270,238)
     elseif title=="Director" then click(1162,262)
     elseif title=="Rival" then click(1198,254)
     elseif title=="WarRoom" then click(922,238)
@@ -1118,7 +1126,7 @@ for _,name in ipairs(names) do checkDesign(name) end
 if not specific then
     local native=P.world.search
     cmd("ui")
-    click(312,595) -- Fourth row stays inside the original settings window
+    click(548,595) -- Fourth row stays inside the original settings window
     assert(P.design.key=="warroom")
     cmd("ui original")
     cmd("ui")
@@ -1130,7 +1138,7 @@ if not specific then
     assert(P.design.key=="linear" and P.world.search~=native)
     cmd("ui original")
     assert(P.world.search==native)
-    for _,name in ipairs({"atlas","signal","linear","director","epic","rival","trophy","warroom","studio","launcher","nova","guide","atlas"}) do
+    for _,name in ipairs({"atlas","signal","linear","director","epic","rival","trophy","warroom","studio","studiodark","launcher","nova","guide","atlas"}) do
         cmd("ui "..name)
         assert(P.design.key==name and model.page=="home")
     end

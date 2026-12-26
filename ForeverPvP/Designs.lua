@@ -5,9 +5,20 @@ local original={title="Original",key="original",icon="Overview",caption="Classic
 local choices,byKey={original},{original=original}
 P.designs=choices
 
-function ForeverPvP_RegisterDesign(name,design)
+function ForeverPvP_RegisterDesign(name,design,baseKey)
     local key=name:match("^ForeverPvP_(%w+)$")
     if not key or byKey[key:lower()] or P.window then return end
+    -- A theme can depend on a loaded sibling for its renderers and geometry.
+    -- Fonts, search style and colors belong to the selected theme.
+    if baseKey then
+        local base=byKey[baseKey]
+        if not base then return end
+        for field,value in pairs(base) do
+            if field~="font" and field~="light" and field~="plainSearch" and design[field]==nil then
+                design[field]=value
+            end
+        end
+    end
     for _,field in ipairs({"draw","hud","threat","alert","panel","editor","teams"}) do
         if type(design[field])~="function" then
             print(name.." • Incomplete interface. Update all folders from the same download.")

@@ -7,6 +7,7 @@ D.palette={
     text="191D35",sub="424962",dim="626B81",accent="5452DB",active="E6E7FF",dark="131832",
     violet="4540AB",blue="235BAF",red="B73050",mint="077355",gold="915813",timerGold="925401",
     line="E7E9F0",faint="F8F9FC",paper="F1F1FF",soft="CDCFFA",sky="DCE5FB",
+    primary="5452DB",tab="FFFFFF",inactive="BCC1D1",winFill="DFF5ED",lossFill="FCE6EA",
 }
 local U,pages={},{}
 D.ui,D.pages=U,pages
@@ -23,7 +24,7 @@ local function rule(c,x,y,w)
 end
 local function frame(c,x,y,w,h,fill,border)
     c:card(x,y,w,h,border or "track",-7)
-    c:card(x+1,y+1,w-2,h-2,fill or "white",-6)
+    c:card(x+1,y+1,w-2,h-2,fill or "card",-6)
 end
 local function art(c,file,x,y,w,h,tint,z)
     local t=c:rect(x,y,w,h,tint or "white",z or -5)
@@ -34,7 +35,7 @@ end
 local function corners(c,x,y,w,h,r,bg)
     for i=0,3 do
         local a,b=i%2,floor(i/2)
-        art(c,"Corner",x+(w-r)*a,y+(h-r)*b,r,r,bg or "white",-1):SetTexCoord(a,1-a,b,1-b)
+        art(c,"Corner",x+(w-r)*a,y+(h-r)*b,r,r,bg or "bg",-1):SetTexCoord(a,1-a,b,1-b)
     end
 end
 local crops={Frost={0,0,.194,"AV"},Basin={.5,0,.221,"AB"},Pines={0,.5,.255,"WG"},Isles={.5,.5,.198,"DI"}}
@@ -58,20 +59,26 @@ local function landscape(c,e,x,y,w,h,r,bg)
         c:art("MapFade",x,y,w*.84,h,"0B1230",-5,.98):SetTexCoord(1,0,0,1)
     else
         art(c,"Dawn",x,y,w,h,nil,-6)
-        c:art("MapFade",x,y,w*.57,h,"ECECFF",-5,.88):SetTexCoord(1,0,0,1)
+        if c.palette.shade then
+            c:rect(x,y,w,h,"shade",-5,.26)
+            c:art("MapFade",x,y,w*.88,h,"shade",-4):SetTexCoord(1,0,0,1)
+            c:art("MapFade",x,y,w*.7,h,"shade",-3,.85):SetTexCoord(1,0,0,1)
+        else
+            c:art("MapFade",x,y,w*.57,h,"ECECFF",-5,.88):SetTexCoord(1,0,0,1)
+        end
     end
     if r then corners(c,x,y,w,h,r,bg) end
 end
 local function icon(c,x,y,file,fn,tip,color)
-    c:icon(file,x+8,y+8,15,color or (fn and "sub" or "BCC1D1"))
+    c:icon(file,x+8,y+8,15,color or (fn and "sub" or "inactive"))
     if fn then c:hit(x,y,31,31,fn,tip) end
 end
 local function button(c,x,y,w,t,fn,primary,tip,h)
     h=h or 33
-    if primary then c:card(x,y,w,h,"accent",-2)
+    if primary then c:card(x,y,w,h,"primary",-2)
     else
         c:card(x,y,w,h,"track",-3)
-        c:card(x+1,y+1,w-2,h-2,"white",-2)
+        c:card(x+1,y+1,w-2,h-2,"card",-2)
     end
     mid(c,x+3,y,w-6,h,t,h>36 and 17 or 15,primary and "white" or "text")
     c:hit(x,y,w,h,fn,tip)
@@ -81,7 +88,7 @@ local function tabs(c,x,y,w,values,sel,onSelect)
     for i,t in ipairs(values) do
         local l=x+floor((i-1)*w/#values)
         local width=x+floor(i*w/#values)-l
-        if sel==i then c:card(l+3,y+3,width-6,28,"white",-3) end
+        if sel==i then c:card(l+3,y+3,width-6,28,"tab",-3) end
         mid(c,l+2,y,width-4,34,t,15,i==sel and "accent" or "sub")
         c:hit(l,y,width,34,function() onSelect(i) end)
     end
@@ -98,7 +105,7 @@ function U.slice(c,v,key,rows,capacity,y)
 end
 function U.outcome(c,x,y,m)
     local won,lost=m.result=="Win",m.result=="Loss"
-    c:card(x,y,73,25,won and "DFF5ED" or lost and "FCE6EA" or "raised",-2)
+    c:card(x,y,73,25,won and "winFill" or lost and "lossFill" or "raised",-2)
     mid(c,x,y,73,25,won and "Victory" or lost and "Defeat" or m.result or "Partial",14,won and "mint" or lost and "red" or "sub")
 end
 function U.save(c,v,x,y,m)
@@ -127,7 +134,7 @@ local function sidebar(c,v)
     local p=v.page
     c:rect(0,0,208,v.h,"nav",-8)
     c:rect(207,0,1,v.h,"line",-7)
-    c:art("Tile",19,17,30,30,"accent",-3)
+    c:art("Tile",19,17,30,30,"primary",-3)
     c:icon("Play",27,24,16,"white")
     c:label(61,11,138,41,"PvP Studio",22)
     c:hit(12,6,181,50,function() v.go("home") end,"Open Now")
@@ -202,7 +209,7 @@ local function header(c,v)
     rule(c,208,63,1120)
 end
 function D.draw(c,v)
-    c:rect(0,0,v.w,v.h,"white",-8)
+    c:rect(0,0,v.w,v.h,"bg",-8)
     sidebar(c,v)
     header(c,v)
     pages[v.page](c,v)

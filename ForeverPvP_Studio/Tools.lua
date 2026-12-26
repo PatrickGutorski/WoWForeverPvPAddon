@@ -189,7 +189,7 @@ function pages.settings(c,v)
         c:label(482,y+31,506,23,r.detail,14,"dim")
         local edge=r.play and 1248 or 1300
         if r.on~=nil then
-            c:art("Card",edge-43,y+20,42,21,r.on and "accent" or "BEC4D6",-2)
+            c:art("Card",edge-43,y+20,42,21,r.on and "primary" or "track",-2)
             c:art("Disc",edge-(r.on and 19 or 40),y+23,15,15,"white")
         end
         right(c,992,y,edge-992-(r.on~=nil and 57 or 4),60,r.value,15,r.change and "accent" or "sub")
@@ -207,7 +207,7 @@ local function selection(c,v)
     for i=a,b do
         local p,x,y=rows[i],236+(i-a)%3*360,147+floor((i-a)/3)*112
         local on=p.active or p.selected
-        frame(c,x,y,344,97,on and "paper" or "white",on and "soft" or "track")
+        frame(c,x,y,344,97,on and "paper" or "card",on and "soft" or "track")
         c:icon(p.icon or "Characters",x+19,y+36,23,on and "accent" or "sub")
         c:label(x+58,y+15,232,34,p.name or p.title,19)
         c:label(x+58,y+49,274,29,p.caption or (on and "Viewing profile" or "Switch character"),15,"dim")
